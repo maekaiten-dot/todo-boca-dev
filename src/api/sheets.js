@@ -1126,8 +1126,55 @@ export async function getModoPartido() {
   return {
     activo: String(m.valor).toUpperCase() === 'SI', quien: m.quien || '', cuando: m.cuando || '',
     masVendidos: String(c['MAS VENDIDOS PARTIDO']?.valor || '').split(',').map(x => x.trim()).filter(Boolean),
+    reenvio: leerReenvioConfig(c[CLAVE_REENVIO]?.valor),
   }
 }
+
+// ── Reenviar avisos de novedades ─────────────────────────────────────────────────
+// Un Admin reenvía a la tablet (y a los otros dispositivos de Caja) los artículos nuevos y los cambios
+// de precio de las últimas 24 o 48 h. Va en CONFIG · AVISO REENVIO como JSON { id, horas, quien, cambios };
+// cada dispositivo lo ve al revisar CONFIG (cada 30 s) y lo suma al aviso de cada empleada.
+const CLAVE_REENVIO = 'AVISO REENVIO'
+function leerReenvioConfig(v) {
+  try { const r = JSON.parse(v || 'null'); return r && r.id && r.cambios ? r : null } catch { return null }
+}
+// Lo que se reenvía: sale del HISTORICO DE PRECIOS Y COSTOS (cada artículo nuevo abre ahí su primer
+// intervalo y cada cambio de precio cierra uno y abre otro). Solo artículos activos y con el precio de hoy.
+export async function armarReenvioAvisos(horas, articulos) {
+  const hist = await getHistoricoPrecios()
+  const desde = Date.now() - horas * 3600 * 1000
+  const ms = t => fechaHoraAMsAR(t)
+  const porId = {}
+  hist.forEach(h => { (porId[h.id] ||= []).push(h) })
+  const arts = Object.fromEntries(articulos.filter(a => String(a.disponibilidad || 'ACTIVO').toUpperCase() === 'ACTIVO').map(a => [a.id, a]))
+  const nuevos = [], precios = []
+  for (const [id, filas] of Object.entries(porId)) {
+    const a = arts[id]; if (!a) continue
+    const precioHoy = parsePrecio(a.precioUnitario)
+    filas.forEach((f, i) => {
+      if (!f.desde || ms(f.desde) < desde) return
+      const anterior = filas.slice(0, i).reverse().find(x => x.hasta === f.desde) || (i > 0 ? filas[i - 1] : null)
+      if (!anterior) { if (!nuevos.some(x => x.id === id)) nuevos.push({ id, nombre: a.nombre, foto: a.foto, precio: precioHoy }) }
+      else if (anterior.precio !== f.precio && f.precio === precioHoy && !f.hasta) precios.push({ id, nombre: a.nombre, foto: a.foto, antes: anterior.precio, ahora: f.precio })
+    })
+  }
+  // Un artículo creado y después cambiado de precio en el mismo período va solo como nuevo
+  return { nuevos, precios: precios.filter(p => !nuevos.some(n => n.id === p.id)), reactivados: [], bajas: [] }
+}
+export async function reenviarAvisos({ horas, cambios, quien = '' }) {
+  const id = Date.now()
+  const chico = { nuevos: cambios.nuevos.slice(0, 60).map(({ id, nombre, precio }) => ({ id, nombre, precio })), precios: cambios.precios.slice(0, 60).map(({ id, nombre, antes, ahora }) => ({ id, nombre, antes, ahora })) }
+  await setConfig({ [CLAVE_REENVIO]: JSON.stringify({ id, horas, quien, cambios: chico }) }, quien)
+  await registrarLog({ accion: 'AVISO_REENVIADO', detalle: `Últimas ${horas} h · ${chico.nuevos.length} nuevos · ${chico.precios.length} precios: ${[...chico.nuevos.map(x => x.id), ...chico.precios.map(x => x.id)].join(', ')}`.slice(0, 400), empleado: quien, resultado: 'OK' })
+  return id
+}
+// Lo reenviado que todavía no leyó cada empleada (o el dispositivo) se guarda en el dispositivo
+const CLAVE_REENVIO_PEND = 'tb_reenvio_pendiente', CLAVE_REENVIO_APLICADO = 'tb_reenvio_aplicado'
+export function leerReenvioPendiente(persona = '') { try { return JSON.parse(localStorage.getItem(clavePersona(CLAVE_REENVIO_PEND, persona))) || null } catch { return null } }
+export function guardarReenvioPendiente(c, persona = '') { try { localStorage.setItem(clavePersona(CLAVE_REENVIO_PEND, persona), JSON.stringify(c)) } catch {} }
+export function borrarReenvioPendiente(persona = '') { try { localStorage.removeItem(clavePersona(CLAVE_REENVIO_PEND, persona)) } catch {} }
+export function reenvioYaAplicado(id) { try { return localStorage.getItem(CLAVE_REENVIO_APLICADO) === String(id) } catch { return true } }
+export function marcarReenvioAplicado(id) { try { localStorage.setItem(CLAVE_REENVIO_APLICADO, String(id)) } catch {} }
 export async function setModoPartido(activo, quien = '', masVendidos = null) {
   await setConfig({ 'MODO PARTIDO': activo ? 'SI' : 'NO', ...(masVendidos ? { 'MAS VENDIDOS PARTIDO': masVendidos.join(',') } : {}) }, quien)
   registrarLog({ accion: activo ? 'MODO_PARTIDO_ACTIVADO' : 'MODO_PARTIDO_DESACTIVADO', detalle: '', empleado: quien, resultado: 'OK' }).catch(() => {})

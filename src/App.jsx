@@ -10,7 +10,7 @@ import AvisoPrecios, { totalCambios, resumenCambios } from './components/AvisoPr
 import { BotonModoPartido, BarraModoPartido } from './components/ModoPartido.jsx'
 import { escucharCola, procesarCola } from './lib/colaVentas.js'
 import { calcularMasVendidos } from './lib/masVendidos.js'
-import { prepararGuardadoVentas, getModoPartido, setModoPartido, setModoPartidoLog, getHistoricoVentas, getPromos, getAlias, getArticulos, cargarCodigosProveedor, getUsuarios, registrarLog, calcularStockTodos, leerArticulosVistos, guardarArticulosVistos, getTutoriales, leerTutorialesVistos, guardarTutorialesVistos, getConfig, getPagos, leerPagosVistos, guardarPagosVistos, leerPagosPropios, limpiarPagosPropios, firmaPago } from './api/sheets.js'
+import { prepararGuardadoVentas, getModoPartido, setModoPartido, setModoPartidoLog, getHistoricoVentas, getPromos, getAlias, getArticulos, cargarCodigosProveedor, getUsuarios, registrarLog, calcularStockTodos, leerArticulosVistos, guardarArticulosVistos, getTutoriales, leerTutorialesVistos, guardarTutorialesVistos, getConfig, getPagos, leerPagosVistos, guardarPagosVistos, leerPagosPropios, limpiarPagosPropios, firmaPago, leerReenvioPendiente, guardarReenvioPendiente, borrarReenvioPendiente, reenvioYaAplicado, marcarReenvioAplicado } from './api/sheets.js'
 import { datoVisto, calcularCambiosArticulos, vistoDespues, unirCambios, detalleLogCambios, calcularCambiosPagos } from './lib/novedades.js'
 import { tocaRevisar, CLAVES_REPOSICION, REPOSICION_DEFAULT, puedeVerReposicion } from './lib/reposicion.js'
 // Las solapas que no son Vender ni Hoy se bajan aparte (la app abre más rápido). Unos segundos
@@ -266,7 +266,7 @@ export default function App() {
     if (antes && !m.activo) { setRefreshKey(k => k + 1); recalcularStock(articulosRef.current); refrescarArticulos() }
   }
   async function revisarModo() {
-    try { aplicarModo(await getModoPartido()) } catch (e) { console.warn('No se pudo leer el modo partido', e) }
+    try { const m = await getModoPartido(); aplicarModo(m); aplicarReenvio(m.reenvio) } catch (e) { console.warn('No se pudo leer el modo partido', e) }
   }
   useEffect(() => {
     revisarModo()
@@ -311,23 +311,50 @@ export default function App() {
   const esPerfilAdmin = () => ['admin', 'supervisor'].includes(String(perfilRef.current?.tipo || '').toLowerCase())
   // (USUARIOS Caja sin "Tablet") + los que se agregan en LOCAL.avisoTabletTambien (ej. Adrián)
   const empleadasAviso = () => {
+    // Empleadas = todos los usuarios que no son Admin ni Supervisor (sea cual sea su TIPO), menos "Tablet"
     const caja = usuariosRef.current
-      .filter(u => String(u.tipo || 'Caja').toLowerCase() === 'caja' && u.nombre && u.nombre.toLowerCase() !== 'tablet')
-      .map(u => u.nombre)
+      .filter(u => !['admin', 'supervisor'].includes(String(u.tipo || '').trim().toLowerCase()) && u.nombre && u.nombre.trim().toLowerCase() !== 'tablet')
+      .map(u => u.nombre.trim())
     if (!caja.length) return []
     const extra = (LOCAL.avisoTabletTambien || [])
       .map(n => usuariosRef.current.find(u => u.nombre?.toLowerCase() === n.toLowerCase())?.nombre || n)
       .filter(n => !caja.some(c => c.toLowerCase() === n.toLowerCase()))
     return [...caja, ...extra]
   }
-  const porEmpleada = () => !!LOCAL.avisoPorEmpleada && !!perfilRef.current && !esPerfilAdmin()
+  // Sin empleadas en USUARIOS el aviso funciona por dispositivo (como antes), así nunca queda mudo
+  const porEmpleada = () => !!LOCAL.avisoPorEmpleada && !!perfilRef.current && !esPerfilAdmin() && empleadasAviso().length > 0
   // La primera vez, cada empleada arranca con lo que había visto la tablet (así no se pierde lo pendiente);
   // una empleada que se suma después arranca sin avisos viejos
   const primeraVezPorEmpleada = clave => { try { if (localStorage.getItem(clave)) return false; localStorage.setItem(clave, '1'); return true } catch { return false } }
 
+  // Suma lo que un Admin reenvió y todavía no se leyó (solo lo que sigue igual: activo y con ese precio)
+  function conReenvio(c, arts, persona = '') {
+    const pend = leerReenvioPendiente(persona)
+    if (!pend) return c
+    const porId = Object.fromEntries(arts.map(a => [a.id, a]))
+    const vigente = {
+      nuevos: (pend.nuevos || []).filter(x => porId[x.id]).map(x => ({ ...x, foto: porId[x.id].foto, precio: Number(String(porId[x.id].precioUnitario).replace(/\D/g, '')) || x.precio })),
+      precios: (pend.precios || []).filter(x => porId[x.id] && (Number(String(porId[x.id].precioUnitario).replace(/\D/g, '')) || 0) === x.ahora).map(x => ({ ...x, foto: porId[x.id].foto })),
+    }
+    if (!vigente.nuevos.length && !vigente.precios.length) { borrarReenvioPendiente(persona); return c }
+    return unirCambios([c, vigente])
+  }
+  // Un Admin reenvió los avisos: se le suman a cada empleada (o al dispositivo), una sola vez por reenvío
+  function aplicarReenvio(r) {
+    if (!r?.id || esPerfilAdmin() || !perfilRef.current || reenvioYaAplicado(r.id)) return
+    if (Date.now() - Number(r.id) > 3 * 24 * 3600 * 1000) return   // uno viejo no se aplica en un dispositivo nuevo
+    if (LOCAL.avisoPorEmpleada && !usuariosRef.current.length) return   // espera la lista de usuarios
+    const personas = porEmpleada() ? empleadasAviso() : ['']
+    for (const p of personas) guardarReenvioPendiente(unirCambios([leerReenvioPendiente(p), r.cambios]), p)
+    marcarReenvioAplicado(r.id)
+    if (articulosRef.current.length) detectarCambiosPrecio(articulosRef.current)
+  }
+
   // Compara los artículos activos con los que ya vio cada uno
   function detectarCambiosPrecio(arts) {
     const actuales = Object.fromEntries(arts.map(a => [a.id, datoVisto(a)]))
+    // En la tablet, hasta que lleguen los usuarios no se sabe si es por empleada: se revisa cuando lleguen
+    if (LOCAL.avisoPorEmpleada && perfilRef.current && !esPerfilAdmin() && !usuariosRef.current.length) return
     if (porEmpleada()) {
       const personas = empleadasAviso()
       if (!personas.length) return   // todavía no se leyeron los usuarios: se revisa cuando lleguen
@@ -337,7 +364,7 @@ export default function App() {
       for (const persona of personas) {
         let v = leerArticulosVistos(persona)
         if (!v) { v = (inicial && general) || { activos: actuales, inactivos: {} }; guardarArticulosVistos(v, persona) }
-        const c = calcularCambiosArticulos(arts, v, getAlias())
+        const c = conReenvio(calcularCambiosArticulos(arts, v, getAlias()), arts, persona)
         if (totalCambios(c)) res[persona] = c
         else if (arts.some(a => v.activos[a.id]?.n !== a.nombre)) guardarArticulosVistos({ ...v, activos: actuales }, persona)
       }
@@ -346,7 +373,7 @@ export default function App() {
     }
     const v = leerArticulosVistos()
     if (!v) { guardarArticulosVistos({ activos: actuales, inactivos: {} }); return }
-    const cambios = calcularCambiosArticulos(arts, v, getAlias())
+    const cambios = conReenvio(calcularCambiosArticulos(arts, v, getAlias()), arts)
     if (!totalCambios(cambios)) {
       // Sin cambios: solo se actualizan los nombres guardados si alguno cambió
       if (arts.some(a => v.activos[a.id]?.n !== a.nombre)) guardarArticulosVistos({ ...v, activos: actuales })
@@ -358,6 +385,7 @@ export default function App() {
 
   // Compara los tutoriales activos con los que ya vio cada uno
   function detectarTutoriales(todos) {
+    if (LOCAL.avisoPorEmpleada && perfilRef.current && !esPerfilAdmin() && !usuariosRef.current.length) { tutosRef.current = todos; return }
     // Los "solo Admin" no se avisan en la tablet de las empleadas ni a perfiles Caja
     const tutos = todos.filter(t => !t.soloAdmin || (esPerfilAdmin() && !porEmpleada()))
     const ids = tutos.map(t => t.id)
@@ -428,6 +456,7 @@ export default function App() {
     if (!cambiosPrecio) return
     const c = cambiosPrecio
     guardarArticulosVistos(vistoDespues(articulosRef.current, leerArticulosVistos(), c))
+    borrarReenvioPendiente()
     setCambiosPrecio(null)
     registrarLog({ accion: 'CAMBIOS_ARTICULOS_VISTOS', detalle: detalleLogCambios(c), empleado: perfilRef.current?.nombre || '', resultado: 'OK' })
   }
@@ -443,6 +472,7 @@ export default function App() {
       guardarTutorialesVistos([...(leerTutorialesVistos(persona) || []), ...tutosRef.current.map(t => t.id)], persona)
       registrarLog({ accion: 'TUTORIALES_NUEVOS_VISTOS', detalle: tutos.map(t => `${t.id} ${t.titulo}`).join(' · ').slice(0, 400), empleado: persona, resultado: 'OK' })
     }
+    borrarReenvioPendiente(persona)
     setArtPorPersona(x => { const y = { ...x }; delete y[persona]; return y })
     setTutPorPersona(x => { const y = { ...x }; delete y[persona]; return y })
     setAvisoTablet({ abierto: false, para: null })
@@ -508,7 +538,7 @@ export default function App() {
   // Los avisos por empleada necesitan la lista de usuarios: se revisan cuando llega
   useEffect(() => {
     usuariosRef.current = usuarios
-    if (!usuarios.length || !porEmpleada()) return
+    if (!usuarios.length || !perfilRef.current || esPerfilAdmin()) return
     if (articulosRef.current.length) detectarCambiosPrecio(articulosRef.current)
     if (tutosRef.current.length) detectarTutoriales(tutosRef.current)
   }, [usuarios])

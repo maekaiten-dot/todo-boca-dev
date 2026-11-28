@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
 import ModalArticulo from '../components/ModalArticulo.jsx'
 import DesgloseStock from '../components/DesgloseStock.jsx'
+import DetalleArticulo from '../components/DetalleArticulo.jsx'
+import ReenviarAvisos from '../components/ReenviarAvisos.jsx'
 import { GRUPOS_INICIALES } from '../lib/gruposIniciales.js'
 import { cargarGruposIniciales, getArticulosAdmin, generarIdArticulo, agregarArticulo, editarArticulo, calcularStockTodos, esCostoEstimado, coincideCodigoProv } from '../api/sheets.js'
 
@@ -38,6 +40,8 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
   const [busqueda, setBusqueda] = useState('')
   const [orden, setOrden] = useState({ col: null, dir: 'asc' })
   const [desglose, setDesglose] = useState(null) // artículo cuyo stock se está explicando
+  const [detalle, setDetalle] = useState(null)   // artículo que se está mirando (tocando su renglón)
+  const [reenviando, setReenviando] = useState(false)
   const [cargandoGrupos, setCargandoGrupos] = useState(false)
   const [filtroDisp, setFiltroDisp] = useState('TODOS')
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -218,6 +222,7 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
         <div style={S.headerTitle}>ARTÍCULOS</div>
         <div style={{display:'flex', gap:8}}>
           <button style={S.refreshBtn} onClick={cargar}>↻</button>
+          {puedeEditar && <button style={{...S.newBtn, background:'none', border:'1.5px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setReenviando(true)} title="Volver a mostrar en la tablet los artículos nuevos y los cambios de precio">📢 Reenviar avisos</button>}
           {puedeEditar && <button style={S.newBtn} onClick={abrirNuevo}>+ Nuevo</button>}
         </div>
       </div>
@@ -281,7 +286,9 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
             {articulosFiltrados.map(art => {
               const activo = art.disponibilidad?.toUpperCase() === 'ACTIVO'
               return (
-                <tr key={art.rowNum} style={{...S.tr, ...(!activo ? S.trInactivo : {})}}>
+                <tr key={art.rowNum} style={{...S.tr, cursor:'pointer', ...(!activo ? S.trInactivo : {})}}
+                  onClick={() => setDetalle(art)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setDetalle(art) }}
+                  title="Ver el detalle" aria-label={`Ver el detalle de ${art.nombre}`}>
                   <td style={S.td}>
                     <div style={S.fotoBox}>
                       <span style={{fontSize:16}}>📦</span>
@@ -310,7 +317,7 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
                           color: (stockMap[art.id] ?? 0) <= 0 ? '#ef4444' : (stockMap[art.id] ?? 0) <= 3 ? '#f59e0b' : '#22c55e'
                         }}>
                           {esAdmin && stockMap[art.id] != null
-                            ? <button style={S.stockBtn} onClick={() => setDesglose(art)} title="¿De dónde sale este número?">{stockMap[art.id]} <span style={{fontSize:11, opacity:0.7}}>ⓘ</span></button>
+                            ? <button style={S.stockBtn} onClick={e => { e.stopPropagation(); setDesglose(art) }} title="¿De dónde sale este número?">{stockMap[art.id]} <span style={{fontSize:11, opacity:0.7}}>ⓘ</span></button>
                             : stockMap[art.id] ?? '—'}
                         </span>
                     }
@@ -321,7 +328,7 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
                     <span style={{...S.toggleBtn, ...(activo ? S.toggleActivo : S.toggleInactivo), cursor:'default'}}>{activo ? 'ACTIVO' : 'INACTIVO'}</span>
                   </td>
                   {puedeEditar && <td style={S.td}>
-                    <button style={S.editBtn} onClick={() => abrirEditar(art)}>✏️</button>
+                    <button style={S.editBtn} onClick={e => { e.stopPropagation(); abrirEditar(art) }}>✏️</button>
                   </td>}
                 </tr>
               )
@@ -331,6 +338,15 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
         {articulosFiltrados.length === 0 && <div style={S.emptyText}>Sin resultados</div>}
       </div>
 
+      {reenviando && (
+        <ReenviarAvisos articulos={articulos} empleado={empleado} onCerrar={() => setReenviando(false)}
+          onListo={msg => { setReenviando(false); showToast(msg, 'success', 6000) }} />
+      )}
+      {detalle && (
+        <DetalleArticulo art={detalle} articulos={articulos} stockMap={stockMap} stockContado={stockContado}
+          esAdmin={esAdmin} puedeEditar={puedeEditar} onCerrar={() => setDetalle(null)}
+          onEditar={a => { setDetalle(null); abrirEditar(a) }} onDesglose={a => setDesglose(a)} />
+      )}
       {desglose && <DesgloseStock art={desglose} onCerrar={() => setDesglose(null)} />}
 
       {/* Modal formulario */}

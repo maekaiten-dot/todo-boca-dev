@@ -1,0 +1,179 @@
+// src/components/DetalleArticulo.jsx
+// Al tocar un artículo en Arts.: todo lo que se ve en "Editar artículo", pero solo para mirar.
+// Las empleadas ven foto, precio, stock, tipo, grupo e info; costo, margen, códigos de proveedor y el
+// desglose del stock son solo para Admin. Desde acá un Admin puede pasar a Editar.
+import { useEffect, useMemo, useState } from 'react'
+import { parseMonto as numArs } from '../lib/montos.js'
+import { getHistoricoVentas, codigosDeArticulo, esCostoEstimado } from '../api/sheets.js'
+import { NOMBRE_TIPO, cortesDePrecio, tipoAutomatico } from '../lib/tiposProducto.js'
+import { LOCAL } from '../config/local.js'
+
+const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
+const G = LOCAL.barraGrande ? 1.2 : 1   // Mitad de cuadra: letra más grande
+const px = n => Math.round(n * G)
+const MAX_GRUPO = 8   // modelos del grupo que se ven sin tocar "Ver los que faltan"
+
+export default function DetalleArticulo({ art, articulos = [], stockMap = {}, stockContado = {}, esAdmin = false, puedeEditar = false, onCerrar, onEditar, onDesglose }) {
+  const [fotoMal, setFotoMal] = useState(false)
+  const [verTodoGrupo, setVerTodoGrupo] = useState(false)
+  // Tipo de producto automático (mismas cuentas que en Editar; las ventas ya están en memoria)
+  const [ventas, setVentas] = useState([])
+  useEffect(() => { getHistoricoVentas({ unificar: true }).then(setVentas).catch(() => {}) }, [])
+  const cortes = useMemo(() => cortesDePrecio(articulos, ventas), [articulos, ventas])
+  useEffect(() => {
+    const esc = e => { if (e.key === 'Escape' && document.querySelectorAll('[role="dialog"]').length <= 1) onCerrar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onCerrar])
+
+  const precio = numArs(art.precioUnitario), costo = numArs(art.costoUnitario)
+  const margen = precio > 0 && costo > 0 ? (precio - costo) / precio : null
+  const activo = String(art.disponibilidad || '').toUpperCase() === 'ACTIVO'
+  const tipoAuto = tipoAutomatico(precio, cortes)
+  const tipo = art.tipoManual || tipoAuto
+  const stock = stockMap[art.id]
+  const grupoNorm = String(art.grupo || '').trim().toLowerCase()
+  const otrosDelGrupo = grupoNorm ? articulos.filter(a => a.id !== art.id && !a.unificadoEn && String(a.grupo || '').trim().toLowerCase() === grupoNorm) : []
+  const unificados = articulos.filter(a => a.unificadoEn === art.id)
+  const destino = art.unificadoEn ? articulos.find(a => a.id === art.unificadoEn) : null
+  const codigos = esAdmin ? codigosDeArticulo(art.id) : []
+  const colorStock = n => (n ?? 0) <= 0 ? '#ef4444' : n <= 3 ? '#f59e0b' : '#22c55e'
+  const colorMargen = m => m < 0 ? '#ef4444' : m < 0.3 ? '#f59e0b' : '#22c55e'
+
+  return (
+    <div style={S.overlay} onClick={onCerrar}>
+      <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label={`Detalle de ${art.nombre}`}>
+        <div style={S.header}>
+          <div style={{ minWidth: 0 }}>
+            <div style={S.id}>{art.id}</div>
+            <div style={S.nombre}>{art.nombre}</div>
+          </div>
+          <button style={S.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
+        </div>
+
+        <div style={S.body}>
+          <div style={S.fotoWrap}>
+            {art.foto && !fotoMal
+              ? <img src={art.foto} alt={art.nombre} style={S.foto} onError={() => setFotoMal(true)} />
+              : <span style={{ fontSize: 56 }} aria-hidden="true">📦</span>}
+          </div>
+
+          <div style={S.chips}>
+            <span style={{ ...S.chip, ...(activo ? S.chipActivo : S.chipInactivo) }}>{activo ? 'ACTIVO' : 'INACTIVO'}</span>
+            {tipo && <span style={S.chip} title={art.tipoManual ? 'Elegido a mano' : 'Automático por precio'}>{NOMBRE_TIPO[tipo] || tipo}{art.tipoManual ? '' : ' · automático'}</span>}
+          </div>
+
+          {destino || art.unificadoEn ? (
+            <div style={S.aviso}>⇢ Unificado en <b>{art.unificadoEn}</b>{destino ? ` · ${destino.nombre}` : ''}. Se vende y se cuenta con ese código.</div>
+          ) : null}
+
+          <div style={S.grilla}>
+            <Dato label="PRECIO" valor={precio > 0 ? fmt$(precio) : '–'} grande />
+            <Dato label="STOCK" valor={art.unificadoEn ? `→ ${art.unificadoEn}` : stock ?? '—'} color={art.unificadoEn ? undefined : colorStock(stock)} grande
+              nota={!art.unificadoEn && stockContado[art.id] === false ? 'sin contar: el número no es confiable' : ''}
+              accion={esAdmin && stock != null && !art.unificadoEn ? { texto: '¿De dónde sale?', fn: () => onDesglose?.(art) } : null} />
+            {esAdmin && <Dato label="COSTO" valor={costo > 0 ? fmt$(costo) : 'Sin costo'} color={costo > 0 ? undefined : '#f59e0b'}
+              nota={esCostoEstimado(art.origenCosto) ? 'estimado' : art.origenCosto || ''} />}
+            {esAdmin && <Dato label="MARGEN" valor={margen == null ? '–' : `${Math.round(margen * 100)}%`} color={margen == null ? undefined : colorMargen(margen)}
+              nota={margen == null ? (precio > 0 ? 'falta el costo' : 'falta el precio') : `ganancia ${fmt$(precio - costo)} por unidad`} />}
+          </div>
+
+          {art.info && <Seccion titulo="INFO"><div style={S.texto}>{art.info}</div></Seccion>}
+
+          {art.grupo && (
+            <Seccion titulo={`GRUPO · ${art.grupo}`}>
+              {otrosDelGrupo.length
+                ? <>
+                    <div style={S.ayuda}>Se suma en Rotación con {otrosDelGrupo.length} {otrosDelGrupo.length === 1 ? 'modelo más' : 'modelos más'}:</div>
+                    {(verTodoGrupo ? otrosDelGrupo : otrosDelGrupo.slice(0, MAX_GRUPO)).map(a => (
+                      <div key={a.id} style={S.fila}>
+                        <span style={S.filaId}>{a.id}</span>
+                        <span style={{ flex: 1, minWidth: 0 }}>{a.nombre}</span>
+                        <span style={{ ...S.filaStock, color: colorStock(stockMap[a.id]) }}>{stockMap[a.id] ?? '—'}</span>
+                      </div>
+                    ))}
+                    {otrosDelGrupo.length > MAX_GRUPO && (
+                      <button style={S.link} onClick={() => setVerTodoGrupo(v => !v)}>{verTodoGrupo ? 'Ver menos' : `Ver los ${otrosDelGrupo.length - MAX_GRUPO} que faltan`}</button>
+                    )}
+                  </>
+                : <div style={S.ayuda}>Es el único modelo con este grupo.</div>}
+            </Seccion>
+          )}
+
+          {unificados.length > 0 && (
+            <Seccion titulo="CÓDIGOS VIEJOS UNIFICADOS EN ESTE">
+              {unificados.map(a => <div key={a.id} style={S.fila}><span style={S.filaId}>{a.id}</span><span style={{ flex: 1 }}>{a.nombre}</span></div>)}
+              <div style={S.ayuda}>Escanear o escribir cualquiera de estos códigos encuentra este artículo.</div>
+            </Seccion>
+          )}
+
+          {esAdmin && (
+            <Seccion titulo="CÓDIGOS DEL PROVEEDOR">
+              {codigos.length
+                ? codigos.map(c => <div key={`${c.proveedor}|${c.codigo}`} style={S.fila}><span style={S.filaId}>{c.codigo}</span><span style={{ flex: 1, color: 'var(--muted)' }}>{c.proveedor}</span></div>)
+                : <div style={S.ayuda}>Todavía no tiene. Se agregan desde Editar.</div>}
+            </Seccion>
+          )}
+        </div>
+
+        <div style={S.footer}>
+          <button style={S.btnCerrar} onClick={onCerrar}>Cerrar</button>
+          {puedeEditar && <button style={S.btnEditar} onClick={() => onEditar?.(art)}>✏️ Editar</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Dato({ label, valor, color, nota, grande, accion }) {
+  return (
+    <div style={S.dato}>
+      <div style={S.datoLabel}>{label}</div>
+      <div style={{ ...S.datoValor, fontSize: px(grande ? 26 : 22), ...(color ? { color } : {}) }}>{valor}</div>
+      {nota && <div style={S.datoNota}>{nota}</div>}
+      {accion && <button style={S.link} onClick={accion.fn}>{accion.texto}</button>}
+    </div>
+  )
+}
+
+function Seccion({ titulo, children }) {
+  return (
+    <div style={S.seccion}>
+      <div style={S.seccionTit}>{titulo}</div>
+      {children}
+    </div>
+  )
+}
+
+const S = {
+  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.75)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  modal: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 16, width: '100%', maxWidth: 560, maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' },
+  id: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(14), letterSpacing: 1, color: 'var(--muted)' },
+  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(24), color: 'var(--accent-text)', lineHeight: 1.15 },
+  cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: px(22), cursor: 'pointer', padding: 4 },
+  body: { padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 },
+  fotoWrap: { width: '100%', height: 240, flexShrink: 0, background: 'var(--surface2, var(--bg))', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  foto: { width: '100%', height: '100%', objectFit: 'contain' },
+  chips: { display: 'flex', gap: 8, flexWrap: 'wrap' },
+  chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), letterSpacing: 0.5, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', color: 'var(--text)' },
+  chipActivo: { color: '#22c55e', borderColor: '#22c55e' },
+  chipInactivo: { color: '#ef4444', borderColor: '#ef4444' },
+  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '8px 12px' },
+  grilla: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 },
+  dato: { background: 'var(--surface2, var(--bg))', borderRadius: 10, padding: '10px 12px' },
+  datoLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), letterSpacing: 1, color: 'var(--muted)' },
+  datoValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, color: 'var(--text)', lineHeight: 1.2 },
+  datoNota: { fontFamily: 'Barlow, sans-serif', fontSize: px(12), color: 'var(--muted)' },
+  link: { background: 'none', border: 'none', padding: 0, marginTop: 2, color: 'var(--accent-text)', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif', fontSize: px(12), cursor: 'pointer' },
+  seccion: { display: 'flex', flexDirection: 'column', gap: 6 },
+  seccionTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), letterSpacing: 1, color: 'var(--accent-text)' },
+  texto: { fontFamily: 'Barlow, sans-serif', fontSize: px(15), color: 'var(--text)', whiteSpace: 'pre-wrap' },
+  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: px(13), color: 'var(--muted)' },
+  fila: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '6px 10px' },
+  filaId: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--muted)', minWidth: 64 },
+  filaStock: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(16) },
+  footer: { display: 'flex', gap: 10, padding: '12px 20px 16px', borderTop: '1px solid var(--border)' },
+  btnCerrar: { flex: 1, padding: px(12), background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
+  btnEditar: { flex: 2, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(17), cursor: 'pointer' },
+}

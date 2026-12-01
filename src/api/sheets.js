@@ -2062,7 +2062,7 @@ function mesGasto(v) {
   const p = s.split(' ')[0].split('/')
   return p.length >= 3 && p[2] ? `${p[2]}-${String(p[1]).padStart(2, '0')}` : ''
 }
-const columnasGasto = (tipo, etiqueta, correspondeA) => tipo === 'GASTO' ? [etiqueta || '', correspondeA ? `'${correspondeA}` : ''] : ['', '']
+const columnasGasto = (tipo, etiqueta, correspondeA) => tipo !== 'MERCADERÍA' ? [etiqueta || '', correspondeA ? `'${correspondeA}` : ''] : ['', '']
 
 // rapido: una sola lectura (para el aviso de pagos, que solo mira costo total, pagado y anulado)
 export async function getPagos({ rapido = false } = {}) {
@@ -2307,14 +2307,14 @@ const fechaOrden = p => { const f = String(p.fechaIngreso || p.fechaPago || '').
 const hoyAR = () => new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
 
 // compra: id que agrupa varios productos pasados juntos (como una compra en Pagos)
-export async function registrarACobrar({ deudor, fecha, articulo = null, cantidad = 1, costoUnitario = 0, descripcion = '', etiqueta = '', monto = 0, empleado = '', compra = '' }) {
+export async function registrarACobrar({ deudor, fecha, articulo = null, cantidad = 1, costoUnitario = 0, descripcion = '', etiqueta = '', monto = 0, empleado = '', compra = '', correspondeA = '' }) {
   const esMerc = !!articulo
   const idPago = await registrarPago({
     tipo: TIPO_A_COBRAR, fechaIngreso: fecha || hoyAR(), fechaPago: '',
     articuloId: articulo?.id || '', articuloNombre: articulo?.nombre || '',
     cantidad: esMerc ? cantidad : 1, costoUnitario: esMerc ? costoUnitario : monto,
     descripcion: descripcion || (esMerc ? 'Mercadería pasada a Mitad de cuadra' : ''), proveedor: deudor,
-    montoPagado: 0, pagado: false, empleado, etiqueta: esMerc ? '' : etiqueta, correspondeA: '', compra,
+    montoPagado: 0, pagado: false, empleado, etiqueta: esMerc ? '' : etiqueta, correspondeA: esMerc ? '' : correspondeA, compra,
   })
   if (esMerc) await registrarBaja({ articulo, cantidad, motivo: MOTIVO_TRASPASO, detalle: idPago, empleado })
   return idPago

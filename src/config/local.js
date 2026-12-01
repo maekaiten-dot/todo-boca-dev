@@ -59,6 +59,12 @@ const LOCALES = {
     // reescribe un Apps Script todos los días. Tiene que estar compartida como Lector con la
     // cuenta de servicio de la app. null = no hay solapa Mercado Pago.
     planillaMP: '151MOML6Ez5Evw296QyCfQWV31AdeY1GphMI_0c0DXbc',
+    // Pagos → "+ A cobrar" → Servicios: lo que el local paga de servicios de las propiedades de Mamá
+    // (Mitad de cuadra). Una casilla por propiedad y servicio; cada importe queda como un "A cobrar".
+    serviciosMama: {
+      propiedades: ['Brandsen 756', 'Brandsen 758', 'Hernandarias', 'Monte Grande', 'Villafañe', 'Martín García', 'Local Esquina', 'Iriarte', 'Casa abuela Kahl'],
+      servicios: ['AySA', 'Edesur', 'Metrogas', 'ABL'],
+    },
   },
   mitad: {
     id: 'mitad',
@@ -87,6 +93,7 @@ const LOCALES = {
     planillaMP: null,
     // Vendedores para elegir en la pantalla simple (perfiles Caja de USUARIOS, sin "Tablet")
     pedirVendedor: true,
+    serviciosMama: null,
   },
 }
 

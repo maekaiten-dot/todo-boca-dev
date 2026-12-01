@@ -9,6 +9,7 @@ import { registrarACobrar, registrarCobro, actualizarACobrar, anotarCorreccionPa
 import FotoArticulo from './FotoArticulo.jsx'
 import MotivoCorreccion, { faltaMotivo } from './MotivoCorreccion.jsx'
 import { GRUPOS_GASTO } from '../lib/etiquetasGastos.js'
+import { LOCAL } from '../config/local.js'
 
 const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -38,6 +39,11 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
   // Varios productos en la misma tanda ("Guardar y sumar otro", como en Pagos): quedan en una misma compra
   const [tanda, setTanda] = useState([])     // [{ idPago, art, cant, precio }]
   const [compra, setCompra] = useState('')
+  // Servicios de las propiedades de Mamá: importe por propiedad y servicio ("Propiedad|Servicio" → texto)
+  const SERV = LOCAL.serviciosMama
+  const [servicios, setServicios] = useState({})
+  const [mesServ, setMesServ] = useState(() => hoyInput().slice(0, 7))
+  const cargadosServ = Object.entries(servicios).map(([k, v]) => ({ k, monto: parseMonto(v) })).filter(x => x.monto > 0)
 
   const resultados = useMemo(() => {
     const t = norm(q).trim()
@@ -48,7 +54,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
 
   const elegir = a => { setArt(a); setQ(''); setPrecio(String(Math.round(parseMonto(a.costoUnitario) || 0))) }
   const cant = Math.max(0, Math.round(Number(cantidad) || 0))
-  const total = modo === 'cobro' ? 0 : tipo === 'MERCADERÍA' ? cant * parseMonto(precio) : parseMonto(importe)
+  const total = modo === 'cobro' ? 0 : tipo === 'MERCADERÍA' ? cant * parseMonto(precio) : tipo === 'SERVICIOS' ? cargadosServ.reduce((s, x) => s + x.monto, 0) : parseMonto(importe)
   const totalTanda = tanda.reduce((s, x) => s + x.cant * x.precio, 0)
   const resumenTanda = () => `${deudor.trim()} debe ${fmt$(totalTanda)} · ${tanda.length} producto${tanda.length > 1 ? 's' : ''}${compra ? ` (${compra})` : ''} · ${tanda.reduce((s, x) => s + x.cant, 0)} u. salieron del stock`
   const cerrar = () => tanda.length ? onGuardado(resumenTanda()) : onCerrar()
@@ -67,6 +73,21 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
       return
     }
     if (!deudor.trim()) return setError('¿Quién lo debe?')
+    if (tipo === 'SERVICIOS') {
+      if (!cargadosServ.length) return setError('Poné el importe de al menos un servicio')
+      setGuardando(true)
+      try {
+        const c = cargadosServ.length > 1 ? await generarIdCompra() : ''
+        const [a, m] = mesServ.split('-')
+        const mesTxt = a ? `${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(m) - 1]} ${a}` : ''
+        for (const x of cargadosServ) {
+          const [prop, serv] = x.k.split('|')
+          await registrarACobrar({ deudor: deudor.trim(), fecha: aDDMMAAAA(fecha), descripcion: `${serv} · ${prop}${mesTxt ? ` · ${mesTxt}` : ''}`, etiqueta: 'Servicios Mamá', monto: x.monto, empleado, compra: c, correspondeA: mesServ })
+        }
+        onGuardado(`${deudor.trim()} debe ${fmt$(total)} de ${cargadosServ.length} servicio${cargadosServ.length > 1 ? 's' : ''}${c ? ` (${c})` : ''}`)
+      } catch (e) { console.error(e); setError('No se pudo guardar. Revisá en la lista qué se cargó antes de reintentar.'); setGuardando(false) }
+      return
+    }
     if (tipo === 'MERCADERÍA') {
       if (!art) return setError('Elegí el artículo')
       if (!(cant > 0)) return setError('Poné la cantidad')
@@ -131,7 +152,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
             <label style={S.lbl}>FECHA</label>
             <input style={S.input} type="date" value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha" disabled={tanda.length > 0} />
             {!ed && !tanda.length && <div style={{ ...S.fila, marginTop: 12 }}>
-              {[['MERCADERÍA', '📦 Mercadería que se le pasa'], ['GASTO', '💸 Gasto pagado por el local']].map(([t, l]) => (
+              {[['MERCADERÍA', '📦 Mercadería que se le pasa'], ['GASTO', '💸 Gasto pagado por el local'], ...(SERV ? [['SERVICIOS', '🧾 Servicios de las propiedades']] : [])].map(([t, l]) => (
                 <button key={t} style={{ ...S.chip, flex: 1, ...(tipo === t ? S.chipOn : {}) }} onClick={() => setTipo(t)} aria-pressed={tipo === t}>{l}</button>
               ))}
             </div>}
@@ -174,6 +195,30 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
                   </div>
                 </div>
                 <div style={S.nota}>{ed ? 'Si cambiás el artículo o la cantidad, la baja de stock se corrige sola.' : <>Al guardar, estas unidades salen del stock de la Esquina (baja "Pasado a Mitad de cuadra").</>}</div>
+              </>
+            ) : tipo === 'SERVICIOS' ? (
+              <>
+                <label style={S.lbl}>DE QUÉ MES SON</label>
+                <input style={S.input} type="month" value={mesServ} onChange={e => setMesServ(e.target.value)} aria-label="Mes de los servicios" />
+                <label style={S.lbl}>IMPORTES PAGADOS <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un renglón)</span></label>
+                <div style={S.servWrap}>
+                  <table style={S.servTabla}>
+                    <thead><tr><th style={S.servTh}></th>{SERV.servicios.map(s => <th key={s} style={S.servTh}>{s}</th>)}</tr></thead>
+                    <tbody>
+                      {SERV.propiedades.map(p => (
+                        <tr key={p}>
+                          <td style={S.servProp}>{p}</td>
+                          {SERV.servicios.map(s => {
+                            const k = `${p}|${s}`
+                            return <td key={s} style={S.servTd}><input style={{ ...S.servInput, ...(parseMonto(servicios[k]) > 0 ? S.servInputOn : {}) }} inputMode="decimal" value={servicios[k] || ''} placeholder="–"
+                              onChange={e => setServicios(v => ({ ...v, [k]: e.target.value }))} aria-label={`${s} ${p}`} /></td>
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div style={S.nota}>{cargadosServ.length ? `${cargadosServ.length} servicio${cargadosServ.length > 1 ? 's' : ''} cargado${cargadosServ.length > 1 ? 's' : ''}. ` : ''}Quedan como "A cobrar" a nombre de {deudor || 'Mamá'}; se pueden compensar con el alquiler en la cuenta de arriba.</div>
               </>
             ) : (
               <>
@@ -226,6 +271,13 @@ const S = {
   tanda: { border: '1.5px solid var(--border)', borderRadius: 8, padding: 10, marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 },
   tandaTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 0.5, color: '#2dd4bf' },
   tandaFila: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
+  servWrap: { overflowX: 'auto', border: '1.5px solid var(--border)', borderRadius: 8 },
+  servTabla: { borderCollapse: 'collapse', width: '100%', minWidth: 460 },
+  servTh: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', padding: '6px 4px', textAlign: 'center', borderBottom: '1px solid var(--border)' },
+  servProp: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', padding: '4px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' },
+  servTd: { padding: 3, borderBottom: '1px solid var(--border)' },
+  servInput: { width: '100%', minWidth: 74, boxSizing: 'border-box', padding: '6px 6px', background: 'var(--surface2, var(--bg))', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, textAlign: 'right' },
+  servInputOn: { border: '1.5px solid #2dd4bf', fontWeight: 700 },
   sumarOtro: { width: '100%', marginTop: 8, padding: 11, background: 'none', border: '1.5px dashed #2dd4bf', borderRadius: 10, color: '#2dd4bf', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   error: { marginTop: 10, color: '#ef4444', fontFamily: 'Barlow, sans-serif', fontSize: 14 },
   cancelar: { flex: 1, padding: 12, background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },

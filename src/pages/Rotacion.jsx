@@ -98,6 +98,14 @@ function calcularRotacion(ventas, articulos, agr = null) {
 // Ahora se calcula cada compra (las ventas se reparten en orden de llegada) y la fila principal es la
 // compra que se está vendiendo; abriendo el artículo se ven todas sus compras.
 // Por grupo: se suman las compras de todos sus modelos y se cuentan las ventas de todos los modelos.
+const DIAS_SIN_COSTO = 90
+const claveCompra = c => `${c.compraDia}|${c.compraCant}|${c.compra}`
+// Abre el artículo en su compra en espera: en "En curso", un artículo cuya compra actual ya se
+// recuperó se muestra con la compra nueva que espera su turno (si no, la reposición no aparecía).
+const conEspera = r => r.recuperado && r.espera ? { ...r, ...r.espera, compras: r.compras, nCompras: r.nCompras, actualKey: r.actualKey, nEspera: r.nEspera, nSinCosto: r.nSinCosto, mostrandoEspera: true } : r
+const enCurso = r => !r.recuperado || r.nEspera > 0
+const paraRevisar = r => r.excedente > 0 || r.agotadaSinCubrir || r.nSinCosto > 0
+
 function calcularRecupero(ventas, ingresos, articulos, hoy, agr = null) {
   const arts = Object.fromEntries(articulos.map(a => [a.id, a]))
   const claveDe = id => agr?.deArt[id] || id
@@ -159,29 +167,39 @@ function calcularRecupero(ventas, ingresos, articulos, hoy, agr = null) {
     const nombre = agr?.grupos[id]?.nombre || arts[id]?.nombre || id
     const filaDe = (c, enEspera) => {
       const transcurridos = hoy - c.dia
+      const sinCosto = !(c.costo > 0) // entró sin costo cargado: no hay nada que medir hasta que se cargue
       const recuperado = c.diaRecupero != null
-      const agotadaSinCubrir = !recuperado && c.diaAgotada != null // vendió todas las unidades y no llegó al costo
+      const agotadaSinCubrir = !recuperado && !sinCosto && c.diaAgotada != null // vendió todas las unidades y no llegó al costo
       // Ritmo desde que empezó a venderse esta compra (una compra en espera todavía no vende)
       const ritmo = c.primerVenta == null ? 0 : c.factCompra / Math.max(1, hoy - c.primerVenta + 1)
-      const faltan = recuperado ? 0 : agotadaSinCubrir || enEspera ? null : (ritmo > 0 ? Math.ceil((c.costo - c.factCompra) / ritmo) : null)
+      const faltan = recuperado ? 0 : agotadaSinCubrir || enEspera || sinCosto ? null : (ritmo > 0 ? Math.ceil((c.costo - c.factCompra) / ritmo) : null)
       return {
         id, compra: c.compra, nombre, esGrupo: !!agr?.grupos[id], nModelos: agr?.grupos[id]?.modelos.length || 1, compraDia: c.dia, compraCant: c.cantidad, compraCosto: c.costo, proveedor: c.proveedor,
         facturado: c.factCompra + c.factExcedente, unidades: c.uCompra + c.excedente, factCompra: c.factCompra, uCompra: c.uCompra,
-        pct: Math.min(1, c.factCompra / c.costo), veces: (c.factCompra + c.factExcedente) / c.costo, recuperado, agotadaSinCubrir, enEspera,
+        pct: sinCosto ? 0 : Math.min(1, c.factCompra / c.costo), veces: sinCosto ? 0 : (c.factCompra + c.factExcedente) / c.costo, recuperado, agotadaSinCubrir, enEspera, sinCosto,
         excedente: c.excedente,
         dias: recuperado ? c.diaRecupero - c.dia : agotadaSinCubrir ? c.diaAgotada - c.dia : transcurridos, faltan,
         diasTotal: recuperado ? c.diaRecupero - c.dia : (faltan != null ? transcurridos + faltan : null),
-        porRecuperar: recuperado || agotadaSinCubrir ? 0 : c.costo - c.factCompra,
+        porRecuperar: recuperado || agotadaSinCubrir || sinCosto ? 0 : c.costo - c.factCompra,
       }
     }
-    const conCosto = lotes.filter(l => l.costo > 0)
+    // Las compras sin costo se muestran si son recientes (para avisar que falta cargarlo); las viejas
+    // sin costo no se miden, como siempre.
+    const conCosto = lotes.filter(l => l.costo > 0 || hoy - l.dia <= DIAS_SIN_COSTO)
     if (!conCosto.length) continue
     // La fila principal es la compra que se está vendiendo ahora: la más vieja que todavía tiene
     // unidades. Si todas se terminaron, la última.
     const actual = conCosto.find(l => l.uCompra < l.cantidad) || conCosto[conCosto.length - 1]
     const filas = conCosto.map(l => filaDe(l, l !== actual && l.uCompra === 0 && l.dia > actual.dia))
     const principal = filas[conCosto.indexOf(actual)]
-    resultado.push({ ...principal, compras: filas.slice().reverse(), nCompras: filas.length })
+    // Compras que todavía no se recuperaron y esperan su turno detrás de la actual (por ejemplo, se
+    // repuso antes de terminar la compra anterior). Hacen que el artículo siga "en curso".
+    const pendientes = filas.filter(f => f !== principal && f.enEspera && !f.sinCosto)
+    const espera = pendientes.length ? { ...pendientes[pendientes.length - 1], antDia: actual.dia, antQuedan: actual.cantidad - actual.uCompra } : null
+    resultado.push({
+      ...principal, compras: filas.slice().reverse(), nCompras: filas.length,
+      actualKey: claveCompra(principal), nEspera: pendientes.length, espera, nSinCosto: filas.filter(f => f.sinCosto).length,
+    })
   }
   return resultado
 }
@@ -349,18 +367,19 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
     // La mediana y lo que falta recuperar usan TODAS las compras (no solo la que se está vendiendo)
     const todas = recupero.flatMap(r => r.compras || [r])
     const rec = todas.filter(c => c.recuperado).map(c => c.dias).sort((a, b) => a - b)
-    const curso = recupero.filter(r => !r.recuperado)
+    const curso = recupero.filter(enCurso)
     return {
       nRec: recupero.filter(r => r.recuperado).length, nRecCompras: rec.length, mediana: rec.length ? rec[Math.floor((rec.length - 1) / 2)] : null,
       nCurso: curso.length, nCursoCompras: todas.filter(c => !c.recuperado && !c.agotadaSinCubrir).length,
       porRecuperar: todas.reduce((s, c) => s + c.porRecuperar, 0),
-      sinVentas: curso.filter(r => r.facturado <= 0).length, nRevisar: recupero.filter(r => r.excedente > 0 || r.agotadaSinCubrir).length,
+      sinVentas: recupero.filter(r => !r.recuperado && !r.sinCosto && r.facturado <= 0).length, nRevisar: recupero.filter(paraRevisar).length,
     }
   }, [recupero])
   const recVisibles = useMemo(() => {
     const q = normalizar(recBusqueda.trim())
-    const pasa = r => recFiltro === 'todos' || (recFiltro === 'revisar' ? r.excedente > 0 || r.agotadaSinCubrir : recFiltro === 'rec' ? r.recuperado : !r.recuperado)
+    const pasa = r => recFiltro === 'todos' || (recFiltro === 'revisar' ? paraRevisar(r) : recFiltro === 'rec' ? r.recuperado : enCurso(r))
     const f = recupero.filter(r => pasa(r) && (!q || normalizar(textoBusqueda(r)).includes(q)))
+      .map(r => recFiltro !== 'curso' ? r : { ...conEspera(r), ...(r.modelos ? { modelos: r.modelos.map(conEspera) } : {}) })
     const val = r => { const v = r[recOrden.k]; return v == null ? Infinity : v } // sin ventas = lo peor
     return f.sort((a, b) => { const A = val(a), B = val(b); return (typeof A === 'string' ? A.localeCompare(B) : (A - B || 0)) * recOrden.dir })
   }, [recupero, recFiltro, recOrden, recBusqueda, agr, nombresArt])
@@ -500,7 +519,7 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
         <div style={S.statCard}><div style={S.statValue}>{recResumen.mediana == null ? '–' : `${fmtN(recResumen.mediana)} días`}</div><div style={S.statLabel}>Tarda en recuperarse una compra (mediana de {fmtN(recResumen.nRecCompras)} compras ya recuperadas)</div></div>
         <div style={S.statCard}><div style={S.statValue}>{fmtM(recResumen.porRecuperar)}</div><div style={S.statLabel}>Falta recuperar de {fmtN(recResumen.nCursoCompras)} compras en curso o en espera</div></div>
         <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.sinVentas ? '#ef4444' : 'var(--accent)' }}>{fmtN(recResumen.sinVentas)}</div><div style={S.statLabel}>Compras sin ninguna venta desde que entraron</div></div>
-        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.nRevisar ? '#f59e0b' : 'var(--accent)' }}>{fmtN(recResumen.nRevisar)}</div><div style={S.statLabel}>Para revisar: vendieron más de lo que entró (falta cargar compras o había stock) o no cubrieron el costo</div></div>
+        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.nRevisar ? '#f59e0b' : 'var(--accent)' }}>{fmtN(recResumen.nRevisar)}</div><div style={S.statLabel}>Para revisar: vendieron más de lo que entró (falta cargar compras o había stock), no cubrieron el costo o entraron sin costo</div></div>
       </div>
       <div style={S.chartCard}>
         <div style={S.nota}>
@@ -508,6 +527,7 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
           En cada artículo se muestra la compra que se está vendiendo ahora; tocando el artículo (▸) se ven todas sus compras, cada una con su recupero.
           "Recuperado en" son los días desde la compra hasta que sus ventas llegaron a su costo; el % llega como máximo a 100. Si todavía no llegó, se estima cuánto falta al ritmo que viene vendiendo.
           En naranja, los que vendieron más unidades de las que entraron: había stock de antes o falta cargar compras más nuevas.
+          Si se repone antes de terminar la compra anterior, la compra nueva queda "en espera" y el artículo sigue en "En curso" mostrando esa compra. Las compras de los últimos {DIAS_SIN_COSTO} días que entraron sin costo van a "Para revisar" hasta que se cargue el costo.
           {porGrupo && ' En un grupo, la última compra es el último día que entró cualquiera de sus modelos (se suman todos los que entraron ese día) y se cuentan las ventas de todos los modelos. Abriendo el grupo se ve cada modelo con su propia última compra.'}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
@@ -531,7 +551,7 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
                 const abiertoCompras = conCompras && abiertos.has('cmp' + r.id)
                 return [
                   <FilaRecupero key={r.id} r={r} abierto={abierto || abiertoCompras} expandible={conCompras} onClick={r.esGrupo ? () => alternar('rec' + r.id) : conCompras ? () => alternar('cmp' + r.id) : undefined} />,
-                  ...(abiertoCompras ? r.compras.map((c, k) => <FilaRecupero key={r.id + '-c' + k} r={c} compra actual={c.compraDia === r.compraDia && c.compraCant === r.compraCant && c.compra === r.compra} />) : []),
+                  ...(abiertoCompras ? r.compras.map((c, k) => <FilaRecupero key={r.id + '-c' + k} r={c} compra actual={claveCompra(c) === r.actualKey} />) : []),
                   ...(abierto ? r.modelos.map(m => <FilaRecupero key={r.id + m.id} r={m} modelo />) : []),
                   ...(abierto && !r.modelos.length ? [<tr key={r.id + '-'}><td style={{ ...S.td, ...S.tdModelo, textAlign: 'left' }} colSpan={6}>Ningún modelo tiene compras cargadas en Ingresos.</td></tr>] : []),
                 ]
@@ -628,23 +648,29 @@ function FilaRecupero({ r, abierto, modelo, compra, actual, expandible, onClick 
             <div style={S.codigo}>{r.uCompra >= r.compraCant ? 'terminada' : actual ? 'se está vendiendo ahora' : r.enEspera ? 'en espera: se vende cuando se termine la anterior' : ''}{r.proveedor ? ` · ${r.proveedor}` : ''}</div>
           </td>
         : <NombreFila r={r} abierto={abierto} modelo={modelo} expandible={expandible} extra={`${r.nCompras > 1 ? ` · ${r.nCompras} compras` : ''}${r.proveedor ? ` · ${r.proveedor}` : ''}`} />}
-      <td style={S.td}>{fechaDeDia(r.compraDia)}<div style={S.codigo}>{fmtN(r.compraCant)} u.{r.compra ? ` · ${r.compra}` : ""}</div></td>
-      <td style={S.td}>${fmtN(r.compraCosto)}</td>
+      <td style={S.td}>{fechaDeDia(r.compraDia)}<div style={S.codigo}>{fmtN(r.compraCant)} u.{r.compra ? ` · ${r.compra}` : ""}</div>
+        {!compra && !r.mostrandoEspera && r.nEspera > 0 && <div style={S.espera}>+ {r.nEspera === 1 ? `compra del ${fechaDeDia(r.espera.compraDia)}` : `${r.nEspera} compras`} en espera</div>}
+        {!compra && r.mostrandoEspera && r.nEspera > 1 && <div style={S.espera}>+ {r.nEspera - 1} {r.nEspera === 2 ? 'compra' : 'compras'} más en espera</div>}
+      </td>
+      <td style={S.td}>{r.sinCosto ? <span style={S.revisar}>falta el costo</span> : `$${fmtN(r.compraCosto)}`}
+        {!compra && !r.sinCosto && r.nSinCosto > 0 && <div style={S.revisar}>⚠ {r.nSinCosto === 1 ? 'una compra' : `${r.nSinCosto} compras`} sin costo</div>}
+      </td>
       <td style={S.td}>${fmtN(r.facturado)}
         <div style={S.codigo}>{fmtN(r.unidades)} u. vendidas</div>
         {r.excedente > 0 && <div style={S.revisar} title="Las ventas de más vienen de stock anterior o de compras que no están cargadas en Pagos/Ingresos">⚠ {fmtN(r.unidades)} u. de una compra de {fmtN(r.compraCant)}</div>}
       </td>
-      <td style={S.td}>
+      {r.sinCosto ? <td style={{ ...S.td, color: 'var(--muted)' }}>–</td> : <td style={S.td}>
         <div style={S.recBarra}><div style={{ ...S.recBarraFill, width: `${Math.min(100, r.pct * 100)}%`, background: r.recuperado ? '#22c55e' : r.agotadaSinCubrir ? '#ef4444' : r.pct > 0 ? 'var(--accent)' : '#ef4444' }} /></div>
         <div style={S.codigo}>{Math.round(r.pct * 100)}%{r.veces >= 1.05 ? ` · vendido ${r.veces.toLocaleString('es-AR', { maximumFractionDigits: 1 })}× el costo` : ''}</div>
-      </td>
+      </td>}
       <td style={{ ...S.td, ...(r.recuperado ? { color: '#22c55e', fontWeight: 700 } : {}) }}>
         {r.recuperado ? (r.dias === 0 ? 'el mismo día' : `en ${fmtN(r.dias)} ${r.dias === 1 ? 'día' : 'días'}`)
+          : r.sinCosto ? <span style={S.revisar}>sin costo</span>
           : r.agotadaSinCubrir ? <span style={{ color: '#ef4444' }}>no cubrió el costo</span>
           : r.enEspera ? <span style={{ color: 'var(--muted)' }}>en espera</span>
           : r.faltan == null ? <span style={{ color: '#ef4444' }}>sin ventas</span>
           : r.diasTotal > 365 ? 'más de 1 año' : `≈ ${fmtN(r.diasTotal)} días`}
-        <div style={S.codigo}>{r.recuperado ? 'recuperado' : r.agotadaSinCubrir ? `vendió las ${fmtN(r.compraCant)} u. y juntó $${fmtN(r.factCompra)} (¿descuentos, o costo o precio mal cargado?)` : `lleva ${fmtN(r.dias)} ${r.dias === 1 ? 'día' : 'días'}${r.faltan != null && r.diasTotal <= 365 ? ` · faltan ≈ ${fmtN(r.faltan)}` : ''}`}</div>
+        <div style={S.codigo}>{r.recuperado ? 'recuperado' : r.sinCosto ? 'cargá el costo en Ingresos o en Artículos' : r.mostrandoEspera ? `se empieza a vender cuando se terminen las ${fmtN(r.antQuedan)} u. de la compra del ${fechaDeDia(r.antDia)}` : r.agotadaSinCubrir ? `vendió las ${fmtN(r.compraCant)} u. y juntó $${fmtN(r.factCompra)} (¿descuentos, o costo o precio mal cargado?)` : `lleva ${fmtN(r.dias)} ${r.dias === 1 ? 'día' : 'días'}${r.faltan != null && r.diasTotal <= 365 ? ` · faltan ≈ ${fmtN(r.faltan)}` : ''}`}</div>
       </td>
     </tr>
   )
@@ -729,6 +755,7 @@ const S = {
   chipEstable: { border: '1px solid var(--border)', color: 'var(--muted)' },
   chipNuevo: { background: 'rgba(245,200,0,0.15)', color:'var(--accent-text)' },
   revisar: { fontSize: 11, color: '#f59e0b', marginTop: 2, fontWeight: 600 },
+  espera: { fontSize: 11, color: 'var(--accent-text)', marginTop: 2, fontWeight: 600 },
   recBarra: { width: 90, height: 8, background: 'var(--surface2)', borderRadius: 4, overflow: 'hidden', marginLeft: 'auto' },
   recBarraFill: { height: '100%', borderRadius: 4 },
   trGrupo: { background: 'rgba(96,165,250,0.06)' },

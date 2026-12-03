@@ -1,4 +1,5 @@
 import { posnetDeParte } from '../api/sheets.js'
+import { horasPorDiaSemana } from './horasFichadas.js'
 // src/lib/recomendaciones.js
 // Recomendaciones del índice de eficiencia: reglas fijas (sin IA) que buscan la causa de cada
 // componente que está por debajo del promedio y proponen qué hacer. Usan el mes elegido y lo
@@ -29,26 +30,8 @@ function porArticulo(filas) {
   return out
 }
 
-// Horas trabajadas por día de la semana en el mes (de las fichadas ENTRADA → SALIDA)
-function horasPorDiaSemana(fichadas, mes) {
-  const porDia = {}
-  for (const f of fichadas) if (f.valido !== false && mesDe(f.fecha) === mes) (porDia[`${f.idUsuario}|${f.fecha}`] ||= []).push(f)
-  const min = h => { const [a, b, c] = String(h).split(':').map(Number); return a * 60 + (b || 0) + (c || 0) / 60 }
-  const horas = Array(7).fill(0)
-  for (const [k, fs] of Object.entries(porDia)) {
-    const ds = diaSemana(k.split('|')[1])
-    fs.sort((a, b) => min(a.hora) - min(b.hora))
-    let e = null
-    for (const f of fs) {
-      if (f.tipo === 'ENTRADA') e = min(f.hora)
-      else if (f.tipo === 'SALIDA' && e != null) { const h = (min(f.hora) - e) / 60; if (h > 0 && h < 16) horas[ds] += h; e = null }
-    }
-  }
-  return horas
-}
-
 // Devuelve [{ tipo: 'alerta' | 'idea' | 'bien', titulo, texto, accion }] ordenadas por importancia
-export function generarRecomendaciones(ventas, mes, comp, { fichadas = [], comisionDe = () => 0, enCurso = false } = {}) {
+export function generarRecomendaciones(ventas, mes, comp, { fichadas = [], empleadas = [], comisionDe = () => 0, enCurso = false } = {}) {
   if (!mes || !comp) return []
   const base3 = new Set(mesesAntes(mes, 3))
   const vm = [], vb = []
@@ -183,7 +166,7 @@ export function generarRecomendaciones(ventas, mes, comp, { fichadas = [], comis
 
   // 5) Venta por hora trabajada: qué día rinde menos
   if (c.porHora?.valor != null && (c.porHora.puntaje == null || c.porHora.puntaje < UMBRAL)) {
-    const horas = horasPorDiaSemana(fichadas, mes)
+    const horas = horasPorDiaSemana(fichadas, mes, empleadas)
     const venta = Array(7).fill(0)
     for (const v of vm) { const d = diaSemana(v.fecha); if (d != null) venta[d] += monto(v) }
     const dias = horas.map((h, d) => ({ d, h, porHora: h >= 6 ? venta[d] / h : null })).filter(x => x.porHora != null)

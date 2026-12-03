@@ -11,6 +11,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { repartoPago, posnetDeParte } from '../api/sheets.js'
 import { generarRecomendaciones, costoValido } from '../lib/recomendaciones.js'
+import { horasPorMes } from '../lib/horasFichadas.js'
 import { comisionDe, tipoDeMetodo, posnetNormal, tasaCobro, servicioPaywayDelMes, IVA, IIBB, leyChequeDelMes, impChequeAplica, NOMBRE_POSNET, NOMBRE_TIPO } from '../lib/costosCobro.js'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell } from 'recharts'
 
@@ -18,7 +19,7 @@ export const COMPONENTES = [
   { id: 'margen', nombre: 'Margen bruto', peso: 30, fmt: v => `${(v * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`,
     ayuda: 'Venta menos costo de lo vendido, sobre la venta. Solo cuenta lo vendido con costo cargado (y que no sea mayor que el precio).' },
   { id: 'porHora', nombre: 'Venta por hora trabajada', peso: 30, fmt: v => fmt$(v),
-    ayuda: 'Venta del mes (a precios de hoy) dividida por las horas fichadas de entrada a salida.' },
+    ayuda: 'Venta del mes (a precios de hoy) dividida por las horas trabajadas: de la entrada a la salida fichadas, o el turno de la empleada si fichó solo la entrada.' },
   { id: 'ticket', nombre: 'Ticket promedio', peso: 15, fmt: v => fmt$(v),
     ayuda: 'Venta por ticket, a precios de hoy. No cuenta los cambios.' },
   { id: 'upt', nombre: 'Unidades por ticket', peso: 15, fmt: v => v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -35,7 +36,8 @@ const PENDIENTES = [
 ]
 // Mínimos para que un mes cuente en cada componente (antes de abril 2026 las ventas están cargadas
 // como resumen mensual: un solo "ticket" con cientos de unidades)
-const MIN_TICKETS = 100, MIN_COBERTURA = 0.6, MIN_HORAS = 20, MIN_BASE = 3, MESES_BASE = 12
+// El mes en curso se muestra desde MIN_TICKETS_CURSO (con aviso de que todavía puede cambiar mucho)
+const MIN_TICKETS = 100, MIN_TICKETS_CURSO = 30, MIN_COBERTURA = 0.6, MIN_HORAS = 20, MIN_BASE = 3, MESES_BASE = 12
 
 const fmt$ = n => '$' + Math.round(n).toLocaleString('es-AR')
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -54,26 +56,6 @@ export function factoresInflacion(indices) {
   return mes => f[mes] ?? (meses.length && mes > meses[meses.length - 1] ? 1 : (meses.length ? acum : 1))
 }
 
-// Horas fichadas por mes: empareja ENTRADA → SALIDA de cada persona en cada día
-export function horasPorMes(fichadas = []) {
-  const porDia = {}
-  for (const f of fichadas) {
-    if (f.valido === false || !f.fecha || !f.hora) continue
-    ;(porDia[`${f.idUsuario}|${f.fecha}`] ||= []).push(f)
-  }
-  const out = {}
-  const min = h => { const [a, b, c] = String(h).split(':').map(Number); return a * 60 + (b || 0) + (c || 0) / 60 }
-  for (const [k, lista] of Object.entries(porDia)) {
-    const mes = mesDe(k.split('|')[1]); if (!mes) continue
-    lista.sort((a, b) => min(a.hora) - min(b.hora))
-    let entrada = null
-    for (const f of lista) {
-      if (f.tipo === 'ENTRADA') entrada = min(f.hora)
-      else if (f.tipo === 'SALIDA' && entrada != null) { const h = (min(f.hora) - entrada) / 60; if (h > 0 && h < 16) out[mes] = (out[mes] || 0) + h; entrada = null }
-    }
-  }
-  return out
-}
 
 // Valores crudos de cada componente por mes, y puntajes contra los 12 meses anteriores
 export function calcularIndice(ventas, { indices = null, horas = {}, mesActual } = {}) {
@@ -118,9 +100,10 @@ export function calcularIndice(ventas, { indices = null, horas = {}, mesActual }
       if (cobertura >= MIN_COBERTURA && x.ventaConCosto > 0) val.margen = (x.ventaConCosto - x.costo) / x.ventaConCosto
       det.margen = `costo cargado en el ${Math.round(cobertura * 100)}% de lo vendido`
       const nt = x.tickets.size
-      if (nt >= MIN_TICKETS) { val.ticket = x.ventaTk / nt * f; val.upt = x.unidadesTk / nt }
-      det.ticket = det.upt = `${nt.toLocaleString('es-AR')} tickets`
-      const h = horas[mes] || 0
+      const minTk = mes === mesActual ? MIN_TICKETS_CURSO : MIN_TICKETS
+      if (nt >= minTk) { val.ticket = x.ventaTk / nt * f; val.upt = x.unidadesTk / nt }
+      det.ticket = det.upt = `${nt.toLocaleString('es-AR')} tickets` + (nt >= minTk && nt < MIN_TICKETS ? ' (pocos tickets: puede cambiar mucho)' : '')
+      const hm = horas[mes], h = hm?.horas || 0
       if (h >= MIN_HORAS) val.porHora = x.venta * f / h
       // Servicio Payway (fijo por mes) si ese mes se cobró con el blanco
       const usoBlanco = Object.values(x.cobro).some(d => d.posnet === 'BLANCO')
@@ -129,7 +112,8 @@ export function calcularIndice(ventas, { indices = null, horas = {}, mesActual }
       if (x.venta > 0) val.cobro = x.comision / x.venta
       det.cobro = `${fmt$(x.comision)} entre comisiones e impuestos`
       desglose = { filas: Object.values(x.cobro).sort((a, b) => b.costo - a.costo), servicio, total: x.comision, venta: x.venta }
-      det.porHora = h ? `${Math.round(h).toLocaleString('es-AR')} h fichadas` : 'sin fichadas'
+      det.porHora = !h ? 'sin fichadas' : `${Math.round(h).toLocaleString('es-AR')} h en ${hm.dias} ${hm.dias === 1 ? 'jornada' : 'jornadas'}`
+        + (hm.estimados ? ` (${hm.estimados === hm.dias ? 'todas' : hm.estimados} sin salida fichada: se cuenta el turno de HORARIOS, o 5 h)` : '')
     }
     return { mes, val, det, venta: x?.venta || 0, desglose }
   })
@@ -207,24 +191,25 @@ const colorIndice = v => v == null ? 'var(--muted)' : v >= 105 ? '#22c55e' : v <
 export default function IndiceEficiencia({ ventas = [] }) {
   const [indices, setIndices] = useState(null)
   const [fichadas, setFichadas] = useState(null)
+  const [empleadas, setEmpleadas] = useState([])
   const [elegido, setElegido] = useState(null)
 
   useEffect(() => {
     fetch('/api/indices').then(r => r.ok ? r.json() : null).then(setIndices).catch(() => setIndices(null))
     fetch('/api/fichadas/asistencia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'datos' }) })
-      .then(r => r.ok ? r.json() : null).then(d => setFichadas(d?.fichadas || [])).catch(() => setFichadas([]))
+      .then(r => r.ok ? r.json() : null).then(d => { setFichadas(d?.fichadas || []); setEmpleadas(d?.empleadas || []) }).catch(() => setFichadas([]))
   }, [])
 
   const mesActual = useMemo(() => {
     const [d, mm, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/')
     return `${a}-${String(mm).padStart(2, '0')}`
   }, [])
-  const horas = useMemo(() => horasPorMes(fichadas || []), [fichadas])
+  const horas = useMemo(() => horasPorMes(fichadas || [], empleadas), [fichadas, empleadas])
   const { meses } = useMemo(() => calcularIndice(ventas, { indices, horas, mesActual }), [ventas, indices, horas, mesActual])
   const conIndice = meses.filter(x => x.indice != null)
   const grafico = conIndice.slice(-12)
   const sel = meses.find(x => x.mes === elegido) || conIndice[conIndice.length - 1]
-  const recs = useMemo(() => sel ? generarRecomendaciones(ventas, sel.mes, sel.comp, { fichadas: fichadas || [], comisionDe, enCurso: sel.enCurso }) : [], [ventas, sel, fichadas])
+  const recs = useMemo(() => sel ? generarRecomendaciones(ventas, sel.mes, sel.comp, { fichadas: fichadas || [], empleadas, comisionDe, enCurso: sel.enCurso }) : [], [ventas, sel, fichadas, empleadas])
   const nAlertas = recs.filter(r => r.tipo === 'alerta').length
   // Plegado por defecto; se recuerda en este dispositivo (como el detalle de Hoy)
   const [abierto, setAbierto] = useState(() => { try { return localStorage.getItem('tb_indice_abierto') === '1' } catch { return false } })

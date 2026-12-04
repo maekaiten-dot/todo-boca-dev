@@ -1,7 +1,11 @@
 // src/pages/Rentabilidad.jsx
 // Margen real y GMROI por artículo o por grupo (solo Admin).
 import { useEffect, useMemo, useState } from 'react'
-import { getHistoricoVentas, getIngresos, coincideCodigoProv } from '../api/sheets.js'
+import { getHistoricoVentas, getIngresos, coincideCodigoProv, getPagos, getReportes } from '../api/sheets.js'
+import { LOCAL } from '../config/local.js'
+import { resultadoDelPeriodo } from '../lib/resultado.js'
+import { hoyDia, diaDe } from '../lib/reposicion.js'
+import ResultadoPeriodo from '../components/ResultadoPeriodo.jsx'
 import { calcularRentabilidad, agruparRentabilidad, sumarRentabilidad, clasificarGmroi } from '../lib/rentabilidad.js'
 
 const $ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
@@ -26,13 +30,20 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
   const [cargando, setCargando] = useState(false)
   function cargar() {
     setCargando(true); setError('')
-    Promise.all([getHistoricoVentas({ unificar: true }), getIngresos({ unificar: true }).catch(() => [])])
-      .then(([ventas, ingresos]) => setDatos({ ventas, ingresos })).catch(e => setError(e.message)).finally(() => setCargando(false))
+    const extra = LOCAL.resultadoPeriodo ? [getPagos().catch(() => null), getReportes().catch(() => [])] : []
+    Promise.all([getHistoricoVentas({ unificar: true }), getIngresos({ unificar: true }).catch(() => []), ...extra])
+      .then(([ventas, ingresos, pagos = null, reportes = []]) => setDatos({ ventas, ingresos, pagos, reportes })).catch(e => setError(e.message)).finally(() => setCargando(false))
   }
   useEffect(() => { cargar() }, [])
 
   const { items } = useMemo(() => datos ? calcularRentabilidad({ ...datos, articulos, stockMap, dias }) : { items: [] }, [datos, articulos, stockMap, dias])
   const total = useMemo(() => sumarRentabilidad(items, dias), [items, dias])
+  // Ganancia y caja del período (solo la Esquina: necesita gastos fijos y regalías cargados en Pagos)
+  const resultado = useMemo(() => {
+    if (!LOCAL.resultadoPeriodo || !datos?.pagos) return null
+    const hasta = hoyDia()
+    return resultadoDelPeriodo({ total, pagos: datos.pagos, reportes: datos.reportes, desde: hasta - dias + 1, hasta, pagosDesde: diaDe(LOCAL.pagosCompletosDesde) })
+  }, [datos, total, dias])
   const filas = useMemo(() => {
     const base = vista === 'grupo' ? agruparRentabilidad(items, dias) : items
     const q = buscar.trim().toLowerCase()
@@ -85,6 +96,8 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
             {sinCosto.length > 0 && <div>⚠ {sinCosto.length} artículos no tienen costo cargado y sus ventas no entran en el margen: {sinCosto.slice(0, 8).map(x => x.nombre).join(' · ')}{sinCosto.length > 8 ? ` y ${sinCosto.length - 8} más` : ''}.</div>}
           </div>
         )}
+
+        {resultado && <ResultadoPeriodo r={resultado} titulo={(PERIODOS.find(([d]) => d === dias) || [])[1]} pagosDesde={LOCAL.pagosCompletosDesde} />}
 
         {revisar.length > 0 && (
           <div style={S.revisar}>

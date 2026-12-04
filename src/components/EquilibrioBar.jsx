@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { getPagos, getVentasDesde } from '../api/sheets.js'
 import { calcularRentabilidad, sumarRentabilidad } from '../lib/rentabilidad.js'
 import { gastosFijosVigentes, calcularEquilibrio } from '../lib/equilibrio.js'
+import { margenFinalMes } from '../lib/resultado.js'
+import { LOCAL } from '../config/local.js'
 import { nombreMesGasto } from '../lib/etiquetasGastos.js'
 
 const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
@@ -37,7 +39,8 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
     const sufijo = `/${h.m}/${h.a}`
     const vendidoMes = datos.ventas.filter(v => !v.anulado && String(v.fecha || '').replace(/^'/, '').endsWith(sufijo)).reduce((s, v) => s + montoFila(v), 0)
     const eq = calcularEquilibrio({ fijos: fijos.total, margenPct, anio: h.a, mes: h.m, dia: h.d, vendidoHoy: totalDia, vendidoMes, deducibles: fijos.deducibles })
-    return { fijos, margenPct, vendidoMes, eq, h }
+    const final = eq && LOCAL.resultadoPeriodo ? margenFinalMes({ vendidoMes, dia: h.d, diasMes: eq.diasMes, margenPct, fijos: fijos.total, deducibles: fijos.deducibles }) : null
+    return { fijos, margenPct, vendidoMes, eq, h, final }
   }, [datos, articulos, totalDia])
 
   if (error) return null
@@ -74,6 +77,12 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
             <div key={d.etiqueta} style={S.subfila}><span>{d.etiqueta} <span style={S.mes}>({nombreMesGasto(d.mes)})</span></span><span>{fmt$(d.monto)}</span></div>
           ))}
           <div style={S.fila}><span>Regalías hermanos al llegar al equilibrio <span style={S.mes}>(16% de ventas − alquiler − sueldos de Adrián y Jorge)</span></span><b>{fmt$(eq.regalias)}</b></div>
+          {r.final && (
+            <div style={S.fila}>
+              <span>Margen final estimado del mes <span style={S.mes}>(si sigue vendiendo como en {r.h.d === 1 ? 'el primer día' : `los primeros ${r.h.d} días`}: {fmt$(r.final.venta)} en el mes · después de gastos fijos y regalías)</span></span>
+              <b style={{ color: r.final.neto >= 0 ? '#22c55e' : '#f87171', whiteSpace: 'nowrap' }}>{fmt$(r.final.neto)} · {(r.final.pct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</b>
+            </div>
+          )}
           {fijos.sinAlquiler && <div style={S.aviso}>⚠ No hay alquiler cargado en Pagos (etiqueta "Alquiler local"): el equilibrio da más bajo de lo real.</div>}
           <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos y las regalías (sin regalías serían {fmt$(eq.sinRegalias)}). Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado.</div>
         </div>

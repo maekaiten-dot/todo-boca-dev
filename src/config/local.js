@@ -45,6 +45,11 @@ const LOCALES = {
     modoPartido: true,
     bajaEnGastos: true,     // botón para registrar bajas (consumo del personal, roturas) en Gastos
     fichar: true,
+    // Rentabilidad → "Resultado del período" (ganancia y caja) y margen final en el panel del equilibrio
+    resultadoPeriodo: true,
+    // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
+    // un período que empieza antes queda marcada como incompleta.
+    pagosCompletosDesde: '1/10/2026',
     // Aviso de novedades en la tablet por empleada (USUARIOS Caja, sin "Tablet"): queda hasta que
     // cada una toca su nombre, aunque otra ya lo haya leído
     avisoPorEmpleada: true,
@@ -87,6 +92,7 @@ const LOCALES = {
     bajaEnGastos: false,
     // Las fichadas son de la Esquina: por ahora no se muestran acá
     fichar: false,
+    resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
     avisoPorEmpleada: false,
     barraGrande: true,
     supervisor: true,

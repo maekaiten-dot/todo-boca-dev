@@ -5,9 +5,8 @@
 // También lista los reportes cerrados, para volver a verlos, exportarlos o reabrirlos.
 import { useEffect, useMemo, useState } from 'react'
 import { getReportes, cerrarReporte, reabrirReporte, FORMAS_SALDO } from '../api/sheets.js'
-import { LOCAL } from '../config/local.js'
 import { saldoPago } from './DeudasPorMes.jsx'
-import { contrapartes, puedeEntrar, ladoDe, lineaDe, normNombre, totales, secciones, textoSaldo, textoForma, fmt$, pngDelReporte, pdfDelReporte, compartirODescargar, nombreArchivo } from '../lib/reporteCuenta.js'
+import { contrapartes, puedeEntrar, ladoDe, lineaDe, claveContraparte, nombreContraparte, nombreLocal, estiloNombre, totales, secciones, textoSaldo, textoForma, fmt$, pngDelReporte, pdfDelReporte, compartirODescargar, nombreArchivo } from '../lib/reporteCuenta.js'
 
 const hoyAR = () => new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
 const formaDeTexto = t => Object.keys(FORMAS_SALDO).find(k => FORMAS_SALDO[k] === t) || ''
@@ -21,7 +20,7 @@ const ERRORES = {
 export default function ReporteCuenta({ pagos, articulos = [], empleado = '', contraparteInicial = '', verId = '', onCerrar, onCambio }) {
   const [vista, setVista] = useState(verId ? 'cerrados' : 'elegir')
   const opciones = useMemo(() => contrapartes(pagos, contraparteInicial || 'Mamá'), [pagos, contraparteInicial])
-  const [contraparte, setContraparte] = useState(() => contraparteInicial || opciones[0]?.nombre || '')
+  const [contraparte, setContraparte] = useState(() => nombreContraparte(contraparteInicial) || opciones[0]?.nombre || '')
   const [sel, setSel] = useState(() => new Set())
   const [rep, setRep] = useState(null)          // el reporte que se está viendo
   const [reportes, setReportes] = useState(null)
@@ -39,7 +38,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
   // Abrir directo un reporte cerrado (desde el número en un renglón de Pagos)
   useEffect(() => { if (verId && reportes) { const r = reportes.find(x => x.id === verId); if (r) verReporte(r) } }, [verId, reportes])
 
-  const disponibles = useMemo(() => pagos.filter(p => puedeEntrar(p) && normNombre(p.proveedor) === normNombre(contraparte)), [pagos, contraparte])
+  const disponibles = useMemo(() => pagos.filter(p => puedeEntrar(p) && claveContraparte(p.proveedor) === claveContraparte(contraparte)), [pagos, contraparte])
   const lados = ['cobrar', 'pagar'].map(lado => ({ lado, lista: disponibles.filter(p => ladoDe(p) === lado).sort((a, b) => String(a.idPago).localeCompare(String(b.idPago))) }))
   const elegidas = disponibles.filter(p => sel.has(p.idPago)).map(p => linea(p))
   const t = totales(elegidas)
@@ -51,7 +50,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
 
   function verBorrador() {
     setError(''); setAviso('')
-    setRep({ fecha: hoyAR(), usuario: empleado, contraparte, local: LOCAL.nombre, lineas: elegidas })
+    setRep({ fecha: hoyAR(), usuario: empleado, contraparte, local: nombreLocal(), lineas: elegidas })
     setVista('ver')
   }
   function verReporte(r) {
@@ -61,7 +60,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
       const base = p ? linea(p, d.m) : { idPago: d.i, grupo: 'Otros', fecha: '', detalle: '(renglón no encontrado)', extra: '' }
       return { ...base, lado: d.l === 'c' ? 'cobrar' : 'pagar', monto: d.m }
     })
-    setRep({ id: r.id, fecha: r.fecha, hora: r.hora, usuario: r.usuario, contraparte: r.contraparte, local: LOCAL.nombre, lineas, forma: formaDeTexto(r.forma), lineaSaldo: r.lineaSaldo, estado: r.estado, guardado: r })
+    setRep({ id: r.id, fecha: r.fecha, hora: r.hora, usuario: r.usuario, contraparte: nombreContraparte(r.contraparte), local: nombreLocal(), lineas, forma: formaDeTexto(r.forma), lineaSaldo: r.lineaSaldo, estado: r.estado, guardado: r })
     setVista('ver')
   }
 
@@ -126,7 +125,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
               <div style={S.etiqueta}>Cuenta con</div>
               <div style={S.chips}>
                 {opciones.map(o => (
-                  <button key={o.nombre} style={{ ...S.chip, ...(normNombre(o.nombre) === normNombre(contraparte) ? S.chipOn : {}) }} onClick={() => cambiarContraparte(o.nombre)} aria-pressed={normNombre(o.nombre) === normNombre(contraparte)}>
+                  <button key={o.nombre} style={{ ...S.chip, ...(o.clave === claveContraparte(contraparte) ? S.chipOn : {}) }} onClick={() => cambiarContraparte(o.nombre)} aria-pressed={o.clave === claveContraparte(contraparte)}>
                     {o.nombre} <span style={S.chipSub}>{o.n}</span>
                   </button>
                 ))}
@@ -134,7 +133,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
               {lados.map(({ lado, lista }) => (
                 <div key={lado} style={{ marginTop: 18 }}>
                   <div style={{ ...S.ladoTitulo, color: lado === 'cobrar' ? '#2dd4bf' : '#f59e0b' }}>
-                    <span>{lado === 'cobrar' ? `A COBRAR · suman a favor de ${LOCAL.nombre}` : `PAGOS · restan, a favor de ${contraparte}`}</span>
+                    <span>{lado === 'cobrar' ? `A COBRAR · suman a favor de ${nombreLocal()}` : `PAGOS · restan, a favor de ${contraparte}`}</span>
                     {lista.length > 0 && <button style={S.todas} onClick={() => alternarTodas(lista)}>{todasDe(lista) ? 'Sacar todas' : `Elegir todas (${lista.length})`}</button>}
                   </div>
                   {!lista.length ? <div style={S.vacioChico}>Nada pendiente.</div> : lista.map(p => {
@@ -169,8 +168,8 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
               <button key={r.id} style={{ ...S.filaRep, ...(r.estado !== 'CERRADO' ? { opacity: 0.6 } : {}) }} onClick={() => verReporte(r)}>
                 <span style={S.repId}>{r.id}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <b>{r.contraparte}</b> · {r.fecha} · {r.nLineas} líneas · por {r.usuario || '—'}
-                  <span style={S.filaExtra}>{r.saldo > 0 ? `${r.contraparte} debía ${fmt$(r.saldo)}` : r.saldo < 0 ? `${LOCAL.nombre} debía ${fmt$(-r.saldo)}` : 'A mano'} · {r.forma}{r.estado !== 'CERRADO' ? ` · REABIERTO ${r.reabierto}` : ''}</span>
+                  <b>{nombreContraparte(r.contraparte)}</b> · {r.fecha} · {r.nLineas} líneas · por {r.usuario || '—'}
+                  <span style={S.filaExtra}>{r.saldo > 0 ? `${nombreContraparte(r.contraparte)} debía ${fmt$(r.saldo)}` : r.saldo < 0 ? `${nombreLocal()} debía ${fmt$(-r.saldo)}` : 'A mano'} · {r.forma}{r.estado !== 'CERRADO' ? ` · REABIERTO ${r.reabierto}` : ''}</span>
                 </span>
                 <span style={S.ver}>Ver ›</span>
               </button>
@@ -244,6 +243,11 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
   )
 }
 
+function NombreLocal({ n }) {
+  const e = estiloNombre(n)
+  return <span style={{ color: e.color, ...(e.borde ? { WebkitTextStroke: `1.5px ${e.borde}`, paintOrder: 'stroke fill' } : {}) }}>{n}</span>
+}
+
 function Foto({ src, tam }) {
   const [mal, setMal] = useState(false)
   const caja = { width: tam, height: tam, flexShrink: 0, borderRadius: 4, background: '#f3f4f6', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontSize: 10, color: '#9ca3af', textAlign: 'center' }
@@ -256,7 +260,7 @@ function HojaReporte({ rep }) {
   return (
     <div style={H.hoja}>
       {!rep.id && <div style={H.marca} aria-hidden="true">BORRADOR</div>}
-      <div style={H.titulo}>Cuenta {rep.local} · {rep.contraparte}</div>
+      <div style={H.titulo}><NombreLocal n={rep.local} /> <span style={{ color: '#6b7280' }}>·</span> <NombreLocal n={rep.contraparte} /></div>
       <div style={H.sub}><b style={{ color: rep.id ? '#111827' : '#b91c1c' }}>{rep.id ? `Reporte ${rep.id}${rep.estado === 'REABIERTO' ? ' (reabierto)' : ''}` : 'BORRADOR — sin cerrar'}</b> · {rep.fecha}{rep.hora ? ` ${String(rep.hora).slice(0, 5)}` : ''} · hecho por {rep.usuario || '—'}</div>
       {secciones(rep).map(s => {
         const color = s.lado === 'cobrar' ? '#0f766e' : '#b45309'

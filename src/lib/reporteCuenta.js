@@ -1,11 +1,22 @@
 // src/lib/reporteCuenta.js
 // Reporte de cuenta con una persona (Mamá u otro): qué renglones de Pagos entran, cómo se agrupan y
 // cómo se exporta (imagen PNG o PDF de hojas A4, dibujados en un canvas, sin librerías).
-import { TIPO_A_COBRAR, TIPO_SALDO, FORMAS_SALDO } from '../api/sheets.js'
+import { TIPO_A_COBRAR, TIPO_SALDO, FORMAS_SALDO, esCuentaMitad, claveContraparte } from '../api/sheets.js'
 import { saldoPago } from '../components/DeudasPorMes.jsx'
 import { nombreMesGasto } from './etiquetasGastos.js'
+import { LOCAL } from '../config/local.js'
 
 export const normNombre = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+
+// Los dos locales. Lo que está a nombre de "Mamá" (mama, mami, mamita…) o de "Mitad de cuadra"
+// (mitad, mitad cuadra, mitad de la cuadra…) es la misma cuenta: TODO BOCA Mitad de cuadra.
+export const ESQUINA = 'TODO BOCA Esquina', MITAD = 'TODO BOCA Mitad de cuadra'
+export const esMitad = esCuentaMitad
+export { claveContraparte }
+export const nombreContraparte = n => esMitad(n) ? MITAD : String(n || '').trim()
+export const nombreLocal = () => LOCAL.id === 'mitad' ? MITAD : ESQUINA
+// Colores de cada local en el título: Esquina en azul, Mitad de cuadra en amarillo con borde negro
+export const estiloNombre = n => n === ESQUINA ? { color: '#0b3d91' } : n === MITAD ? { color: '#ffcc00', borde: '#000000' } : { color: '#111827' }
 export const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const fechaNum = f => { const [d, m, a] = String(f || '').replace(/^'/, '').split(' ')[0].split('/').map(Number); return a ? a * 10000 + m * 100 + d : 99999999 }
 
@@ -18,11 +29,12 @@ export function contrapartes(pagos, primero = '') {
   const m = {}
   for (const p of pagos) {
     if (!puedeEntrar(p) || !String(p.proveedor || '').trim()) continue
-    const k = normNombre(p.proveedor)
-    const x = (m[k] ||= { nombre: p.proveedor.trim(), cobrar: 0, pagar: 0, n: 0 })
+    const k = claveContraparte(p.proveedor)
+    const x = (m[k] ||= { clave: k, nombre: nombreContraparte(p.proveedor), cobrar: 0, pagar: 0, n: 0 })
     x[ladoDe(p)] += saldoPago(p); x.n++
   }
-  return Object.values(m).sort((a, b) => (normNombre(b.nombre) === normNombre(primero)) - (normNombre(a.nombre) === normNombre(primero)) || (b.cobrar > 0) - (a.cobrar > 0) || b.n - a.n)
+  const kp = claveContraparte(primero)
+  return Object.values(m).sort((a, b) => (b.clave === kp) - (a.clave === kp) || (b.cobrar > 0) - (a.cobrar > 0) || b.n - a.n)
 }
 
 function grupoDe(p) {
@@ -100,7 +112,16 @@ function bloques(ctx, rep, imagenes = new Map()) {
   const B = []
   const t = totales(rep.lineas)
   const xImporte = ANCHO - MARGEN, anchoDetalle = ANCHO - MARGEN * 2 - 150 - 210
-  B.push({ h: 70, dibujar: (c, y) => { c.font = `700 46px ${FUENTE}`; c.fillStyle = C.texto; c.fillText(`Cuenta ${rep.local} · ${rep.contraparte}`, MARGEN, y + 50) } })
+  B.push({ h: 70, dibujar: (c, y) => {
+    // Título: "TODO BOCA Esquina · TODO BOCA Mitad de cuadra", cada local con su color
+    let x = MARGEN
+    c.font = `700 42px ${FUENTE}`; c.lineJoin = 'round'
+    for (const [txt, est] of [[rep.local, estiloNombre(rep.local)], [' · ', { color: '#6b7280' }], [rep.contraparte, estiloNombre(rep.contraparte)]]) {
+      if (est.borde) { c.strokeStyle = est.borde; c.lineWidth = 3.5; c.strokeText(txt, x, y + 50) }
+      c.fillStyle = est.color; c.fillText(txt, x, y + 50)
+      x += c.measureText(txt).width
+    }
+  } })
   B.push({ h: 46, dibujar: (c, y) => {
     c.font = `600 26px ${FUENTE}`
     c.fillStyle = rep.id ? C.texto : '#b91c1c'
@@ -157,8 +178,10 @@ function bloques(ctx, rep, imagenes = new Map()) {
     B.push({ h: 24, dibujar: () => {} })
   }
   const forma = textoForma(rep)
-  B.push({ h: 230 + (forma ? 44 : 0), dibujar: (c, y) => {
-    const alto = 210 + (forma ? 44 : 0)
+  ctx.font = `700 34px ${FUENTE}`
+  const saldoLineas = cortar(ctx, textoSaldo(rep), ANCHO - MARGEN * 2 - 48), extraSaldo = (saldoLineas.length - 1) * 42
+  B.push({ h: 230 + extraSaldo + (forma ? 44 : 0), dibujar: (c, y) => {
+    const alto = 210 + extraSaldo + (forma ? 44 : 0)
     c.fillStyle = C.fondoSaldo; c.fillRect(MARGEN, y + 10, ANCHO - MARGEN * 2, alto)
     c.font = `400 28px ${FUENTE}`
     const fila = (txt, val, yy, col) => { c.fillStyle = C.texto; c.fillText(txt, MARGEN + 24, yy); c.fillStyle = col; c.textAlign = 'right'; c.fillText(val, xImporte - 24, yy); c.textAlign = 'left' }
@@ -166,8 +189,8 @@ function bloques(ctx, rep, imagenes = new Map()) {
     fila(`Pagos (a favor de ${rep.contraparte})`, `− ${fmt$(t.totalPagar)}`, y + 104, C.pagar)
     c.strokeStyle = '#9ca3af'; c.beginPath(); c.moveTo(MARGEN + 24, y + 124); c.lineTo(ANCHO - MARGEN - 24, y + 124); c.stroke()
     c.font = `700 34px ${FUENTE}`; c.fillStyle = C.texto
-    c.fillText(textoSaldo(rep), MARGEN + 24, y + 174)
-    if (forma) { c.font = `400 26px ${FUENTE}`; c.fillStyle = C.suave; c.fillText(forma, MARGEN + 24, y + 218) }
+    saldoLineas.forEach((t2, k) => c.fillText(t2, MARGEN + 24, y + 174 + k * 42))
+    if (forma) { c.font = `400 26px ${FUENTE}`; c.fillStyle = C.suave; c.fillText(forma, MARGEN + 24, y + 218 + extraSaldo) }
   } })
   return B
 }

@@ -1,7 +1,8 @@
 // src/pages/Pagos.jsx
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
-import { anotarCorreccionPago, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon } from '../api/sheets.js'
+import { anotarCorreccionPago, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte } from '../api/sheets.js'
+import { nombreContraparte } from '../lib/reporteCuenta.js'
 import ReporteCuenta from '../components/ReporteCuenta.jsx'
 import FotoArticulo from '../components/FotoArticulo.jsx'
 import CobrarModal, { DEUDOR_POR_DEFECTO } from '../components/CobrarModal.jsx'
@@ -399,7 +400,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const totalPendiente = pagos.filter(p => !p.anulado && p.tipo !== TIPO_A_COBRAR).reduce((s, p) => s + saldoPago(p), 0)
   // Cuentas con quienes deben algo (A COBRAR): lo que nos deben contra lo que les debemos
   const deudores = [...new Set([DEUDOR_POR_DEFECTO, ...pagos.filter(p => p.tipo === TIPO_A_COBRAR && !p.anulado).map(p => p.proveedor).filter(Boolean)])]
-  const cuentas = deudores.map(n => ({ nombre: n, ...cuentaCon(pagos, n) })).filter(c => c.totalNosDebe > 0)
+  // Una barra por cuenta: "Mamá", "mami" y "Mitad de cuadra" son la misma (TODO BOCA Mitad de cuadra)
+  const cuentas = [...new Map(deudores.map(n => [claveContraparte(n), n])).values()]
+    .map(n => ({ nombre: nombreContraparte(n), ...cuentaCon(pagos, n) })).filter(c => c.totalNosDebe > 0)
 
   if (loading) return <div style={S.center}><div style={S.loadingText}>Cargando pagos...</div></div>
   if (error) return (

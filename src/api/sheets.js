@@ -2385,9 +2385,14 @@ function filasSaldo(p, montoPagado, pagado, fecha) {
 
 // Cuenta corriente con alguien que es a la vez proveedor y deudor (Mamá): lo que el local le debe
 // (renglones con saldo, mercadería o gastos) y lo que le deben a el local (A COBRAR con saldo).
+// Lo que está a nombre de "Mamá" (mama, mami, mamita…) o de "Mitad de cuadra" (mitad, mitad cuadra,
+// mitad de la cuadra…) es una sola cuenta: la de TODO BOCA Mitad de cuadra.
+export const esCuentaMitad = n => { const t = normNombre(n).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); return /\bmam(a|i|ita|y)\b/.test(t) || /\bmitad( de)?( la)? cuadra\b/.test(t) || t === 'mitad' }
+export const claveContraparte = n => esCuentaMitad(n) ? 'mitad' : normNombre(n)
+
 export function cuentaCon(pagos, nombre) {
-  const n = normNombre(nombre)
-  const deEl = p => !p.anulado && normNombre(p.proveedor) === n && saldoDe(p) > 0
+  const n = claveContraparte(nombre)
+  const deEl = p => !p.anulado && claveContraparte(p.proveedor) === n && saldoDe(p) > 0
   const leDebemos = pagos.filter(p => deEl(p) && p.tipo !== TIPO_A_COBRAR).sort((a, b) => fechaOrden(a) - fechaOrden(b))
   const nosDebe = pagos.filter(p => deEl(p) && p.tipo === TIPO_A_COBRAR).sort((a, b) => fechaOrden(a) - fechaOrden(b))
   const suma = l => l.reduce((t, p) => t + saldoDe(p), 0)

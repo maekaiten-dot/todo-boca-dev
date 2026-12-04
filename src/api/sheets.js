@@ -2067,7 +2067,7 @@ const columnasGasto = (tipo, etiqueta, correspondeA) => tipo !== 'MERCADERÍA' ?
 // rapido: una sola lectura (para el aviso de pagos, que solo mira costo total, pagado y anulado)
 export async function getPagos({ rapido = false } = {}) {
   // Cantidad, costo unitario y total (G:I) sin formato, por si alguna columna quedó con formato de fecha
-  const [data, montos] = await Promise.all([sheetsGet('PAGOS!A2:V'), rapido ? null : sheetsGet('PAGOS!G2:I', { sinFormato: true }).catch(() => null)])
+  const [data, montos] = await Promise.all([sheetsGet('PAGOS!A2:W'), rapido ? null : sheetsGet('PAGOS!G2:I', { sinFormato: true }).catch(() => null)])
   const rows = (data.values || []).map((r, i) => {
     const m = montos?.values?.[i]
     if (!m) return r
@@ -2085,6 +2085,7 @@ export async function getPagos({ rapido = false } = {}) {
     modificado: String(r[15] || '').replace(/^'/, ''), modificadoMs: msModificadoPago(r[15], r[0]),
     compra: String(r[16] || '').trim(), comprobante: String(r[17] || '').replace(/^'/, '').trim(),
     etiqueta: String(r[18] || '').trim(), correspondeA: mesGasto(r[19]), ediciones: String(r[20] || '').trim(), codigoProveedor: String(r[21] || '').replace(/^'/, '').trim(),
+    reporte: String(r[22] || '').trim(),
   }))
 }
 
@@ -2393,28 +2394,142 @@ export function cuentaCon(pagos, nombre) {
   return { leDebemos, nosDebe, totalLeDebemos: suma(leDebemos), totalNosDebe: suma(nosDebe) }
 }
 
-// Compensa lo que se deben: el menor de los dos totales se descuenta de los renglones más viejos de
-// cada lado (quedan pagados o pagados en parte). Un solo pedido a la planilla.
-export async function compensarCuenta(pagos, nombre, empleado = '') {
-  const c = cuentaCon(pagos, nombre)
-  const monto = Math.min(c.totalLeDebemos, c.totalNosDebe)
-  if (!(monto > 0)) return 0
-  const hoy = hoyAR(), cambios = [], ids = []
-  for (const lado of [c.leDebemos, c.nosDebe]) {
-    let resta = monto
-    for (const p of lado) {
-      if (resta <= 0.5) break
-      const aplica = Math.min(resta, saldoDe(p))
-      const nuevo = (p.montoPagado || 0) + aplica
-      cambios.push(...filasSaldo(p, nuevo, nuevo >= (p.costoTotal || 0) - 0.5, hoy))
-      ids.push(`${p.idPago} $${Math.round(aplica)}`)
-      resta -= aplica
-    }
+// ── Reportes de cuenta (Pagos → Reporte) ────────────────────────────────────
+// Un reporte junta renglones pendientes con una misma persona (Mamá u otro): los A COBRAR suman a favor
+// del local y los pagos (mercadería o gastos que el local le debe) restan. Exportarlo no guarda nada.
+// Al CERRARLO, cada renglón queda saldado (MONTO PAGADO = su total, FECHA PAGO = la del reporte) y lleva
+// el número del reporte en PAGOS · W "REPORTE". La hoja REPORTES guarda cada cierre: quién, con quién,
+// totales, cómo se saldó la diferencia y, en DETALLE, cómo estaba cada renglón antes (para reabrirlo).
+// La diferencia puede pasar al próximo reporte: queda un renglón pendiente "Saldo del reporte …"
+// (A COBRAR si nos debe, SALDO CUENTA si le debemos; no es un gasto nuevo, solo arrastra la deuda).
+export const TIPO_SALDO = 'SALDO CUENTA'
+export const FORMAS_SALDO = { PROXIMO: 'Pasa al próximo reporte', EFECTIVO: 'Pagado en efectivo', TRANSFERENCIA: 'Pagado por transferencia', SIN_DIFERENCIA: 'Sin diferencia' }
+const HOJA_REPORTES = 'REPORTES'
+const ENC_REPORTES = ['ID', 'FECHA', 'HORA', 'USUARIO', 'CONTRAPARTE', 'A COBRAR', 'PAGOS', 'SALDO', 'COMO SE SALDO', 'LINEA SALDO', 'LINEAS', 'DETALLE', 'ESTADO', 'REABIERTO']
+let _hojaReportesLista = false, _columnaReporteOk = false
+async function asegurarHojaReportes() {
+  if (_hojaReportesLista) return
+  const token = await getAccessToken()
+  const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=sheets.properties.title`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!metaRes.ok) throw new Error(`Sheets META error: ${metaRes.status}`)
+  const meta = await metaRes.json()
+  if (!(meta.sheets || []).some(s => s.properties?.title === HOJA_REPORTES)) {
+    const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: HOJA_REPORTES } } }] }),
+    })
+    if (!res.ok) throw new Error(`Sheets ADD SHEET error: ${res.status}`)
+    await sheetsUpdate(`${HOJA_REPORTES}!A1:N1`, [ENC_REPORTES])
   }
-  await sheetsBatchUpdate(cambios)
-  marcarPagosPropios(ids.map(x => x.split(' ')[0]))
-  await registrarLog({ accion: 'CUENTA_COMPENSADA', detalle: `${nombre} · $${Math.round(monto)} · ${ids.join(' · ')}`.slice(0, 480), empleado, resultado: 'OK' })
-  return monto
+  _hojaReportesLista = true
+}
+async function asegurarColumnaReporte() {
+  if (_columnaReporteOk) return
+  const v = ((await sheetsGet('PAGOS!W1')).values || [])[0] || []
+  if (!v[0]) await sheetsUpdate('PAGOS!W1', [['REPORTE']])
+  _columnaReporteOk = true
+}
+
+export async function getReportes() {
+  let data
+  try { data = await sheetsGet(`${HOJA_REPORTES}!A2:N`) }
+  catch (e) { if (String(e.message).includes('400')) return []; throw e }
+  return (data.values || []).filter(r => r[0]).map((r, i) => {
+    let detalle = []
+    try { detalle = JSON.parse(String(r[11] || '[]').replace(/^'/, '')) } catch {}
+    return {
+      fila: i + 2, id: r[0], fecha: String(r[1] || '').replace(/^'/, ''), hora: String(r[2] || '').replace(/^'/, ''),
+      usuario: r[3] || '', contraparte: r[4] || '', totalCobrar: parsePrecio(r[5]), totalPagar: parsePrecio(r[6]),
+      saldo: Number(String(r[7] ?? '').replace(/[$\s.]/g, '').replace(',', '.')) || 0, forma: r[8] || '', lineaSaldo: r[9] || '',
+      nLineas: Number(r[10]) || 0, detalle, estado: String(r[12] || 'CERRADO').toUpperCase(), reabierto: r[13] || '',
+    }
+  })
+}
+
+// R + año y mes + número del mes: R2612-01
+function idReporteNuevo(reportes) {
+  const dt = getArgentinaDate()
+  const prefix = `R${String(dt.raw.getFullYear()).slice(2)}${String(dt.raw.getMonth() + 1).padStart(2, '0')}`
+  const usados = new Set(reportes.map(r => r.id).filter(id => id.startsWith(prefix)))
+  let n = usados.size + 1
+  while (usados.has(`${prefix}-${String(n).padStart(2, '0')}`)) n++
+  return `${prefix}-${String(n).padStart(2, '0')}`
+}
+
+// lineas: [{ idPago, lado: 'cobrar' | 'pagar', monto }] (monto = lo que faltaba de ese renglón)
+// forma: PROXIMO | EFECTIVO | TRANSFERENCIA (si el saldo es 0, SIN_DIFERENCIA)
+export async function cerrarReporte({ contraparte, lineas, forma, empleado = '' }) {
+  if (!lineas.length) throw new Error('SIN_LINEAS')
+  await Promise.all([asegurarHojaReportes(), asegurarColumnaReporte(), asegurarModificadoPagos()])
+  // Se vuelve a leer todo: si alguien cambió un renglón mientras tanto, no se cierra
+  const [actuales, reportes] = await Promise.all([getPagos(), getReportes()])
+  const porId = Object.fromEntries(actuales.map(p => [p.idPago, p]))
+  const filas = lineas.map(l => {
+    const p = porId[l.idPago]
+    if (!p || p.anulado || p.reporte || Math.abs(saldoDe(p) - l.monto) > 0.5) throw new Error('CAMBIARON')
+    return { ...l, p }
+  })
+  const totalCobrar = filas.filter(l => l.lado === 'cobrar').reduce((s, l) => s + l.monto, 0)
+  const totalPagar = filas.filter(l => l.lado === 'pagar').reduce((s, l) => s + l.monto, 0)
+  const saldo = Math.round((totalCobrar - totalPagar) * 100) / 100
+  const formaFinal = Math.abs(saldo) < 0.5 ? 'SIN_DIFERENCIA' : forma
+  if (!FORMAS_SALDO[formaFinal]) throw new Error('FALTA_FORMA')
+  const id = idReporteNuevo(reportes)
+  const dt = getArgentinaDate(), fecha = dt.fecha
+  const nota = `Saldo del reporte ${id}`
+  // 1) La diferencia que pasa al próximo reporte
+  let lineaSaldo = ''
+  if (formaFinal === 'PROXIMO') {
+    lineaSaldo = saldo > 0
+      ? await registrarACobrar({ deudor: contraparte, fecha, descripcion: nota, monto: saldo, empleado })
+      : await registrarPago({ tipo: TIPO_SALDO, fechaIngreso: fecha, fechaPago: '', cantidad: 1, costoUnitario: -saldo, descripcion: nota, proveedor: contraparte, montoPagado: 0, pagado: false, empleado })
+  }
+  // 2) El reporte, con cómo estaba cada renglón antes de cerrarlo
+  const detalle = filas.map(l => ({ i: l.idPago, l: l.lado === 'cobrar' ? 'c' : 'p', m: Math.round(l.monto * 100) / 100, a: [l.p.montoPagado || 0, l.p.pagado ? 1 : 0, String(l.p.fechaPago || '').replace(/^'/, '')] }))
+  await sheetsAppend(`${HOJA_REPORTES}!A1`, [[id, `'${fecha}`, `'${dt.hora}`, empleado, contraparte, Math.round(totalCobrar), Math.round(totalPagar), Math.round(saldo),
+    FORMAS_SALDO[formaFinal], lineaSaldo, filas.length, `'${JSON.stringify(detalle)}`, 'CERRADO', '']])
+  // 3) Cada renglón queda saldado, con la fecha y el número del reporte
+  const mod = ahoraModificado(), data = []
+  filas.forEach(({ p }) => {
+    data.push({ range: `PAGOS!D${p.rowNum}`, values: [[`'${fecha}`]] })
+    data.push({ range: `PAGOS!L${p.rowNum}:M${p.rowNum}`, values: [[Math.round((p.costoTotal || 0) * 100) / 100, 'TRUE']] })
+    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] })
+    data.push({ range: `PAGOS!W${p.rowNum}`, values: [[id]] })
+  })
+  await sheetsBatchUpdate(data)
+  marcarPagosPropios([...filas.map(l => l.idPago), lineaSaldo])
+  await registrarLog({ accion: 'REPORTE_CERRADO', detalle: `${id} · ${contraparte} · a cobrar $${Math.round(totalCobrar)} · pagos $${Math.round(totalPagar)} · saldo $${Math.round(saldo)} · ${FORMAS_SALDO[formaFinal]}${lineaSaldo ? ` (${lineaSaldo})` : ''} · ${filas.length} renglones`.slice(0, 480), idReferencia: id, empleado, resultado: 'OK' })
+  return { id, fecha, hora: dt.hora, forma: formaFinal, lineaSaldo, totalCobrar, totalPagar, saldo }
+}
+
+// Reabre un reporte cerrado: cada renglón vuelve a como estaba antes y se le saca el número. Si la
+// diferencia había pasado al próximo reporte, ese renglón se anula (si todavía no se usó).
+export async function reabrirReporte(rep, empleado = '') {
+  if (rep.estado !== 'CERRADO') throw new Error('YA_REABIERTO')
+  await asegurarModificadoPagos()
+  const actuales = await getPagos()
+  const porId = Object.fromEntries(actuales.map(p => [p.idPago, p]))
+  const saldoP = rep.lineaSaldo ? porId[rep.lineaSaldo] : null
+  if (saldoP && !saldoP.anulado) {
+    if (saldoP.reporte) throw new Error('SALDO_EN_OTRO_REPORTE')
+    if ((saldoP.montoPagado || 0) > 0) throw new Error('SALDO_YA_PAGADO')
+  }
+  const mod = ahoraModificado(), data = []
+  for (const d of rep.detalle) {
+    const p = porId[d.i]
+    if (!p || p.reporte !== rep.id) continue
+    const [mp, pagado, fp] = d.a || [0, 0, '']
+    data.push({ range: `PAGOS!D${p.rowNum}`, values: [[fp ? `'${fp}` : '']] })
+    data.push({ range: `PAGOS!L${p.rowNum}:M${p.rowNum}`, values: [[mp, pagado ? 'TRUE' : 'FALSE']] })
+    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] })
+    data.push({ range: `PAGOS!W${p.rowNum}`, values: [['']] })
+  }
+  await sheetsBatchUpdate(data)
+  if (saldoP && !saldoP.anulado) await anularPago(saldoP.rowNum, saldoP.idPago, empleado)
+  const dt = getArgentinaDate()
+  await sheetsUpdate(`${HOJA_REPORTES}!M${rep.fila}:N${rep.fila}`, [['REABIERTO', `'${dt.fecha} ${dt.hora.slice(0, 5)} · ${empleado}`]])
+  marcarPagosPropios(rep.detalle.map(d => d.i))
+  await registrarLog({ accion: 'REPORTE_REABIERTO', detalle: `${rep.id} · ${rep.contraparte} · ${rep.detalle.length} renglones${saldoP ? ` · ${saldoP.idPago} anulado` : ''}`, idReferencia: rep.id, empleado, resultado: 'OK' })
 }
 
 // ── Gastos Fijos ─────────────────────────────────────────────────────────────

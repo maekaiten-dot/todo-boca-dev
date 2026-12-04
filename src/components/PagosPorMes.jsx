@@ -16,7 +16,8 @@ export function resumirPorMes(pagos) {
   const m = {}
   const mes = k => (m[k] ||= { mes: k, comprado: 0, pagadoMerc: 0, falta: 0, gastos: 0, fletes: 0, unidades: 0, renglones: 0, prov: {}, arts: {} })
   for (const p of pagos) {
-    if (p.anulado) continue
+    // La diferencia de un reporte de cuenta no es un gasto nuevo: arrastra deuda que ya estaba contada
+    if (p.anulado || p.tipo === 'SALDO CUENTA') continue
     // Los gastos asociados a una compra (flete…) son parte del costo de comprar mercadería
     if (p.tipo === 'MERCADERÍA' || p.compra) {
       const kc = (p.tipo === 'MERCADERÍA' ? mesDe(p.fechaIngreso) : null) || mesDe(p.fechaPago) || mesDe(p.fechaIngreso)

@@ -1,7 +1,8 @@
 // src/pages/Pagos.jsx
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
-import { anotarCorreccionPago, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, anularACobrar, cuentaCon, compensarCuenta } from '../api/sheets.js'
+import { anotarCorreccionPago, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon } from '../api/sheets.js'
+import ReporteCuenta from '../components/ReporteCuenta.jsx'
 import FotoArticulo from '../components/FotoArticulo.jsx'
 import CobrarModal, { DEUDOR_POR_DEFECTO } from '../components/CobrarModal.jsx'
 import MotivoCorreccion, { faltaMotivo } from '../components/MotivoCorreccion.jsx'
@@ -17,6 +18,8 @@ function getEstado(p) {
   if (p.anulado) return 'ANULADO'
   // Lo que le deben al local (Mitad de cuadra / Mamá)
   if (p.tipo === TIPO_A_COBRAR) return saldoPago(p) > 0 ? 'A_COBRAR' : 'COBRADO'
+  // Diferencia de un reporte de cuenta que pasó al próximo (lo que el local le debe)
+  if (p.tipo === TIPO_SALDO) return saldoPago(p) > 0 ? 'GASTO_PENDIENTE' : 'GASTO'
   // Gasto con importe cargado y todavía no pagado (o pagado en parte)
   if (p.tipo === 'GASTO') return saldoPago(p) > 0 ? 'GASTO_PENDIENTE' : 'GASTO'
   if (p.tipo === 'MERCADERÍA') {
@@ -95,15 +98,15 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const [vista, setVista] = useState('renglones') // renglones | compras
   const [compraAbierta, setCompraAbierta] = useState(null) // clave de la compra
   const [cobrar, setCobrar] = useState(null)          // { modo: 'nuevo' } o { modo: 'cobro', renglon }
-  const [confirmCompensar, setConfirmCompensar] = useState(null) // nombre
-  const [compensando, setCompensando] = useState(false)
+  const [reporte, setReporte] = useState(null)       // { contraparte } o { verId } (Pagos → 🧾 Reporte)
   const [motivoCorr, setMotivoCorr] = useState({ motivo: '', detalle: '' })   // al corregir un gasto
 
   useEffect(() => { cargar() }, [])
   useEffect(() => { setForm(f => ({...f, empleado})) }, [empleado])
 
-  async function cargar() {
-    setLoading(true)
+  // silencioso: vuelve a leer sin tapar la pantalla (para no cerrar lo que esté abierto, como el reporte)
+  async function cargar({ silencioso = false } = {}) {
+    if (!silencioso) setLoading(true)
     setError(null)
     try {
       const [pgs, arts] = await Promise.all([getPagos(), getArticulosAdmin()])
@@ -320,7 +323,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       return normalizr(p.articuloNombre).includes(q) || normalizr(p.descripcion).includes(q) ||
         normalizr(p.proveedor).includes(q) || normalizr(p.idPago).includes(q) ||
         normalizr(p.compra || '').includes(q) || normalizr(p.comprobante || '').includes(q) ||
-        normalizr(p.codigoProveedor || '').includes(q) || coincideCodigoProv(idCanonico(p.articuloId), busqueda)
+        normalizr(p.codigoProveedor || '').includes(q) || normalizr(p.reporte || '').includes(q) || coincideCodigoProv(idCanonico(p.articuloId), busqueda)
     })
     .sort(comparar)
 
@@ -397,15 +400,6 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   // Cuentas con quienes deben algo (A COBRAR): lo que nos deben contra lo que les debemos
   const deudores = [...new Set([DEUDOR_POR_DEFECTO, ...pagos.filter(p => p.tipo === TIPO_A_COBRAR && !p.anulado).map(p => p.proveedor).filter(Boolean)])]
   const cuentas = deudores.map(n => ({ nombre: n, ...cuentaCon(pagos, n) })).filter(c => c.totalNosDebe > 0)
-  async function hacerCompensacion() {
-    setCompensando(true)
-    try {
-      const m = await compensarCuenta(pagos, confirmCompensar, empleadoFijo || empleado)
-      showToast(`Compensado ${'$' + Math.round(m).toLocaleString('es-AR')} con ${confirmCompensar}`, 'success', 5000)
-      setConfirmCompensar(null)
-      await cargar()
-    } catch { showToast('No se pudo compensar', 'error') } finally { setCompensando(false) }
-  }
 
   if (loading) return <div style={S.center}><div style={S.loadingText}>Cargando pagos...</div></div>
   if (error) return (
@@ -428,6 +422,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         <div style={{display:'flex', gap:8}}>
           <button style={S.refreshBtn} onClick={cargar}>↻</button>
           <button style={{...S.newBtn, background:'none', border:'1.5px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setEscaneando(true)}>📷 Escanear factura</button>
+          <button style={{...S.newBtn, background:'none', border:'1.5px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setReporte({})} title="Juntar pagos y &quot;a cobrar&quot; de una persona en una hoja, exportarla y, si querés, cerrarlos">🧾 Reporte</button>
           <button style={{...S.newBtn, background:'none', border:'1.5px solid #2dd4bf', color:'#2dd4bf'}} onClick={() => setCobrar({ modo: 'nuevo' })} title="Mercadería o gastos que nos debe Mitad de cuadra (Mamá) u otro">+ A cobrar</button>
           <button style={S.newBtn} onClick={abrirNuevo}>+ Nuevo</button>
         </div>
@@ -460,7 +455,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       </div>
       <DeudasPorMes pagos={pagos} />
       {cuentas.map(c => {
-        const neto = c.totalNosDebe - c.totalLeDebemos, comp = Math.min(c.totalNosDebe, c.totalLeDebemos)
+        const neto = c.totalNosDebe - c.totalLeDebemos
         const f$ = n => '$' + Math.round(n).toLocaleString('es-AR')
         return (
           <div key={c.nombre} style={S.cuenta} aria-label={`Cuenta con ${c.nombre}`}>
@@ -468,7 +463,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
             <span>Nos debe <b style={{ color: '#2dd4bf' }}>{f$(c.totalNosDebe)}</b> <span style={S.cuentaSub}>({c.nosDebe.length})</span></span>
             <span>Le debemos <b style={{ color: '#f59e0b' }}>{f$(c.totalLeDebemos)}</b> <span style={S.cuentaSub}>({c.leDebemos.length})</span></span>
             <span>Neto: <b style={{ color: neto >= 0 ? '#2dd4bf' : '#f59e0b' }}>{neto >= 0 ? `nos debe ${f$(neto)}` : `le debemos ${f$(-neto)}`}</b></span>
-            {comp > 0 && <button style={S.compensarBtn} onClick={() => setConfirmCompensar(c.nombre)}>Compensar {f$(comp)}</button>}
+            <button style={S.compensarBtn} onClick={() => setReporte({ contraparte: c.nombre })}>🧾 Armar reporte</button>
           </div>
         )
       })}
@@ -589,7 +584,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     </td>
                     <td style={S.td}>
                       <span style={{...S.badge, background: cfg.bg, color: cfg.color}}>
-                        {p.tipo === 'MERCADERÍA' ? 'MERC.' : p.tipo === TIPO_A_COBRAR ? 'COBRAR' : 'GASTO'}
+                        {p.tipo === 'MERCADERÍA' ? 'MERC.' : p.tipo === TIPO_A_COBRAR ? 'COBRAR' : p.tipo === TIPO_SALDO ? 'SALDO' : 'GASTO'}
                       </span>
                     </td>
                     <td style={{...S.td, ...S.tdNombre}}>
@@ -609,11 +604,16 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       {p.modificado ? p.modificado.replace(/^(\d{1,2}\/\d{1,2})\/\d{4}\s+(\d{1,2}:\d{2}).*$/, '$1 $2') : (p.modificadoMs ? new Date(p.modificadoMs - 3 * 3600000).toISOString().slice(0, 10).split('-').reverse().slice(0, 2).join('/') : '—')}
                     </td>
                     <td style={S.td}>
+                      {p.reporte && !p.anulado ? (
+                        // En un reporte cerrado: para cambiarla hay que reabrir el reporte
+                        <button style={S.compraLink} onClick={() => setReporte({ verId: p.reporte })} title="Cerrada en este reporte. Para cambiarla, reabrí el reporte.">🧾 {p.reporte}</button>
+                      ) : (
                       <div style={{display:'flex', gap:6}}>
                         {!p.anulado && p.tipo === TIPO_A_COBRAR && saldoPago(p) > 0 && <button style={S.pagarBtn} onClick={() => setCobrar({ modo: 'cobro', renglon: p })} title="Registrar lo que devolvió">Cobrar</button>}
-                        {!p.anulado && <button style={S.editBtn} onClick={() => p.tipo === TIPO_A_COBRAR ? setCobrar({ modo: 'editar', renglon: p }) : abrirEditar(p)}>✏️</button>}
+                        {!p.anulado && p.tipo !== TIPO_SALDO && <button style={S.editBtn} onClick={() => p.tipo === TIPO_A_COBRAR ? setCobrar({ modo: 'editar', renglon: p }) : abrirEditar(p)}>✏️</button>}
                         {!p.anulado && <button style={S.anularBtn} onClick={() => setConfirmAnular(p)}>Anular</button>}
                       </div>
+                      )}
                     </td>
                   </tr>
                 )
@@ -628,25 +628,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
           empleado={empleadoFijo || empleado} onCerrar={() => setCobrar(null)}
           onGuardado={async msg => { setCobrar(null); showToast(msg, 'success', 5000); await cargar() }} />
       )}
-      {confirmCompensar && (() => {
-        const c = cuentaCon(pagos, confirmCompensar), m = Math.min(c.totalNosDebe, c.totalLeDebemos)
-        return (
-          <div style={S.overlay} onClick={() => !compensando && setConfirmCompensar(null)}>
-            <div style={{ ...S.modal, maxWidth: 480, padding: '4px 20px 20px', boxSizing: 'border-box' }} onClick={e => e.stopPropagation()} role="alertdialog" aria-label="Compensar cuenta">
-              <div style={S.modalHeader}><div style={S.modalTitle}>COMPENSAR CON {confirmCompensar.toUpperCase()}</div></div>
-              <div style={{ padding: '0 4px 8px', fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', lineHeight: 1.5 }}>
-                Se descuentan <b>${Math.round(m).toLocaleString('es-AR')}</b> de los dos lados, empezando por lo más viejo:
-                lo que le debemos ({c.leDebemos.length} renglones) queda pagado por ese monto, y lo que nos debe ({c.nosDebe.length}) queda cobrado.
-                {c.totalLeDebemos !== c.totalNosDebe && <> Después queda {c.totalNosDebe > c.totalLeDebemos ? 'debiéndonos' : 'debiéndole'} <b>${Math.round(Math.abs(c.totalNosDebe - c.totalLeDebemos)).toLocaleString('es-AR')}</b>.</>}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button style={{ ...S.compensarBtn, flex: 1, background: 'none', color: 'var(--muted)', borderColor: 'var(--border)' }} onClick={() => setConfirmCompensar(null)} disabled={compensando}>Cancelar</button>
-                <button style={{ ...S.compensarBtn, flex: 2, background: '#2dd4bf', color: '#00122e' }} onClick={hacerCompensacion} disabled={compensando}>{compensando ? 'Compensando…' : 'COMPENSAR'}</button>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
+      {reporte && (
+        <ReporteCuenta pagos={pagos} articulos={articulos} empleado={empleadoFijo || empleado} contraparteInicial={reporte.contraparte || ''} verId={reporte.verId || ''}
+          onCerrar={() => setReporte(null)} onCambio={() => cargar({ silencioso: true })} />
+      )}
       {compraAbierta && compraDe(compraAbierta) && (
         <CompraModal compra={compraDe(compraAbierta)} empleado={empleadoFijo || empleado}
           onCerrar={() => setCompraAbierta(null)}

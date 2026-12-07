@@ -50,8 +50,8 @@ async function pedirToken() {
 // Error 429: Google limita cuántas lecturas por minuto puede hacer la app (todas las tablets y
 // celulares juntos usan la misma cuenta). En vez de fallar, espera y reintenta (1,5 s, 3 s, 6 s, 12 s).
 const ESPERAS_429 = [1500, 3000, 6000, 12000]
-async function sheetsGet(range, { sinFormato = false } = {}) {
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}${sinFormato ? '?valueRenderOption=UNFORMATTED_VALUE' : ''}`
+async function sheetsGet(range, { sinFormato = false, id = SHEET_ID } = {}) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(range)}${sinFormato ? '?valueRenderOption=UNFORMATTED_VALUE' : ''}`
   for (let intento = 0; ; intento++) {
     const token = await getAccessToken()
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
@@ -64,9 +64,9 @@ async function sheetsGet(range, { sinFormato = false } = {}) {
   }
 }
 
-async function sheetsAppend(range, values) {
+async function sheetsAppend(range, values, id = SHEET_ID) {
   const token = await getAccessToken()
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`
   const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -76,9 +76,9 @@ async function sheetsAppend(range, values) {
   return res.json()
 }
 
-async function sheetsUpdate(range, values) {
+async function sheetsUpdate(range, values, id = SHEET_ID) {
   const token = await getAccessToken()
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`
   const res = await fetch(url, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -89,10 +89,10 @@ async function sheetsUpdate(range, values) {
 }
 
 // Varias actualizaciones en un solo pedido: [{ range, values }]
-async function sheetsBatchUpdate(data) {
+async function sheetsBatchUpdate(data, id = SHEET_ID) {
   if (!data.length) return
   const token = await getAccessToken()
-  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchUpdate`, {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchUpdate`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }),
@@ -101,7 +101,33 @@ async function sheetsBatchUpdate(data) {
   return res.json()
 }
 
-function getArgentinaDate() {
+// Otra planilla (con la misma cuenta de servicio): por ejemplo la personal de Adrián (src/api/personal.js).
+// Nada de lo que se haga con esto toca la planilla del local.
+export function planilla(id) {
+  return {
+    get: (range, op = {}) => sheetsGet(range, { ...op, id }),
+    append: (range, values) => sheetsAppend(range, values, id),
+    update: (range, values) => sheetsUpdate(range, values, id),
+    batch: data => sheetsBatchUpdate(data, id),
+    // Crea las hojas que falten, con su fila de encabezados
+    async asegurarHojas(hojas) {
+      const token = await getAccessToken()
+      const meta = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets.properties.title`, { headers: { Authorization: `Bearer ${token}` } })
+      if (!meta.ok) throw new Error(`PLANILLA_${meta.status}`)
+      const tiene = new Set(((await meta.json()).sheets || []).map(s => s.properties?.title))
+      const faltan = Object.keys(hojas).filter(h => !tiene.has(h))
+      if (!faltan.length) return
+      const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}:batchUpdate`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requests: faltan.map(title => ({ addSheet: { properties: { title } } })) }),
+      })
+      if (!res.ok) throw new Error(`Sheets ADD SHEET error: ${res.status}`)
+      await sheetsBatchUpdate(faltan.map(h => ({ range: `'${h}'!A1`, values: [hojas[h]] })), id)
+    },
+  }
+}
+
+export function getArgentinaDate() {
   const now = new Date()
   const locale = now.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour12: false })
   const [fechaPart, horaPart] = locale.split(', ')

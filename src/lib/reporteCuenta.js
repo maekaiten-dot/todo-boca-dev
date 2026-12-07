@@ -25,15 +25,16 @@ export const puedeEntrar = p => !p.anulado && !p.reporte && saldoPago(p) > 0
 export const ladoDe = p => p.tipo === TIPO_A_COBRAR ? 'cobrar' : 'pagar'
 
 // Con quién se puede armar un reporte: quienes tienen renglones pendientes (primero el de siempre)
-export function contrapartes(pagos, primero = '') {
+// clave / nombre: cómo se agrupa y se muestra cada contraparte (por defecto, Mamá y Mitad de cuadra son una)
+export function contrapartes(pagos, primero = '', { clave = claveContraparte, nombre = nombreContraparte } = {}) {
   const m = {}
   for (const p of pagos) {
     if (!puedeEntrar(p) || !String(p.proveedor || '').trim()) continue
-    const k = claveContraparte(p.proveedor)
-    const x = (m[k] ||= { clave: k, nombre: nombreContraparte(p.proveedor), cobrar: 0, pagar: 0, n: 0 })
+    const k = clave(p.proveedor)
+    const x = (m[k] ||= { clave: k, nombre: nombre(p.proveedor), cobrar: 0, pagar: 0, n: 0 })
     x[ladoDe(p)] += saldoPago(p); x.n++
   }
-  const kp = claveContraparte(primero)
+  const kp = clave(primero)
   return Object.values(m).sort((a, b) => (b.clave === kp) - (a.clave === kp) || (b.cobrar > 0) - (a.cobrar > 0) || b.n - a.n)
 }
 

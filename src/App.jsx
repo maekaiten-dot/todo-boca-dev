@@ -22,6 +22,7 @@ const CARGAS = {
   Articulos: () => import('./pages/Articulos.jsx'),
   Ingresos: () => import('./pages/Ingresos.jsx'),
   Pagos: () => import('./pages/Pagos.jsx'),
+  MisPagos: () => import('./pages/MisPagos.jsx'),
   Rotacion: () => import('./pages/Rotacion.jsx'),
   GastosCaja: () => import('./pages/GastosCaja.jsx'),
   Tutoriales: () => import('./pages/Tutoriales.jsx'),
@@ -39,6 +40,7 @@ const Estadisticas = lazy(CARGAS.Estadisticas)
 const Articulos = lazy(CARGAS.Articulos)
 const Ingresos = lazy(CARGAS.Ingresos)
 const Pagos = lazy(CARGAS.Pagos)
+const MisPagos = lazy(CARGAS.MisPagos)
 const Rotacion = lazy(CARGAS.Rotacion)
 const GastosCaja = lazy(CARGAS.GastosCaja)
 const Tutoriales = lazy(CARGAS.Tutoriales)
@@ -665,7 +667,10 @@ export default function App() {
   const tabsBase = tabsDelLocal(tipoKey)
   // Gastos Fijos visible para todos los Admin, editable solo por Adrián
   const tabs = tabsBase
-  const tabsMas = tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion)
+  // "Mis pagos": solo el usuario de LOCAL.pagosPersonalesPara, con perfil Admin (no aparece para nadie más)
+  const veoMisPagos = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.pagosPersonalesPara)
+  const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
+    ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : [])]
   const tabMasActiva = tabsMas.find(t => t.id === tab)
   const empleadoActual = perfilGuardado?.nombre || ''
   const usuariosLogin = usuarios.filter(u => u.tipo?.toLowerCase() === 'admin' || (LOCAL.supervisor && u.tipo?.toLowerCase() === 'supervisor') || u.nombre === 'Tablet')
@@ -812,6 +817,9 @@ export default function App() {
           )}
           {veAdmin && tabsVisitadas.has('ing') && (
             <div style={tabStyle('ing')}><Suspense fallback={<CargandoSolapa />}><Ingresos /></Suspense></div>
+          )}
+          {veoMisPagos && tabsVisitadas.has('mios') && (
+            <div style={tabStyle('mios')}><Suspense fallback={<CargandoSolapa />}><MisPagos usuario={empleadoActual} /></Suspense></div>
           )}
           {veAdmin && tabsVisitadas.has('pagos') && (
             <div style={tabStyle('pagos')}><Suspense fallback={<CargandoSolapa />}><Pagos empleado={empleadoActual} empleadoFijo={empleadoActual} usuarios={usuarios} /></Suspense></div>

@@ -49,6 +49,8 @@ const LOCALES = {
     resultadoPeriodo: true,
     // Recordatorio del 931 (día 10) y del monotributo (día 20) hasta que estén pagados en Pagos: solo a este usuario
     vencimientosPara: 'Adrián',
+    // Más → "Mis pagos": la cuenta personal con su mamá, en hojas propias (MIS PAGOS…) de la planilla del local. Solo este usuario la ve
+    pagosPersonalesPara: 'Adrián',
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
     // un período que empieza antes queda marcada como incompleta.
     pagosCompletosDesde: '1/10/2026',
@@ -96,6 +98,7 @@ const LOCALES = {
     fichar: false,
     resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
     vencimientosPara: '',
+    pagosPersonalesPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,
     supervisor: true,

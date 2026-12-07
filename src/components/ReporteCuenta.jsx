@@ -4,9 +4,9 @@
 // "Cerrar" deja los renglones saldados con el número del reporte (ver cerrarReporte en sheets.js).
 // También lista los reportes cerrados, para volver a verlos, exportarlos o reabrirlos.
 import { useEffect, useMemo, useState } from 'react'
-import { getReportes, cerrarReporte, reabrirReporte, FORMAS_SALDO } from '../api/sheets.js'
+import { getReportes as getReportesLocal, cerrarReporte as cerrarLocal, reabrirReporte as reabrirLocal, FORMAS_SALDO } from '../api/sheets.js'
 import { saldoPago } from './DeudasPorMes.jsx'
-import { contrapartes, puedeEntrar, ladoDe, lineaDe, claveContraparte, nombreContraparte, nombreLocal, estiloNombre, totales, secciones, textoSaldo, textoForma, fmt$, pngDelReporte, pdfDelReporte, compartirODescargar, nombreArchivo } from '../lib/reporteCuenta.js'
+import { contrapartes, puedeEntrar, ladoDe, lineaDe, claveContraparte as claveLocal, nombreContraparte as nombreLocalDe, nombreLocal as nombreLocalPropio, estiloNombre, totales, secciones, textoSaldo, textoForma, fmt$, pngDelReporte, pdfDelReporte, compartirODescargar, nombreArchivo } from '../lib/reporteCuenta.js'
 
 const hoyAR = () => new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
 const formaDeTexto = t => Object.keys(FORMAS_SALDO).find(k => FORMAS_SALDO[k] === t) || ''
@@ -17,9 +17,14 @@ const ERRORES = {
   YA_REABIERTO: 'Este reporte ya estaba reabierto.',
 }
 
-export default function ReporteCuenta({ pagos, articulos = [], empleado = '', contraparteInicial = '', verId = '', onCerrar, onCambio }) {
+const API_LOCAL = { getReportes: getReportesLocal, cerrarReporte: cerrarLocal, reabrirReporte: reabrirLocal }
+// api / local / claveDe / nombreDe: para usar el mismo reporte con otra planilla (Mis pagos de Adrián)
+export default function ReporteCuenta({ pagos, articulos = [], empleado = '', contraparteInicial = '', verId = '', onCerrar, onCambio, api = API_LOCAL, local = '', claveDe = claveLocal, nombreDe = nombreLocalDe }) {
+  const { getReportes, cerrarReporte, reabrirReporte } = api
+  const claveContraparte = claveDe, nombreContraparte = nombreDe
+  const nombreLocal = () => local || nombreLocalPropio()
   const [vista, setVista] = useState(verId ? 'cerrados' : 'elegir')
-  const opciones = useMemo(() => contrapartes(pagos, contraparteInicial || 'Mamá'), [pagos, contraparteInicial])
+  const opciones = useMemo(() => contrapartes(pagos, contraparteInicial || 'Mamá', { clave: claveDe, nombre: nombreDe }), [pagos, contraparteInicial])
   const [contraparte, setContraparte] = useState(() => nombreContraparte(contraparteInicial) || opciones[0]?.nombre || '')
   const [sel, setSel] = useState(() => new Set())
   const [rep, setRep] = useState(null)          // el reporte que se está viendo

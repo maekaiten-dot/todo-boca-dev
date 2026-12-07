@@ -248,6 +248,11 @@ export default function App() {
   const [verAvisoPrecios, setVerAvisoPrecios] = useState(false) // Admin: abrió el detalle desde el aviso chico
   const perfilRef = useRef(perfilGuardado)
   perfilRef.current = perfilGuardado
+  // Al cambiar de usuario se borra el recordatorio calculado para el anterior
+  useEffect(() => {
+    setVencimientos([]); setVerVencimientos(false)
+    if (recibeVencimientos(perfilGuardado?.nombre, LOCAL.vencimientosPara)) revisarPagos({ forzar: true })
+  }, [perfilGuardado?.nombre])
   const articulosRef = useRef([])
 
   // ── Modo partido ─────────────────────────────────────────────────────────────
@@ -636,6 +641,9 @@ export default function App() {
   }
 
   const esAdmin = perfilGuardado?.tipo?.toLowerCase() === 'admin'
+  // Recordatorio de impuestos: solo si el perfil que está usando la app AHORA es el configurado (si
+  // en el mismo dispositivo entra otro usuario, no lo ve aunque haya quedado calculado de antes)
+  const misVencimientos = recibeVencimientos(perfilGuardado?.nombre, LOCAL.vencimientosPara) ? vencimientos : []
   // Aviso a los admin cuando toca revisar la reposición (cada X días; se guarda en CONFIG)
   const hayReposicion = esAdmin && puedeVerReposicion(perfilGuardado?.nombre) && tabsMasDelLocal(true).some(t => t.id === 'repo')
   function revisarAvisoReposicion() {
@@ -700,11 +708,11 @@ export default function App() {
         <AvisoPrecios cambios={!veAdmin || verAvisoPrecios ? avisoCambios : null} onEntendido={entendidoPrecios}
           onVerTutoriales={() => { entendidoPrecios(); handleTabChange('tutos') }} />
       )}
-      {verVencimientos && vencimientos.length > 0 && (
+      {verVencimientos && misVencimientos.length > 0 && (
         <div style={S.vencOverlay} onClick={() => setVerVencimientos(false)}>
           <div style={S.vencCaja} onClick={e => e.stopPropagation()} role="dialog" aria-label="Impuestos por pagar">
             <div style={S.vencTit}>🧾 IMPUESTOS POR PAGAR</div>
-            {vencimientos.map(v => (
+            {misVencimientos.map(v => (
               <div key={v.etiqueta + v.mes} style={S.vencFila}>
                 <b>{v.nombre}</b> de {v.nombreMes}: vence el {v.vence} · <span style={{ color: v.dias < 0 ? '#ef4444' : 'var(--accent-text)', fontWeight: 700 }}>{textoVencimiento(v)}</span>
                 <div style={S.vencSub}>{v.cargado ? 'Está cargado en Pagos pero todavía sin pagar.' : `No está cargado en Pagos (gasto con etiqueta "${v.etiqueta}" de ${v.nombreMes}).`}</div>
@@ -734,9 +742,9 @@ export default function App() {
                 📢 {resumenCambios(avisoCambios)}
               </button>
             )}
-            {vencimientos.length > 0 && (
-              <button style={{ ...S.avisoPreciosPill, ...(vencimientos.some(v => v.dias < 0) ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerVencimientos(true)} aria-label="Impuestos por pagar">
-                🧾 {vencimientos.length === 1 ? `${vencimientos[0].nombre}: ${textoVencimiento(vencimientos[0])}` : `${vencimientos.length} impuestos por pagar`}
+            {misVencimientos.length > 0 && (
+              <button style={{ ...S.avisoPreciosPill, ...(misVencimientos.some(v => v.dias < 0) ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerVencimientos(true)} aria-label="Impuestos por pagar">
+                🧾 {misVencimientos.length === 1 ? `${misVencimientos[0].nombre}: ${textoVencimiento(misVencimientos[0])}` : `${misVencimientos.length} impuestos por pagar`}
               </button>
             )}
             {avisoReposicion && (

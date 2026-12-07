@@ -58,13 +58,23 @@ export function detalleLogCambios(c) {
 // Pagos nuevos o cambiados desde lo que vio este dispositivo, sin contar los que se cargaron acá
 // (propios). Los renglones de una misma compra (factura) se juntan en uno.
 // Devuelve { items, absorbidos } — absorbidos: ids propios que ya se pueden dar por vistos.
-export function calcularCambiosPagos(pagos, vistos, propios = {}) {
-  const grupos = new Map(), absorbidos = []
+// Gastos nuevos de meses viejos (corresponde a 2 meses o más antes del actual, como los de la carga
+// histórica): van juntos en una sola línea por persona, para no llenar el aviso con cientos de pagos
+const mesK = k => { const [a, m] = String(k || '').split('-').map(Number); return a && m ? a * 12 + m - 1 : null }
+function mesActualK() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/').map(Number); return a * 12 + m - 1 }
+const MESES_N = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const nombreMesK = k => `${MESES_N[k % 12]} ${Math.floor(k / 12)}`
+
+export function calcularCambiosPagos(pagos, vistos, propios = {}, hoyK = mesActualK()) {
+  const grupos = new Map(), absorbidos = [], rangos = {}
   for (const p of pagos) {
     const f = firmaPago(p), antes = vistos[p.idPago]
     if (antes === f) continue
     if (propios[p.idPago]) { absorbidos.push(p.idPago); continue }
-    const clave = p.compra || p.idPago
+    const k = mesK(p.correspondeA)
+    const viejo = !antes && p.tipo === 'GASTO' && k != null && hoyK - k >= 2
+    const clave = viejo ? `hist|${p.empleado || ''}` : (p.compra || p.idPago)
+    if (viejo) { const r = (rangos[clave] ||= { min: k, max: k }); r.min = Math.min(r.min, k); r.max = Math.max(r.max, k) }
     const g = grupos.get(clave) || { clave, ids: [], nuevo: true, anulado: true, tipo: p.tipo, titulo: '', detalle: '', etiqueta: p.etiqueta, correspondeA: p.correspondeA, quien: p.empleado, total: 0, pagado: 0, pagadoAntes: 0, saldado: true, fechaPago: p.fechaPago }
     g.ids.push(p.idPago)
     g.nuevo = g.nuevo && !antes
@@ -78,5 +88,10 @@ export function calcularCambiosPagos(pagos, vistos, propios = {}) {
     grupos.set(clave, g)
   }
   for (const g of grupos.values()) if (g.ids.length > 1 && g.tipo !== 'GASTO') g.detalle = `${g.ids.length} productos${g.detalle ? ` · ${g.detalle}…` : ''}`
+  for (const [clave, r] of Object.entries(rangos)) {
+    const g = grupos.get(clave), n = g.ids.length
+    Object.assign(g, { titulo: n === 1 ? 'Gasto de un mes anterior' : `${n} gastos de meses anteriores`, etiqueta: 'Carga histórica', correspondeA: '', fechaPago: '',
+      detalle: r.min === r.max ? nombreMesK(r.min) : `de ${nombreMesK(r.min)} a ${nombreMesK(r.max)}` })
+  }
   return { items: [...grupos.values()], absorbidos }
 }

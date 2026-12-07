@@ -53,6 +53,8 @@ const LOCALES = {
     pagosPersonalesPara: 'Adrián',
     // Aviso a los admin de los productos por agotarse (amarillo/rojo de "Alcanza" en Rotación), ver src/lib/alertasStock.js
     alertasStock: true,
+    // Más → "Carga histórica": los gastos fijos de cada mes para cargar los que faltan en PAGOS. Solo este usuario
+    cargaHistoricaPara: 'Adrián',
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
     // un período que empieza antes queda marcada como incompleta.
     pagosCompletosDesde: '1/10/2026',
@@ -102,6 +104,7 @@ const LOCALES = {
     vencimientosPara: '',
     pagosPersonalesPara: '',
     alertasStock: false,
+    cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,
     supervisor: true,

@@ -3219,3 +3219,30 @@ export async function reactivarArticulosStock(decisiones, empleado = '') {
     if (art && String(art.disponibilidad).toUpperCase() !== 'ACTIVO') await toggleDisponibilidad(art.rowNum, art.id, 'ACTIVO', empleado || 'Automático (entró mercadería)', art)
   }
 }
+
+// ── CARGA HISTORICA: gastos fijos que NO corresponden a un mes (ver src/pages/CargaHistorica.jsx) ──
+// A MES (aaaa-mm) · B ETIQUETA · C USUARIO · D FECHA. Lo que sí está cargado sale de PAGOS.
+const HOJA_CARGA_HIST = 'CARGA HISTORICA'
+let _cargaHistOk = null
+function asegurarCargaHist() {
+  if (!_cargaHistOk) _cargaHistOk = planilla(SHEET_ID).asegurarHojas({ [HOJA_CARGA_HIST]: ['MES', 'ETIQUETA', 'USUARIO', 'FECHA'] }).catch(e => { _cargaHistOk = null; throw e })
+  return _cargaHistOk
+}
+export async function getNoCorresponde() {
+  await asegurarCargaHist()
+  const rows = (await sheetsGet(`'${HOJA_CARGA_HIST}'!A2:D`)).values || []
+  return rows.map((r, i) => ({ fila: i + 2, mes: String(r[0] || '').replace(/^'/, '').trim(), etiqueta: String(r[1] || '').trim() })).filter(x => x.mes && x.etiqueta)
+}
+// claves: ['aaaa-mm|Etiqueta', …] · marcar: true agrega las que falten, false borra las que estén
+export async function marcarNoCorresponde(claves, marcar, empleado = '') {
+  const actuales = await getNoCorresponde()
+  const hay = new Map(actuales.map(x => [`${x.mes}|${x.etiqueta}`, x]))
+  if (marcar) {
+    const dt = getArgentinaDate()
+    const nuevas = claves.filter(k => !hay.has(k)).map(k => { const [mes, etiqueta] = k.split('|'); return [`'${mes}`, etiqueta, empleado, `'${dt.fecha}`] })
+    if (nuevas.length) await sheetsAppend(`'${HOJA_CARGA_HIST}'!A1`, nuevas)
+  } else {
+    const borrar = claves.map(k => hay.get(k)).filter(Boolean)
+    if (borrar.length) await sheetsBatchUpdate(borrar.map(x => ({ range: `'${HOJA_CARGA_HIST}'!A${x.fila}:D${x.fila}`, values: [['', '', '', '']] })))
+  }
+}

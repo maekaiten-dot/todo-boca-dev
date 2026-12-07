@@ -237,7 +237,10 @@ export default function App() {
   const [vencimientos, setVencimientos] = useState([])   // 931 y monotributo sin pagar (solo LOCAL.vencimientosPara)
   const [verVencimientos, setVerVencimientos] = useState(false)
   const pagosRef = useRef([])
-  const avisoCambios = (cambiosPrecio || tutosNuevos.length || cambiosPagos.length) ? { ...(cambiosPrecio || {}), tutoriales: tutosNuevos, pagos: cambiosPagos } : null
+  // Los pagos nuevos solo se muestran si el que usa la app AHORA es Admin: si en el mismo dispositivo
+  // entra una empleada después de un Admin, no los ve aunque hayan quedado calculados
+  const pagosVisibles = ['admin', 'supervisor'].includes(String(perfilGuardado?.tipo || '').toLowerCase()) ? cambiosPagos : []
+  const avisoCambios = (cambiosPrecio || tutosNuevos.length || pagosVisibles.length) ? { ...(cambiosPrecio || {}), tutoriales: tutosNuevos, pagos: pagosVisibles } : null
   // Tablet (LOCAL.avisoPorEmpleada): cada empleada tiene su aviso hasta que toca su nombre
   const [artPorPersona, setArtPorPersona] = useState({})   // nombre → cambios en artículos
   const [tutPorPersona, setTutPorPersona] = useState({})   // nombre → tutoriales nuevos
@@ -248,9 +251,10 @@ export default function App() {
   const [verAvisoPrecios, setVerAvisoPrecios] = useState(false) // Admin: abrió el detalle desde el aviso chico
   const perfilRef = useRef(perfilGuardado)
   perfilRef.current = perfilGuardado
-  // Al cambiar de usuario se borra el recordatorio calculado para el anterior
+  // Al cambiar de usuario se borra lo calculado para el anterior: recordatorio de impuestos y pagos nuevos
   useEffect(() => {
     setVencimientos([]); setVerVencimientos(false)
+    setCambiosPagos([]); setVerAvisoPrecios(false)
     if (recibeVencimientos(perfilGuardado?.nombre, LOCAL.vencimientosPara)) revisarPagos({ forzar: true })
   }, [perfilGuardado?.nombre])
   const articulosRef = useRef([])
@@ -456,7 +460,7 @@ export default function App() {
       setTutosNuevos([])
       registrarLog({ accion: 'TUTORIALES_NUEVOS_VISTOS', detalle: tutosVistos.map(t => `${t.id} ${t.titulo}`).join(' · ').slice(0, 400), empleado: perfilRef.current?.nombre || '', resultado: 'OK' })
     }
-    if (cambiosPagos.length) {
+    if (pagosVisibles.length) {
       guardarPagosVistos({ ...(leerPagosVistos() || {}), ...Object.fromEntries(pagosRef.current.map(p => [p.idPago, firmaPago(p)])) })
       registrarLog({ accion: 'PAGOS_DEL_OTRO_ADMIN_VISTOS', detalle: detalleLogCambios({ pagos: cambiosPagos }), empleado: perfilRef.current?.nombre || '', resultado: 'OK' })
       setCambiosPagos([])

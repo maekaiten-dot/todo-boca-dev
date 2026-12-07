@@ -1029,7 +1029,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 }
 
 const S = {
-  regaloBtn: { margin:'4px 2px', padding:'6px 8px', border:'none', background:'none', color:'var(--muted)', opacity:0.55, fontFamily:'Barlow, sans-serif', fontSize:13, cursor:'pointer' },
+  regaloBtn: { margin:'6px 3px', padding:'9px 12px', border:'none', background:'none', color:'var(--muted)', opacity:0.55, fontFamily:'Barlow, sans-serif', fontSize:19.5, cursor:'pointer' },
   rapidosWrap: { padding:'8px 10px 10px', borderBottom:'1px solid var(--border)', background:'rgba(249,115,22,0.07)', flexShrink:0 },
   rapidosTitulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, letterSpacing:1.5, color:'#f97316', marginBottom:6 },
   rapidosGrid: { display:'grid', gap:6 },

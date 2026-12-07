@@ -8,6 +8,9 @@ import { LOCAL, TEMA, cssVariablesTema } from './config/local.js'
 import FicharTablet from './components/FicharTablet.jsx'
 import AvisoPrecios, { totalCambios, resumenCambios } from './components/AvisoPrecios.jsx'
 import { vencimientosPendientes, recibeVencimientos, textoVencimiento } from './lib/vencimientos.js'
+import { productosPorAgotarse, ultimoIngresoPorArticulo, cruzarDecisiones } from './lib/alertasStock.js'
+import { getDecisionesStock, registrarDecisionStock, cerrarDecisionesStock, reactivarArticulosStock, inactivarArticulosStock, getIngresos } from './api/sheets.js'
+import AvisosStock from './components/AvisosStock.jsx'
 import { BotonModoPartido, BarraModoPartido } from './components/ModoPartido.jsx'
 import { escucharCola, procesarCola } from './lib/colaVentas.js'
 import { calcularMasVendidos } from './lib/masVendidos.js'
@@ -250,6 +253,8 @@ export default function App() {
   const usuariosRef = useRef([])
   usuariosRef.current = usuarios
   const [avisoReposicion, setAvisoReposicion] = useState(false)
+  const [avisosStock, setAvisosStock] = useState([])
+  const [verAvisosStock, setVerAvisosStock] = useState(false)
   const [verAvisoPrecios, setVerAvisoPrecios] = useState(false) // Admin: abrió el detalle desde el aviso chico
   const perfilRef = useRef(perfilGuardado)
   perfilRef.current = perfilGuardado
@@ -513,6 +518,36 @@ export default function App() {
     if (persona) setTimeout(() => setAvisoTablet({ abierto: true, para: persona }), 2800)
   }
 
+  // Productos por agotarse (solo admin, donde LOCAL.alertasStock): se revisa cada vez que se recalcula el stock.
+  // Las ventas salen de la misma lectura que usa el stock (no se vuelve a bajar la planilla).
+  const revisandoStock = useRef(false)
+  async function revisarAvisosStock(map = stockMap) {
+    const perfil = perfilRef.current
+    if (!LOCAL.alertasStock || perfil?.tipo?.toLowerCase() !== 'admin' || !articulosRef.current.length || !Object.keys(map).length || revisandoStock.current) return
+    revisandoStock.current = true
+    try {
+      const arts = articulosRef.current
+      const [ventas, decisiones] = await Promise.all([getHistoricoVentas({ unificar: true }), getDecisionesStock()])
+      const hayVigentes = decisiones.some(d => d.estado === 'VIGENTE')
+      const ultIngreso = hayVigentes ? ultimoIngresoPorArticulo(await getIngresos({ unificar: true })) : {}
+      const items = productosPorAgotarse({ ventas, articulos: arts, stockMap: map })
+      const { avisos, cerrar, reactivar, inactivar } = cruzarDecisiones({ items, decisiones, ultIngreso, activos: new Set(arts.map(a => a.id)), stockMap: map })
+      setAvisosStock(avisos)
+      if (cerrar.length) await cerrarDecisionesStock(cerrar)
+      if (reactivar.length || inactivar.length) {
+        if (reactivar.length) await reactivarArticulosStock(reactivar)
+        if (inactivar.length) await inactivarArticulosStock(inactivar)
+        refrescarArticulos()
+      }
+    } catch (e) { console.warn('No se pudieron revisar los productos por agotarse', e) }
+    finally { revisandoStock.current = false }
+  }
+  async function decidirAvisoStock(item, decision) {
+    await registrarDecisionStock(item, decision, perfilRef.current?.nombre || '')
+    setAvisosStock(a => a.filter(x => x.id !== item.id))
+    if (decision === 'NO_COMPRAR' && !(item.stock > 0)) refrescarArticulos()
+  }
+
   // Relectura silenciosa de artículos (sin "Cargando..." ni registro en el LOG)
   async function refrescarArticulos() {
     try {
@@ -649,6 +684,9 @@ export default function App() {
   const esAdmin = perfilGuardado?.tipo?.toLowerCase() === 'admin'
   // Recordatorio de impuestos: solo si el perfil que está usando la app AHORA es el configurado (si
   // en el mismo dispositivo entra otro usuario, no lo ve aunque haya quedado calculado de antes)
+  // Productos por agotarse: solo con un perfil Admin (si en el dispositivo entra otro, no los ve)
+  const veoAvisosStock = !!LOCAL.alertasStock && esAdmin
+  useEffect(() => { if (veoAvisosStock) revisarAvisosStock(stockMap); else setAvisosStock([]) }, [stockMap, veoAvisosStock])
   const misVencimientos = recibeVencimientos(perfilGuardado?.nombre, LOCAL.vencimientosPara) ? vencimientos : []
   // Aviso a los admin cuando toca revisar la reposición (cada X días; se guarda en CONFIG)
   const hayReposicion = esAdmin && puedeVerReposicion(perfilGuardado?.nombre) && tabsMasDelLocal(true).some(t => t.id === 'repo')
@@ -717,6 +755,9 @@ export default function App() {
         <AvisoPrecios cambios={!veAdmin || verAvisoPrecios ? avisoCambios : null} onEntendido={entendidoPrecios}
           onVerTutoriales={() => { entendidoPrecios(); handleTabChange('tutos') }} />
       )}
+      {verAvisosStock && veoAvisosStock && (
+        <AvisosStock avisos={avisosStock} onDecidir={decidirAvisoStock} onCerrar={() => setVerAvisosStock(false)} />
+      )}
       {verVencimientos && misVencimientos.length > 0 && (
         <div style={S.vencOverlay} onClick={() => setVerVencimientos(false)}>
           <div style={S.vencCaja} onClick={e => e.stopPropagation()} role="dialog" aria-label="Impuestos por pagar">
@@ -754,6 +795,11 @@ export default function App() {
             {misVencimientos.length > 0 && (
               <button style={{ ...S.avisoPreciosPill, ...(misVencimientos.some(v => v.dias < 0) ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerVencimientos(true)} aria-label="Impuestos por pagar">
                 🧾 {misVencimientos.length === 1 ? `${misVencimientos[0].nombre}: ${textoVencimiento(misVencimientos[0])}` : `${misVencimientos.length} impuestos por pagar`}
+              </button>
+            )}
+            {veoAvisosStock && avisosStock.length > 0 && (
+              <button style={{ ...S.avisoPreciosPill, ...(avisosStock.some(a => a.nivel === 'rojo') ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerAvisosStock(true)} aria-label="Productos por agotarse">
+                📦 {avisosStock.length === 1 ? `Se agota: ${avisosStock[0].nombre.slice(0, 28)}` : `${avisosStock.length} productos por agotarse`}
               </button>
             )}
             {avisoReposicion && (

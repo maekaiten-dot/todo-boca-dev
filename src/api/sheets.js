@@ -3146,3 +3146,76 @@ export async function cambiarEstadoPromo(id, estado, quien = '', nombre = '') {
   }
   await registrarLog({ accion: 'PROMO_' + estado, detalle: `${id}${nombre ? ' · ' + nombre : ''}`, idReferencia: id, empleado: quien, resultado: 'OK' })
 }
+
+// ── AVISOS STOCK: qué decidieron los admin con cada producto por agotarse (ver src/lib/alertasStock.js) ──
+// A ID ARTICULO · B ARTICULO · C DECISION (PEDIDO | SIN_PROVEEDOR | NO_COMPRAR) · D NIVEL (amarillo | rojo)
+// E DIAS (lo que alcanzaba al decidir) · F STOCK · G FECHA · H HORA · I USUARIO
+// J ULTIMO INGRESO (fila de INGRESOS más nueva del artículo al decidir: si entra otra, la decisión deja de valer)
+// K ESTADO (VIGENTE | CERRADA) · L CIERRE (fecha y motivo)
+// M INACTIVADO (NO_COMPRAR: fecha en que la app lo pasó a INACTIVO, al quedarse sin stock; vacío mientras le queden unidades)
+const HOJA_AVISOS_STOCK = 'AVISOS STOCK'
+const ENC_AVISOS_STOCK = ['ID ARTICULO', 'ARTICULO', 'DECISION', 'NIVEL', 'DIAS', 'STOCK', 'FECHA', 'HORA', 'USUARIO', 'ULTIMO INGRESO', 'ESTADO', 'CIERRE', 'INACTIVADO']
+let _avisosStockOk = null
+function asegurarAvisosStock() {
+  if (!_avisosStockOk) _avisosStockOk = planilla(SHEET_ID).asegurarHojas({ [HOJA_AVISOS_STOCK]: ENC_AVISOS_STOCK }).catch(e => { _avisosStockOk = null; throw e })
+  return _avisosStockOk
+}
+
+export async function getDecisionesStock() {
+  await asegurarAvisosStock()
+  const rows = (await sheetsGet(`'${HOJA_AVISOS_STOCK}'!A2:M`)).values || []
+  return rows.map((r, i) => ({
+    fila: i + 2, articuloId: String(r[0] || '').trim(), nombre: r[1] || '', decision: String(r[2] || '').trim(), nivel: String(r[3] || '').trim(),
+    dias: Number(r[4]) || 0, stock: Number(r[5]) || 0, fecha: String(r[6] || '').replace(/^'/, ''), hora: String(r[7] || '').replace(/^'/, ''),
+    usuario: r[8] || '', ultimoIngreso: Number(r[9]) || 0, estado: String(r[10] || '').trim().toUpperCase(), cierre: r[11] || '',
+    inactivado: String(r[12] || '').replace(/^'/, '').trim(),
+  })).filter(d => d.articuloId)
+}
+
+// item: { id, nombre, nivel, dias, stock } · decision: PEDIDO | SIN_PROVEEDOR | NO_COMPRAR
+export async function registrarDecisionStock(item, decision, empleado = '') {
+  await asegurarAvisosStock()
+  const dt = getArgentinaDate()
+  const ing = await getIngresos({ unificar: true }).catch(() => [])
+  const ultimo = ing.filter(i => i.articuloId === item.id && !i.anulado && i.cantidad > 0).reduce((m, i) => Math.max(m, i.rowNum), 0)
+  // Una decisión anterior del mismo artículo que siga vigente queda reemplazada
+  const previas = (await getDecisionesStock()).filter(d => d.articuloId === item.id && d.estado === 'VIGENTE')
+  if (previas.length) await cerrarDecisionesStock(previas.map(d => ({ d, motivo: 'Reemplazada' })))
+  // "No vamos a comprar más": pasa a INACTIVO ya si no le queda stock; si le quedan unidades, se sigue
+  // vendiendo y la app lo pasa a INACTIVO cuando llegue a 0 (ver inactivarArticulosStock)
+  const sinStock = decision === 'NO_COMPRAR' && !(item.stock > 0)
+  await sheetsAppend(`'${HOJA_AVISOS_STOCK}'!A1`, [[item.id, item.nombre, decision, item.nivel, Math.round(item.dias * 10) / 10, item.stock,
+    `'${dt.fecha}`, `'${dt.hora}`, empleado, ultimo, 'VIGENTE', '', sinStock ? `'${dt.fecha}` : '']])
+  if (sinStock) {
+    const art = (await getArticulosAdmin()).find(a => a.id === item.id)
+    if (art) await toggleDisponibilidad(art.rowNum, art.id, 'INACTIVO', empleado, art)
+  }
+  await registrarLog({ accion: 'AVISO_STOCK', detalle: `${item.id} · ${item.nombre} · ${decision} (${item.nivel}, alcanzaba ${Math.round(item.dias)} d)`, idReferencia: item.id, empleado, resultado: 'OK' })
+}
+
+export async function cerrarDecisionesStock(lista) {
+  if (!lista.length) return
+  const dt = getArgentinaDate()
+  await sheetsBatchUpdate(lista.map(({ d, motivo }) => ({ range: `'${HOJA_AVISOS_STOCK}'!K${d.fila}:L${d.fila}`, values: [['CERRADA', `'${dt.fecha} ${dt.hora.slice(0, 5)} · ${motivo}`]] })))
+}
+
+// "No vamos a comprar más" y se quedó sin stock: pasa a INACTIVO (y se anota en M)
+export async function inactivarArticulosStock(decisiones) {
+  if (!decisiones.length) return
+  const arts = await getArticulosAdmin(), dt = getArgentinaDate()
+  for (const d of decisiones) {
+    const art = arts.find(a => a.id === d.articuloId)
+    if (art && String(art.disponibilidad).toUpperCase() !== 'INACTIVO') await toggleDisponibilidad(art.rowNum, art.id, 'INACTIVO', 'Automático (sin stock, no se compra más)', art)
+    await sheetsUpdate(`'${HOJA_AVISOS_STOCK}'!M${d.fila}`, [[`'${dt.fecha}`]])
+  }
+}
+
+// "No vamos a comprar más" y entró mercadería: el artículo vuelve a ACTIVO
+export async function reactivarArticulosStock(decisiones, empleado = '') {
+  if (!decisiones.length) return
+  const arts = await getArticulosAdmin()
+  for (const d of decisiones) {
+    const art = arts.find(a => a.id === d.articuloId)
+    if (art && String(art.disponibilidad).toUpperCase() !== 'ACTIVO') await toggleDisponibilidad(art.rowNum, art.id, 'ACTIVO', empleado || 'Automático (entró mercadería)', art)
+  }
+}

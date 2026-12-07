@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
 import { getHistoricoVentas, getIngresos, getHistoricoPrecios, textoCodigosProv } from '../api/sheets.js'
 import TiposPrecio from '../components/TiposPrecio.jsx'
+import { DIAS_AMARILLO, DIAS_ROJO } from '../lib/alertasStock.js'
 
 const VENTANAS = [30, 60, 90, 365]
 const METRICAS = [
@@ -13,7 +14,8 @@ const METRICAS = [
   { id: 'r', label: 'Facturación' },
 ]
 const TOPS = [10, 15, 25]
-const DIAS_COBERTURA = 14
+// Mismos cortes que el aviso de productos por agotarse (src/lib/alertasStock.js)
+const DIAS_COBERTURA = DIAS_AMARILLO
 
 const fmtN = n => Math.round(n).toLocaleString('es-AR')
 const fmtM = n => '$' + (n >= 1e6 ? (n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : fmtN(n / 1e3) + ' mil')
@@ -701,7 +703,7 @@ function Tendencia({ r }) {
 
 function coberturaColor(dias) {
   if (dias == null) return {}
-  if (dias < 7) return { color: '#ef4444', fontWeight: 700 }
+  if (dias < DIAS_ROJO) return { color: '#ef4444', fontWeight: 700 }
   if (dias < DIAS_COBERTURA) return { color:'var(--accent-text)', fontWeight: 700 }
   return {}
 }

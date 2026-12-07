@@ -51,6 +51,8 @@ const LOCALES = {
     vencimientosPara: 'Adrián',
     // Más → "Mis pagos": la cuenta personal con su mamá, en hojas propias (MIS PAGOS…) de la planilla del local. Solo este usuario la ve
     pagosPersonalesPara: 'Adrián',
+    // Aviso a los admin de los productos por agotarse (amarillo/rojo de "Alcanza" en Rotación), ver src/lib/alertasStock.js
+    alertasStock: true,
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
     // un período que empieza antes queda marcada como incompleta.
     pagosCompletosDesde: '1/10/2026',
@@ -99,6 +101,7 @@ const LOCALES = {
     resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
     vencimientosPara: '',
     pagosPersonalesPara: '',
+    alertasStock: false,
     avisoPorEmpleada: false,
     barraGrande: true,
     supervisor: true,

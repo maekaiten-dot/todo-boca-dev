@@ -47,6 +47,8 @@ const LOCALES = {
     fichar: true,
     // Rentabilidad → "Resultado del período" (ganancia y caja) y margen final en el panel del equilibrio
     resultadoPeriodo: true,
+    // Recordatorio del 931 (día 10) y del monotributo (día 20) hasta que estén pagados en Pagos: solo a este usuario
+    vencimientosPara: 'Adrián',
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
     // un período que empieza antes queda marcada como incompleta.
     pagosCompletosDesde: '1/10/2026',
@@ -93,6 +95,7 @@ const LOCALES = {
     // Las fichadas son de la Esquina: por ahora no se muestran acá
     fichar: false,
     resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
+    vencimientosPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,
     supervisor: true,

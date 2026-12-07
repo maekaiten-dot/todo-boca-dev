@@ -7,6 +7,7 @@ import HoySimple from './pages/HoySimple.jsx'
 import { LOCAL, TEMA, cssVariablesTema } from './config/local.js'
 import FicharTablet from './components/FicharTablet.jsx'
 import AvisoPrecios, { totalCambios, resumenCambios } from './components/AvisoPrecios.jsx'
+import { vencimientosPendientes, recibeVencimientos, textoVencimiento } from './lib/vencimientos.js'
 import { BotonModoPartido, BarraModoPartido } from './components/ModoPartido.jsx'
 import { escucharCola, procesarCola } from './lib/colaVentas.js'
 import { calcularMasVendidos } from './lib/masVendidos.js'
@@ -233,6 +234,8 @@ export default function App() {
   const tutosRef = useRef([])
   // Admin: pagos que cargó el otro Admin y este dispositivo todavía no vio (van en el mismo aviso)
   const [cambiosPagos, setCambiosPagos] = useState([])
+  const [vencimientos, setVencimientos] = useState([])   // 931 y monotributo sin pagar (solo LOCAL.vencimientosPara)
+  const [verVencimientos, setVerVencimientos] = useState(false)
   const pagosRef = useRef([])
   const avisoCambios = (cambiosPrecio || tutosNuevos.length || cambiosPagos.length) ? { ...(cambiosPrecio || {}), tutoriales: tutosNuevos, pagos: cambiosPagos } : null
   // Tablet (LOCAL.avisoPorEmpleada): cada empleada tiene su aviso hasta que toca su nombre
@@ -427,6 +430,7 @@ export default function App() {
     try {
       const pagos = await getPagos({ rapido: true })
       pagosRef.current = pagos
+      setVencimientos(recibeVencimientos(perfilRef.current?.nombre, LOCAL.vencimientosPara) ? vencimientosPendientes(pagos) : [])
       const vistos = leerPagosVistos()
       if (!vistos) { guardarPagosVistos(Object.fromEntries(pagos.map(p => [p.idPago, firmaPago(p)]))); return }
       const { items, absorbidos } = calcularCambiosPagos(pagos, vistos, leerPagosPropios())
@@ -623,6 +627,8 @@ export default function App() {
   }
 
   function handleTabChange(newTab) {
+    // Al salir de Pagos se vuelve a mirar: si ya cargó el 931 o el monotributo, el recordatorio se va
+    if (tab === 'pagos' && newTab !== 'pagos' && vencimientos.length) revisarPagos({ forzar: true })
     setMenuMasAbierto(false)
     setTab(newTab)
     setTabsVisitadas(prev => new Set([...prev, newTab]))
@@ -694,6 +700,24 @@ export default function App() {
         <AvisoPrecios cambios={!veAdmin || verAvisoPrecios ? avisoCambios : null} onEntendido={entendidoPrecios}
           onVerTutoriales={() => { entendidoPrecios(); handleTabChange('tutos') }} />
       )}
+      {verVencimientos && vencimientos.length > 0 && (
+        <div style={S.vencOverlay} onClick={() => setVerVencimientos(false)}>
+          <div style={S.vencCaja} onClick={e => e.stopPropagation()} role="dialog" aria-label="Impuestos por pagar">
+            <div style={S.vencTit}>🧾 IMPUESTOS POR PAGAR</div>
+            {vencimientos.map(v => (
+              <div key={v.etiqueta + v.mes} style={S.vencFila}>
+                <b>{v.nombre}</b> de {v.nombreMes}: vence el {v.vence} · <span style={{ color: v.dias < 0 ? '#ef4444' : 'var(--accent-text)', fontWeight: 700 }}>{textoVencimiento(v)}</span>
+                <div style={S.vencSub}>{v.cargado ? 'Está cargado en Pagos pero todavía sin pagar.' : `No está cargado en Pagos (gasto con etiqueta "${v.etiqueta}" de ${v.nombreMes}).`}</div>
+              </div>
+            ))}
+            <div style={S.vencSub}>El aviso se va solo cuando el pago queda cargado y pagado en Pagos.</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button style={S.vencBtnSec} onClick={() => setVerVencimientos(false)}>Cerrar</button>
+              <button style={S.vencBtn} onClick={() => { setVerVencimientos(false); handleTabChange('pagos') }}>Ir a Pagos</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div style={S.app}>
         <div style={S.header}>
           <div style={S.logo} onClick={handleLogoTap} role="button">
@@ -708,6 +732,11 @@ export default function App() {
             {veAdmin && totalCambios(avisoCambios) > 0 && (
               <button style={S.avisoPreciosPill} onClick={() => setVerAvisoPrecios(true)} title="Ver qué cambió en los artículos">
                 📢 {resumenCambios(avisoCambios)}
+              </button>
+            )}
+            {vencimientos.length > 0 && (
+              <button style={{ ...S.avisoPreciosPill, ...(vencimientos.some(v => v.dias < 0) ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerVencimientos(true)} aria-label="Impuestos por pagar">
+                🧾 {vencimientos.length === 1 ? `${vencimientos[0].nombre}: ${textoVencimiento(vencimientos[0])}` : `${vencimientos.length} impuestos por pagar`}
               </button>
             )}
             {avisoReposicion && (
@@ -827,6 +856,13 @@ const S = {
   logoTodo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--text)', letterSpacing:3 },
   logoBoca: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--accent-text)', letterSpacing:3 },
   headerRight: { display:'flex', alignItems:'center', gap:8 },
+  vencOverlay: { position:'fixed', inset:0, background:'rgba(0,0,0,0.6)', zIndex:400, display:'flex', alignItems:'center', justifyContent:'center', padding:16 },
+  vencCaja: { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:20, maxWidth:460, width:'100%', fontFamily:'Barlow, sans-serif', color:'var(--text)' },
+  vencTit: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, letterSpacing:1, color:'var(--accent-text)', marginBottom:12 },
+  vencFila: { padding:'8px 0', borderBottom:'1px solid var(--border)', fontSize:15, lineHeight:1.4 },
+  vencSub: { fontSize:13, color:'var(--muted)', marginTop:4 },
+  vencBtn: { flex:2, padding:'10px 14px', borderRadius:8, border:'none', background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer' },
+  vencBtnSec: { flex:1, padding:'10px 14px', borderRadius:8, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
   avisoPreciosPill: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'#000', background:'var(--accent)', border:'none', borderRadius:20, padding:'4px 12px', cursor:'pointer', whiteSpace:'nowrap' },
   perfilPill: { background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:20, padding:'3px 12px' },
   perfilLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' },

@@ -4,6 +4,7 @@ import { calcularPromosConfig, fijaPausada, promoVigente as promoConfigVigente, 
 import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_XXXL, calcularPromoXXXL, getPromoXXXLEstado, POSNET_METODOS, posnetDeMetodo, posnetDeVenta, metodosDe, socioPermitido, calcularRedondeoSocio, usaPosnet as metodoUsaPosnet, SEP_METODOS } from '../api/sheets.js'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { encolarVenta } from '../lib/colaVentas.js'
+import ElegirRegalo from '../components/ElegirRegalo.jsx'
 
 const METODOS_PAGO = [
   { valor: 'Efectivo Pesos',    icon: '💵', label: 'Efectivo $' },
@@ -254,6 +255,9 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState(null)
   const [confirmarReinicio, setConfirmarReinicio] = useState(false)
+  // Regalos de esta venta: van aparte del carrito (no tocan precios ni promos) y se guardan con la venta
+  const [regalos, setRegalos] = useState([])
+  const [eligiendoRegalo, setEligiendoRegalo] = useState(false)
   const [scannerAbierto, setScannerAbierto] = useState(false)
   const [montoDivisa, setMontoDivisa] = useState('')
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 600)
@@ -356,6 +360,19 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     registrarLog({ accion:'PRODUCTO_AGREGADO', detalle:`${art.nombre} (${art.id}) · $${art.precioUnitario.toLocaleString('es-AR')}`, empleado, resultado:'OK' })
   }
 
+  function agregarRegalo(art, cantidad) {
+    setRegalos(prev => {
+      const i = prev.findIndex(r => r.id === art.id)
+      if (i >= 0) return prev.map((r, k) => k === i ? { ...r, cantidad: r.cantidad + cantidad } : r)
+      return [...prev, { id: art.id, nombre: art.nombre, foto: art.foto, costoUnitario: art.costoUnitario, cantidad }]
+    })
+    setEligiendoRegalo(false)
+    registrarLog({ accion: 'REGALO_AGREGADO', detalle: `${cantidad}× ${art.nombre} (${art.id})`, empleado, resultado: 'OK' })
+  }
+  function cambiarRegalo(idx, delta) {
+    setRegalos(prev => prev.map((r, k) => k === idx ? { ...r, cantidad: r.cantidad + delta } : r).filter(r => r.cantidad > 0))
+  }
+
   function cambiarCantidad(idx, delta) {
     setCarrito(prev => {
       const updated = [...prev]
@@ -386,7 +403,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   function reiniciarCarrito() {
     registrarLog({ accion:'CARRITO_REINICIADO', detalle:`${carrito.length} producto(s)`, empleado, resultado:'OK' })
     setModoCambio(false); setDevueltos([])
-    setCarrito([])
+    setCarrito([]); setRegalos([])
     setSocio(false)
     setPosnetElegido({})
     setConfirmarReinicio(false)
@@ -447,7 +464,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     setFechaOtra(null)
     setPosnetElegido({})
     setModoCambio(false); setDevueltos([])
-    setCarrito([])
+    setCarrito([]); setRegalos([])
     setSocio(false)
     setMontoDivisa('')
     setDividido(false); setMetodo2(''); setMonto1(''); setMontoDivisa2('')
@@ -491,6 +508,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       return {
         items: carrito,
         devueltos: modoCambio ? devueltos : [],
+        regalos: regalos.map(r => ({ id: r.id, articulo: r.id, nombre: r.nombre, foto: r.foto || '', cantidad: r.cantidad, costoUnitario: r.costoUnitario || 0 })),
         metodoPago: cobraAlgo ? metodoPago : 'Cambio',
         pagos: dividido && cobraAlgo ? [{ metodo: metodoPago, monto: monto1Num }, { metodo: metodo2 }] : null,
         descCarrito: descAplicado,
@@ -758,8 +776,33 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
               </div>
             )
           })}
+          {regalos.map((r, idx) => (
+            <div key={'g' + r.id} style={isMobile ? S.artRowMobile : S.cartItem} aria-label={`Regalo ${r.nombre}`}>
+              {r.foto
+                ? <img src={r.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
+                : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>}
+              <div style={S.artInfo}>
+                <div style={isMobile ? S.artNombreMobile : S.artNombre}>{r.nombre}</div>
+                <div style={S.artSku}>{r.id} · sin cargo</div>
+              </div>
+              <div style={S.cartRight}>
+                <div style={S.qtyRow}>
+                  <button style={S.qtyBtn} onClick={()=>cambiarRegalo(idx,-1)} aria-label={`Un regalo menos de ${r.nombre}`}>−</button>
+                  <span style={S.qty}>{r.cantidad}</span>
+                  <button style={S.qtyBtn} onClick={()=>cambiarRegalo(idx,+1)} aria-label={`Un regalo más de ${r.nombre}`}>+</button>
+                </div>
+                <div style={{...S.cartTotal, color:'var(--muted)'}}>$0</div>
+                <button style={S.removeBtn} onClick={()=>cambiarRegalo(idx,-r.cantidad)} aria-label={`Quitar regalo ${r.nombre}`}>✕</button>
+              </div>
+            </div>
+          ))}
+          {carrito.length > 0 && (
+            // Discreto a propósito: el cliente puede estar mirando la pantalla y no se le regala a todos
+            <div style={{ textAlign: 'right' }}><button style={S.regaloBtn} onClick={() => setEligiendoRegalo(true)} aria-label="Agregar regalo" title="Agregar sin cargo">+ sin cargo</button></div>
+          )}
         </div>
       </div>
+      {eligiendoRegalo && <ElegirRegalo articulos={articulos} stockMap={stockMap} onElegir={agregarRegalo} onCerrar={() => setEligiendoRegalo(false)} />}
 
       {/* TOTAL */}
       <div style={{...(isMobile ? S.blockMobile : S.col), borderRight:'none'}}>
@@ -986,6 +1029,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 }
 
 const S = {
+  regaloBtn: { margin:'4px 2px', padding:'6px 8px', border:'none', background:'none', color:'var(--muted)', opacity:0.55, fontFamily:'Barlow, sans-serif', fontSize:13, cursor:'pointer' },
   rapidosWrap: { padding:'8px 10px 10px', borderBottom:'1px solid var(--border)', background:'rgba(249,115,22,0.07)', flexShrink:0 },
   rapidosTitulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, letterSpacing:1.5, color:'#f97316', marginBottom:6 },
   rapidosGrid: { display:'grid', gap:6 },

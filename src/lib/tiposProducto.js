@@ -4,6 +4,7 @@
 // ALTA / MEDIA / BAJA. Cada casillero tipo × rotación lleva una acción de precio sugerida.
 // El tipo se puede forzar a mano por artículo (columna O de ARTICULOS: TIPO).
 import { parseMonto } from './montos.js'
+import { esRegalo } from './regalos.js'
 
 // "23/9/2026" → número de día
 const diaDe = f => { const p = String(f || '').replace(/^'/, '').split(' ')[0].split('/').map(Number); return p[2] ? Math.floor(Date.UTC(p[2], p[1] - 1, p[0]) / 86400000) : null }
@@ -141,7 +142,7 @@ export function clasificarArticulos({ articulos, ventas, ingresos = [], historic
   const marcar = (id, d) => { if (id && d != null && (primerDia[id] == null || d < primerDia[id])) primerDia[id] = d }
   for (const i of ingresos) if (!i.anulado) marcar(i.articuloId, diaDe(i.fechaIngreso || i.fecha))
   for (const v of ventas) {
-    if (v.anulado || !v.articulo) continue
+    if (v.anulado || !v.articulo || esRegalo(v)) continue
     const d = diaDe(v.fecha); marcar(v.articulo, d)
     if (d != null && d <= hoy && (Number(v.cantidad) || 0) > 0 && (ultimaVenta[v.articulo] == null || d > ultimaVenta[v.articulo])) ultimaVenta[v.articulo] = d
     if (d == null || d <= desde || d > hoy) continue

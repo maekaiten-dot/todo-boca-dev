@@ -1,4 +1,5 @@
 // src/pages/VentasDelDia.jsx
+import { esRegalo } from '../lib/regalos.js'
 import { useState, useEffect, Fragment } from 'react'
 import { getVentasHoy, anularVenta, registrarLog, getGastosCajaHoy, POSNET_METODOS, usaPosnet, metodosDe, repartoPago, montoConMetodo, posnetDeParte, nombrePosnet } from '../api/sheets.js'
 import DetalleVentaModal from '../components/DetalleVentaModal.jsx'
@@ -275,7 +276,7 @@ export default function VentasDelDia({ refreshKey, usuarios = [], perfilNombre =
                       <td colSpan={5} style={S.ventaHeaderId}>
                         {v.anulado && <span style={S.badge_anulada}>ANULADA</span>}
                         {tieneParcial && <span style={S.badge_parcial}>PARCIAL</span>}
-                        <span>{v.idVenta}</span>{v.items.some(i => i.ediciones) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#60a5fa', border: '1px solid #60a5fa', borderRadius: 4, padding: '0 5px' }} title="Editada después de cerrar">✎ EDITADA</span>}{v.items.some(i => i.cantidad < 0) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: 4, padding: '0 5px' }}>🔄 CAMBIO</span>}
+                        <span>{v.idVenta}</span>{v.items.some(i => i.ediciones) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#60a5fa', border: '1px solid #60a5fa', borderRadius: 4, padding: '0 5px' }} title="Editada después de cerrar">✎ EDITADA</span>}{v.items.some(i => i.cantidad < 0) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: 4, padding: '0 5px' }}>🔄 CAMBIO</span>}{v.items.some(i => esRegalo(i)) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 4, padding: '0 5px' }}>🎁 CON REGALO</span>}
                       </td>
                       <td colSpan={2} style={S.ventaHeaderTotal}>
                         {v.anulado ? (
@@ -304,13 +305,15 @@ export default function VentasDelDia({ refreshKey, usuarios = [], perfilNombre =
                                 <span style={{fontSize:16}}>📦</span>
                                 {item.foto && <img src={item.foto} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
                               </div>
-                              <span style={{...(item.anulado ? {textDecoration:'line-through', opacity:0.5} : {})}}>{item.nombre}</span>
+                              <span style={{...(item.anulado ? {textDecoration:'line-through', opacity:0.5} : {})}}>{esRegalo(item) && '🎁 '}{item.nombre}{esRegalo(item) && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: 'var(--accent-text)' }}>REGALO</span>}</span>
                             </div>
                           </td>
                           <td style={{...S.td, textAlign:'center'}}>{item.cantidad}</td>
-                          <td style={S.td}>${(item.precioUnitario || 0).toLocaleString('es-AR')}</td>
+                          <td style={S.td}>{esRegalo(item) ? '—' : `$${(item.precioUnitario || 0).toLocaleString('es-AR')}`}</td>
                           <td style={{...S.td, verticalAlign:'middle'}}>
-                            {item.anulado ? (
+                            {esRegalo(item) ? (
+                              <span style={{color:'var(--accent-text)', fontWeight:700, ...(item.anulado ? {textDecoration:'line-through', opacity:0.5} : {})}}>🎁 Regalo</span>
+                            ) : item.anulado ? (
                               <span style={{textDecoration:'line-through', opacity:0.5, color:'var(--muted)', fontWeight:700}}>
                                 {m$(pt)}
                               </span>

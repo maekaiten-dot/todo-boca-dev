@@ -8,6 +8,7 @@
 //
 // Componentes pendientes (se muestran con lo que falta): gastos fijos sobre ventas, rendimiento del
 // stock (GMROI) y stock parado.
+import { esRegalo } from '../lib/regalos.js'
 import { useState, useEffect, useMemo } from 'react'
 import { repartoPago, posnetDeParte } from '../api/sheets.js'
 import { generarRecomendaciones, costoValido } from '../lib/recomendaciones.js'
@@ -82,7 +83,7 @@ export function calcularIndice(ventas, { indices = null, horas = {}, mesActual }
     }
     if (costoValido(v)) { x.ventaConCosto += $; x.costo += v.costoTotal }
     // Solo filas con ticket real (las cargas viejas de resumen mensual no tienen ID de venta)
-    if (v.idVenta && !cambio.has(v.idVenta)) { x.tickets.add(v.idVenta); x.ventaTk += $; x.unidadesTk += v.cantidad || 0 }
+    if (v.idVenta && !cambio.has(v.idVenta)) { x.tickets.add(v.idVenta); x.ventaTk += $; if (!esRegalo(v)) x.unidadesTk += v.cantidad || 0 }
   }
   const meses = Object.keys(m).sort()
   if (!meses.length) return { meses: [] }

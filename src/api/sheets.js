@@ -1,4 +1,5 @@
 // src/api/sheets.js
+import { NOTA_REGALO } from '../lib/regalos.js'
 import { parseMonto } from '../lib/montos.js'
 import { calcularPromosConfig, fijaPausada } from '../lib/promos.js'
 import { LOCAL } from '../config/local.js'
@@ -665,7 +666,7 @@ export function calcularRedondeoSocio({ montoActual, metodoPago, socio }) {
 
 // fechaVenta: { fecha: 'd/m/aaaa', hora: 'hh:mm' } para cargar una venta de otro día (solo Admin).
 // Queda la constancia en EDICIONES: quién la cargó y cuándo.
-export async function registrarVenta({ items, devueltos = [], metodoPago, pagos = null, descCarrito = 0, empleado = '', notas = '', descuentoImanes = 0, descuentoPromo = 0, socio = false, descuentoXXXLEsperado = 0, totalEsperado = null, posnet = '', fechaVenta = null, cargadaPor = '', promos = [], descuentoPromosConfigEsperado = null, uid = '', momento = null, estadoXXXL = null, partido = false }) {
+export async function registrarVenta({ items, devueltos = [], regalos = [], metodoPago, pagos = null, descCarrito = 0, empleado = '', notas = '', descuentoImanes = 0, descuentoPromo = 0, socio = false, descuentoXXXLEsperado = 0, totalEsperado = null, posnet = '', fechaVenta = null, cargadaPor = '', promos = [], descuentoPromosConfigEsperado = null, uid = '', momento = null, estadoXXXL = null, partido = false }) {
   // partido: la venta se hizo con el MODO PARTIDO prendido → 'SI' en AO (PARTIDO).
   // uid: clave única de esta carga (columna AN). Si la venta ya está en la planilla con esa clave
   // (por ejemplo, se guardó pero se cortó internet antes de la respuesta), no se vuelve a cargar.
@@ -862,6 +863,26 @@ export async function registrarVenta({ items, devueltos = [], metodoPago, pagos 
       ...extras.slice(0, ultimaExtra + 1),
     ])
   })
+  // Regalos: renglones de la misma venta con cantidad y costo reales, precio 0 y la nota REGALO.
+  // Bajan el stock y su costo entra en la rentabilidad (ver src/lib/regalos.js).
+  const regs = (regalos || []).filter(r => r && r.cantidad > 0)
+  regs.forEach((r, k) => {
+    const cant = Math.abs(r.cantidad), costo = Math.round(cant * (r.costoUnitario || 0))
+    const extras = ['', '', '', '', posnetVenta, '', textoPagosVenta, constancia]
+    rows.push([
+      `${idVenta}-${String(lineas.length + devs.length + k + 1).padStart(2,'0')}`, idVenta, `'${dt.fecha}`, `'${dt.hora}`, dt.mes, dt.anio,
+      r.articulo || r.id, r.nombre, r.foto || '',
+      cant, 0, 0,
+      r.costoUnitario || 0, costo,
+      empleado, metodoPago,
+      '', '',
+      0, [NOTA_REGALO, notas].filter(Boolean).join(' · '), false,
+      -costo,
+      0, 0, 0, 0, 0,
+      '', '', '',
+      ...extras.slice(0, ultimaExtra + 1),
+    ])
+  })
   // Clave de la carga en AN (todas las filas de la venta)
   rows.forEach(r => { while (r.length < IDX_UID) r.push(''); r[IDX_UID] = uid })
   if (partido) {
@@ -892,7 +913,7 @@ export async function registrarVenta({ items, devueltos = [], metodoPago, pagos 
   const totalDtoAlfajores = items.reduce((s, item) => s + calcularDescuentoAlfajorItem(item, items, alfajoresPausados), 0)
   registrarLog({
     accion:'VENTA_REGISTRADA',
-    detalle:`${constancia ? `CON FECHA ${dt.fecha} ${dt.hora.slice(0, 5)} (cargada por ${cargadaPor || empleado}) · ` : ''}${devs.length ? `CAMBIO · devuelve ${devs.map(d => `${d.cantidad}× ${d.id}`).join(', ')} · ` : ''}${items.length} producto(s) · ${textoPagosVenta || metodoPago}${posnetVenta?` · POSNET ${posnetVenta}`:''}${socio?' · SOCIO':''}${conRedondeo?` · REDONDEO $${Math.round(redondeoCalc.redondeo)}`:''}${conXXXL?` · 2x1 XXXL $${Math.round(promoXXXL.descuento)} (${promoXXXL.unidadesEnPromo}u)`:''}${descCarrito>0?` · DTO ${descCarrito}%`:''}${totalDtoImanes>0?` · DTO imanes $${totalDtoImanes}`:''}${descuentoPromo>0?` · DTO promos $${Math.round(descuentoPromo)}`:''}${totalDtoAlfajores>0?` · DTO alfajores $${Math.round(totalDtoAlfajores)}`:''}${conPromosCfg?` · PROMOS ${promosCfg.aplicadas.map(a => `${a.id} $${Math.round(a.descuento)}`).join(', ')}`:''} · Total $${Math.round(totalVenta).toLocaleString('es-AR')}`,
+    detalle:`${constancia ? `CON FECHA ${dt.fecha} ${dt.hora.slice(0, 5)} (cargada por ${cargadaPor || empleado}) · ` : ''}${devs.length ? `CAMBIO · devuelve ${devs.map(d => `${d.cantidad}× ${d.id}`).join(', ')} · ` : ''}${regs.length ? `REGALO ${regs.map(r => `${r.cantidad}× ${r.articulo || r.id}`).join(', ')} · ` : ''}${items.length} producto(s) · ${textoPagosVenta || metodoPago}${posnetVenta?` · POSNET ${posnetVenta}`:''}${socio?' · SOCIO':''}${conRedondeo?` · REDONDEO $${Math.round(redondeoCalc.redondeo)}`:''}${conXXXL?` · 2x1 XXXL $${Math.round(promoXXXL.descuento)} (${promoXXXL.unidadesEnPromo}u)`:''}${descCarrito>0?` · DTO ${descCarrito}%`:''}${totalDtoImanes>0?` · DTO imanes $${totalDtoImanes}`:''}${descuentoPromo>0?` · DTO promos $${Math.round(descuentoPromo)}`:''}${totalDtoAlfajores>0?` · DTO alfajores $${Math.round(totalDtoAlfajores)}`:''}${conPromosCfg?` · PROMOS ${promosCfg.aplicadas.map(a => `${a.id} $${Math.round(a.descuento)}`).join(', ')}`:''} · Total $${Math.round(totalVenta).toLocaleString('es-AR')}`,
     idReferencia:idVenta, empleado, resultado:'OK',
   }).catch(() => {})   // el LOG no frena la venta
   return idVenta

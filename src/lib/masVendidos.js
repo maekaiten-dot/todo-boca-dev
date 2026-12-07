@@ -2,6 +2,7 @@
 // Botones rápidos del modo partido: lo que más se vende los días de mucha gente.
 // Se toman los DIAS días con más unidades vendidas de los últimos MESES meses (son los de partido)
 // y se cuentan las unidades de cada artículo en esos días. Solo artículos activos.
+import { esRegalo } from './regalos.js'
 const DIAS = 10
 const MESES = 4
 
@@ -13,7 +14,7 @@ export function calcularMasVendidos(ventas, articulos, n = 16, hoy = new Date())
   const desde = lim.getFullYear() * 10000 + (lim.getMonth() + 1) * 100 + lim.getDate()
   const porDia = {}
   for (const v of ventas) {
-    if (v.anulado || !(v.cantidad > 0)) continue
+    if (v.anulado || !(v.cantidad > 0) || esRegalo(v)) continue
     const d = diaDe(v.fecha); if (!d || d < desde) continue
     const x = (porDia[d] ||= { u: 0, arts: {} })
     x.u += v.cantidad

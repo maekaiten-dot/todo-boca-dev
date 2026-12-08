@@ -1727,7 +1727,7 @@ export async function getIngresos({ unificar = false } = {}) {
     if (!m) return r
     const x = r.slice(); x[6] = m[0] ?? r[6]; x[7] = m[1] ?? r[7]; return x
   })
-  return rows.filter(r=>r[0]).map((r, idx) => ({
+  return rows.map((r, idx) => [r, idx]).filter(([r]) => r[0]).map(([r, idx]) => ({
     rowNum:idx+2, idIngreso:r[0]||'', fecha:r[1]||'', hora:r[2]||'',
     articuloId: unificar ? idCanonico(r[3]||'') : r[3]||'', articuloNombre:r[4]||'', cantidad:Number(r[5])||0,
     costoUnitario:parsePrecio(r[6]), costoTotal:parsePrecio(r[7]),
@@ -2120,7 +2120,7 @@ export async function getPagos({ rapido = false } = {}) {
     if (!m) return r
     const x = r.slice(); x[6] = m[0] ?? r[6]; x[7] = m[1] ?? r[7]; x[8] = m[2] ?? r[8]; return x
   })
-  return rows.filter(r=>r[0]).map((r, idx) => ({
+  return rows.map((r, idx) => [r, idx]).filter(([r]) => r[0]).map(([r, idx]) => ({
     rowNum:idx+2, idPago:r[0]||'', tipo:r[1]||'',
     fechaIngreso:r[2]||'', fechaPago:r[3]||'',
     articuloId:r[4]||'', articuloNombre:r[5]||'',
@@ -2486,7 +2486,7 @@ export async function getReportes() {
   let data
   try { data = await sheetsGet(`${HOJA_REPORTES}!A2:N`) }
   catch (e) { if (String(e.message).includes('400')) return []; throw e }
-  return (data.values || []).filter(r => r[0]).map((r, i) => {
+  return (data.values || []).map((r, i) => [r, i]).filter(([r]) => r[0]).map(([r, i]) => {
     let detalle = []
     try { detalle = JSON.parse(String(r[11] || '[]').replace(/^'/, '')) } catch {}
     return {
@@ -2590,8 +2590,8 @@ export async function getGastosFijos() {
   const data = await sheetsGet('GASTOS FIJOS!A2:F')
   const rows = data.values || []
   return rows
-    .filter(r => r[0])
-    .map((r, idx) => ({
+    .map((r, idx) => [r, idx]).filter(([r]) => r[0])
+    .map(([r, idx]) => ({
       rowNum: idx + 2,
       concepto: r[0] || '',
       monto: parsePrecio(r[1]),
@@ -2877,7 +2877,7 @@ export async function getAvisosArticulos() {
   let data
   try { data = await sheetsGet(`${HOJA_AVISOS}!A2:L`) }
   catch (e) { if (String(e.message).includes('400')) return []; throw e }
-  return (data.values || []).filter(r => r[0]).map((r, i) => ({
+  return (data.values || []).map((r, i) => [r, i]).filter(([r]) => r[0]).map(([r, i]) => ({
     fila: i + 2, id: r[0], fecha: r[1] || '', hora: r[2] || '', articuloId: r[3] || '', nombre: r[4] || '',
     tipo: r[5] || '', detalle: r[6] || '', empleado: r[7] || '', estado: (r[8] || 'PENDIENTE').toUpperCase(),
     resueltoPor: r[9] || '', fechaResuelto: r[10] || '', notaResolucion: r[11] || '',
@@ -3093,7 +3093,7 @@ export async function getPromos() {
   let data
   try { data = await sheetsGet(`${HOJA_PROMOS}!A2:N`) }
   catch (e) { if (String(e.message).includes('400')) return []; throw e }
-  return (data.values || []).filter(r => r[0]).map((r, i) => ({
+  return (data.values || []).map((r, i) => [r, i]).filter(([r]) => r[0]).map(([r, i]) => ({
     fila: i + 2, id: String(r[0]).trim(), nombre: r[1] || '', tipo: String(r[2] || '').toUpperCase().trim(),
     articulosA: listaIds(r[3]), articulosB: listaIds(r[4]),
     cantidad: parseMonto(r[5]) || 0, precio: parseMonto(r[6]) || 0, porcentaje: parseMonto(r[7]) || 0,

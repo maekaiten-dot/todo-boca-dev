@@ -107,7 +107,7 @@ const saldoDe = p => p.pagado ? 0 : Math.max(0, (p.costoTotal || 0) - (p.montoPa
 export async function getReportes() {
   await asegurar()
   const data = await P.get("'MIS PAGOS REPORTES'!A2:N")
-  return (data.values || []).filter(r => r[0]).map((r, i) => {
+  return (data.values || []).map((r, i) => [r, i]).filter(([r]) => r[0]).map(([r, i]) => {
     let detalle = []
     try { detalle = JSON.parse(txt(r[11]) || '[]') } catch {}
     return {

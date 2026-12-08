@@ -49,15 +49,17 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
   const anioVer = anio || anios[0]
 
   // Los pagos y las marcas de "no corresponde" se leen por separado: si falla una, la otra se muestra igual
-  async function cargar() {
-    setError('')
+  const [recargando, setRecargando] = useState(false)
+  async function cargar({ avisar = false } = {}) {
+    setError(''); setRecargando(true)
     const [rp, rn] = await Promise.allSettled([getPagos(), getNoCorresponde()])
     const errs = []
     if (rp.status === 'fulfilled') setPagos(rp.value)
     else { console.error(rp.reason); errs.push(`No se pudieron leer los pagos (${rp.reason?.message || rp.reason}).`); setPagos(p => p || []) }
     if (rn.status === 'fulfilled') setNc(new Set(rn.value.map(x => `${x.mes}|${x.etiqueta}`)))
     else { console.error(rn.reason); errs.push(`No se pudo leer la hoja CARGA HISTORICA, así que por ahora no se puede marcar "no corresponde" (${rn.reason?.message || rn.reason}).`) }
-    setError(errs.join(' '))
+    setError(errs.join(' ')); setRecargando(false)
+    if (avisar && !errs.length) aviso('Actualizado con lo último de PAGOS')
   }
   useEffect(() => { cargar() }, [])
 
@@ -138,7 +140,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
           <div style={S.titulo}>📚 CARGA HISTÓRICA DE GASTOS FIJOS</div>
           <div style={S.sub}>Tocá un gasto que falta para cargarlo en PAGOS. Lo que ya está en PAGOS aparece en verde solo.</div>
         </div>
-        <button style={S.btnSec} onClick={cargar} aria-label="Actualizar">↻</button>
+        <button style={S.btnSec} onClick={() => cargar({ avisar: true })} disabled={recargando} aria-label="Actualizar">{recargando ? '↻ Actualizando…' : '↻'}</button>
       </div>
       <div style={S.barra}><i style={{ ...S.barraIn, width: `${((total - totalFaltan) / total * 100).toFixed(1)}%` }} /></div>
       <div style={S.cifras}><span><b style={S.num}>{totalFaltan}</b> faltan</span><span><b style={S.num}>{totalCargados}</b> cargados</span><span><b style={S.num}>{total - totalFaltan - totalCargados}</b> no corresponden</span></div>

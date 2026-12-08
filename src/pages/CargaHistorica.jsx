@@ -48,12 +48,16 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
   const anios = [...new Set(meses.map(k => k.slice(0, 4)))]
   const anioVer = anio || anios[0]
 
+  // Los pagos y las marcas de "no corresponde" se leen por separado: si falla una, la otra se muestra igual
   async function cargar() {
     setError('')
-    try {
-      const [p, n] = await Promise.all([getPagos(), getNoCorresponde()])
-      setPagos(p); setNc(new Set(n.map(x => `${x.mes}|${x.etiqueta}`)))
-    } catch (e) { console.error(e); setError('No se pudieron leer los pagos.'); setPagos(p => p || []) }
+    const [rp, rn] = await Promise.allSettled([getPagos(), getNoCorresponde()])
+    const errs = []
+    if (rp.status === 'fulfilled') setPagos(rp.value)
+    else { console.error(rp.reason); errs.push(`No se pudieron leer los pagos (${rp.reason?.message || rp.reason}).`); setPagos(p => p || []) }
+    if (rn.status === 'fulfilled') setNc(new Set(rn.value.map(x => `${x.mes}|${x.etiqueta}`)))
+    else { console.error(rn.reason); errs.push(`No se pudo leer la hoja CARGA HISTORICA, así que por ahora no se puede marcar "no corresponde" (${rn.reason?.message || rn.reason}).`) }
+    setError(errs.join(' '))
   }
   useEffect(() => { cargar() }, [])
 
@@ -114,7 +118,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
       await marcarNoCorresponde(claves, marcar, usuario)
       setNc(s => { const x = new Set(s); claves.forEach(k => marcar ? x.add(k) : x.delete(k)); return x })
       return true
-    } catch (e) { console.error(e); aviso(MSG); return false } finally { setOcupado(false) }
+    } catch (e) { console.error(e); aviso(`${MSG} (${e?.message || e})`); return false } finally { setOcupado(false) }
   }
   async function aplicarRango() {
     const hasta = rango.hasta || meses[meses.length - 1]

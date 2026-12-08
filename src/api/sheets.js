@@ -121,7 +121,7 @@ export function planilla(id) {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ requests: faltan.map(title => ({ addSheet: { properties: { title } } })) }),
       })
-      if (!res.ok) throw new Error(`Sheets ADD SHEET error: ${res.status}`)
+      if (!res.ok) { const t = await res.text().catch(() => ''); throw new Error(`Sheets ADD SHEET error: ${res.status} ${(t.match(/"message":\s*"([^"]+)/) || [])[1] || ''}`.trim()) }
       await sheetsBatchUpdate(faltan.map(h => ({ range: `'${h}'!A1`, values: [hojas[h]] })), id)
     },
   }

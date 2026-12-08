@@ -121,8 +121,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
     }
   }
 
+  // Nuevo pago: la mercadería entra hoy y la fecha de pago queda en blanco hasta que se pague
+  // (al marcar "¿Pagado? Sí" se completa con hoy)
   function abrirNuevo() {
-    setForm({...FORM_VACIO, empleado, fechaPago: hoy()})
+    setForm({...FORM_VACIO, empleado, fechaIngreso: hoy()})
     setEditando(null)
     setArtBusqueda('')
     setModalAbierto(true)
@@ -162,8 +164,24 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
     setModalAbierto(true)
   }
 
+  // Proveedores a los que ya se les compró un artículo, del más reciente al más viejo
+  function proveedoresDe(articuloId) {
+    if (!articuloId) return []
+    const id = idCanonico(articuloId), vistos = new Map()
+    for (const p of pagos) {
+      if (p.anulado || !p.proveedor?.trim() || idCanonico(p.articuloId) !== id) continue
+      const k = normalizr(p.proveedor.trim()), cuando = (fechaNum(p.fechaIngreso) || fechaNum(p.fechaPago)) * 10000 + (p.rowNum || 0)
+      const prev = vistos.get(k)
+      if (!prev || cuando > prev.cuando) vistos.set(k, { nombre: p.proveedor.trim(), cuando })
+    }
+    return [...vistos.values()].sort((a, b) => b.cuando - a.cuando).map(x => x.nombre)
+  }
+
   function seleccionarArticulo(art) {
-    setForm(f => ({...f, articuloId: art.id, articuloNombre: art.nombre, articuloFoto: art.foto, costoUnitario: String(parseMonto(art.costoUnitario))}))
+    const anteriores = proveedoresDe(art.id)
+    // Si todavía no se escribió el proveedor, se propone el último al que se le compró este producto
+    setForm(f => ({...f, articuloId: art.id, articuloNombre: art.nombre, articuloFoto: art.foto, costoUnitario: String(parseMonto(art.costoUnitario)),
+      proveedor: f.proveedor.trim() ? f.proveedor : (anteriores[0] || '')}))
     setArtBusqueda('')
   }
 
@@ -188,7 +206,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       // (igual un gasto con todo el importe pagado)
       const pagadoFinal = form.pagado || (montoTotalForm > 0 && parseMonto(form.montoPagado) >= montoTotalForm)
       // Gasto: cantidad 1 × importe → COSTO TOTAL es lo que cuesta; MONTO PAGADO, lo que ya se pagó
-      const datosGasto = !esMerc ? { ...(!pagadoFinal && !(parseMonto(form.montoPagado) > 0) ? { fechaPago: '' } : {}), cantidad: '1', etiqueta: form.etiqueta, correspondeA: form.correspondeA || sugerirMes(form.descripcion, form.fechaPago || hoy(), form.etiqueta) } : { etiqueta: '', correspondeA: '' }
+      const datosGasto = !esMerc ? { fechaIngreso: editando ? form.fechaIngreso : '', ...(!pagadoFinal && !(parseMonto(form.montoPagado) > 0) ? { fechaPago: '' } : {}), cantidad: '1', etiqueta: form.etiqueta, correspondeA: form.correspondeA || sugerirMes(form.descripcion, form.fechaPago || hoy(), form.etiqueta) } : { etiqueta: '', correspondeA: '' }
       // Costo y precio del artículo (si se pidió actualizarlos)
       const cambiosArt = []
       if (esMerc && artSel && (cambiaCosto && form.actualizarCosto || precioNuevoOk)) {
@@ -387,6 +405,8 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const montoTotalForm = form.tipo === 'MERCADERÍA' ? costoTotal : parseMonto(form.costoUnitario)
   // Costo y precio del artículo elegido, para ofrecer actualizarlos
   const artSel = form.tipo === 'MERCADERÍA' && form.articuloId ? articulos.find(a => a.id === form.articuloId) : null
+  // Para escribir el proveedor: todos los que ya se usaron (sin los "a cobrar")
+  const todosProveedores = [...new Map(pagos.filter(p => p.proveedor?.trim() && p.tipo !== TIPO_A_COBRAR).map(p => [normalizr(p.proveedor.trim()), p.proveedor.trim()])).values()].sort((a, b) => a.localeCompare(b, 'es'))
   const cuForm = Math.round(parseMonto(form.costoUnitario) * 100) / 100
   const cuArt = artSel ? parseMonto(artSel.costoUnitario) : 0
   const precioArt = artSel ? parseMonto(artSel.precioUnitario) : 0
@@ -752,6 +772,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       value={toInputDate(form.fechaIngreso)}
                       onChange={e => setForm(f => ({...f, fechaIngreso: fromInputDate(e.target.value)}))}
                     />
+                    {form.fechaIngreso
+                      ? <button type="button" style={S.hoyBtn} onClick={() => setForm(f => ({ ...f, fechaIngreso: '' }))}>✕ Dejar en blanco (todavía no llegó)</button>
+                      : <div style={S.notaFecha}>En blanco: la mercadería todavía no llegó (no suma stock).</div>}
                   </div>
                 )}
                 <div style={S.fieldGroup}>
@@ -762,6 +785,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     value={toInputDate(form.fechaPago)}
                     onChange={e => setForm(f => ({...f, fechaPago: fromInputDate(e.target.value)}))}
                   />
+                  {form.fechaPago
+                    ? <button type="button" style={S.hoyBtn} onClick={() => setForm(f => ({ ...f, fechaPago: '' }))}>✕ Dejar en blanco</button>
+                    : <div style={S.notaFecha}>En blanco: todavía no se pagó.</div>}
                 </div>
               </div>
 
@@ -864,7 +890,20 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Proveedor */}
               <div style={S.fieldGroup}>
                 <label style={S.label}>PROVEEDOR</label>
-                <input style={S.input} value={form.proveedor} onChange={e => setForm(f => ({...f, proveedor: e.target.value}))} placeholder="Nombre del proveedor..." />
+                <input style={S.input} value={form.proveedor} onChange={e => setForm(f => ({...f, proveedor: e.target.value}))} placeholder="Nombre del proveedor..." list="pagos-proveedores" autoComplete="off" />
+                <datalist id="pagos-proveedores">{todosProveedores.map(n => <option key={n} value={n} />)}</datalist>
+                {(() => {
+                  const ant = form.tipo === 'MERCADERÍA' ? proveedoresDe(form.articuloId) : []
+                  if (!ant.length) return null
+                  return (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 6 }}>
+                      <span style={{ fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' }}>Ya se compró a:</span>
+                      {ant.slice(0, 6).map(n => (
+                        <button key={n} type="button" style={{ ...S.provChip, ...(normalizr(n) === normalizr(form.proveedor.trim()) ? S.provChipOn : {}) }} onClick={() => setForm(f => ({ ...f, proveedor: n }))}>{n}</button>
+                      ))}
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Código que usa el proveedor para este producto (queda asociado a nuestro código) */}
@@ -1050,6 +1089,9 @@ const S = {
   tipoBtns: { display:'flex', gap:8 },
   tipoBtn: { flex:1, padding:'10px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer', letterSpacing:0.5 },
   tipoBtnActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
+  notaFecha: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', marginTop: 4 },
+  provChip: { padding: '5px 10px', borderRadius: 14, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer' },
+  provChipOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
   hoyBtn: { background:'none', border:'none', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontSize:12, cursor:'pointer', textAlign:'left', padding:'2px 0', textDecoration:'underline' },
   artSeleccionado: { display:'flex', alignItems:'center', gap:10, background:'var(--surface2)', border:'1.5px solid var(--accent)', borderRadius:8, padding:'10px 12px' },
   artFoto: { width:40, height:40, objectFit:'cover', borderRadius:6, flexShrink:0 },

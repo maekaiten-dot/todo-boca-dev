@@ -343,7 +343,12 @@ export async function getArticulos() {
 export async function getUsuarios() {
   const data = await sheetsGet('USUARIOS!A2:E')
   const rows = data.values || []
-  return rows.filter(r => r[0]&&r[1]).map(r => ({ id:r[0]||'', nombre:r[1]||'', codigo:r[2]||'', tipo:r[3]||'' }))
+  return rows.map((r, i) => [r, i + 2]).filter(([r]) => r[0]&&r[1]).map(([r, fila]) => ({ id:r[0]||'', nombre:r[1]||'', codigo:r[2]||'', tipo:r[3]||'', fila }))
+}
+
+// Código de entrada (ya cifrado, ver src/lib/codigos.js) de uno o varios usuarios: [{ fila, codigo }]
+export async function guardarCodigosUsuarios(lista) {
+  if (lista.length) await sheetsBatchUpdate(lista.map(x => ({ range: `USUARIOS!C${x.fila}`, values: [[x.codigo]] })))
 }
 
 function mapRow(r) {

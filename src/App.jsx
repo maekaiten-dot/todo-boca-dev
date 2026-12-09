@@ -11,10 +11,12 @@ import { vencimientosPendientes, recibeVencimientos, textoVencimiento } from './
 import { productosPorAgotarse, ultimoIngresoPorArticulo, cruzarDecisiones } from './lib/alertasStock.js'
 import { getDecisionesStock, registrarDecisionStock, cerrarDecisionesStock, reactivarArticulosStock, inactivarArticulosStock, getIngresos } from './api/sheets.js'
 import AvisosStock from './components/AvisosStock.jsx'
+import CambiarCodigo from './components/CambiarCodigo.jsx'
+import { codigoCoincide, codigoGuardadoCifrado, cifrarCodigo, estaCifrado } from './lib/codigos.js'
 import { BotonModoPartido, BarraModoPartido } from './components/ModoPartido.jsx'
 import { escucharCola, procesarCola } from './lib/colaVentas.js'
 import { calcularMasVendidos } from './lib/masVendidos.js'
-import { prepararGuardadoVentas, getModoPartido, setModoPartido, setModoPartidoLog, getHistoricoVentas, getPromos, getAlias, getArticulos, cargarCodigosProveedor, getUsuarios, registrarLog, calcularStockTodos, leerArticulosVistos, guardarArticulosVistos, getTutoriales, leerTutorialesVistos, guardarTutorialesVistos, getConfig, getPagos, leerPagosVistos, guardarPagosVistos, leerPagosPropios, limpiarPagosPropios, firmaPago, leerReenvioPendiente, guardarReenvioPendiente, borrarReenvioPendiente, reenvioYaAplicado, marcarReenvioAplicado } from './api/sheets.js'
+import { prepararGuardadoVentas, getModoPartido, setModoPartido, setModoPartidoLog, getHistoricoVentas, guardarCodigosUsuarios, getPromos, getAlias, getArticulos, cargarCodigosProveedor, getUsuarios, registrarLog, calcularStockTodos, leerArticulosVistos, guardarArticulosVistos, getTutoriales, leerTutorialesVistos, guardarTutorialesVistos, getConfig, getPagos, leerPagosVistos, guardarPagosVistos, leerPagosPropios, limpiarPagosPropios, firmaPago, leerReenvioPendiente, guardarReenvioPendiente, borrarReenvioPendiente, reenvioYaAplicado, marcarReenvioAplicado } from './api/sheets.js'
 import { datoVisto, calcularCambiosArticulos, vistoDespues, unirCambios, detalleLogCambios, calcularCambiosPagos } from './lib/novedades.js'
 import { tocaRevisar, CLAVES_REPOSICION, REPOSICION_DEFAULT, puedeVerReposicion } from './lib/reposicion.js'
 // Las solapas que no son Vender ni Hoy se bajan aparte (la app abre más rápido). Unos segundos
@@ -158,8 +160,10 @@ function PinModal({ onConfirm, onCancel, usuario }) {
 
   function presionar(digit) { if (pin.length >= 6) return; setPin(p => p + digit); setError(false) }
   function borrar() { setPin(p => p.slice(0, -1)); setError(false) }
-  function confirmar() {
-    if (codigoEsperado && pin.trim() === codigoEsperado) { onConfirm() }
+  // El código de la planilla puede estar cifrado (src/lib/codigos.js) o todavía escrito tal cual
+  async function confirmar() {
+    const ok = codigoEsperado && await codigoCoincide(usuario, pin).catch(() => false)
+    if (ok) { onConfirm() }
     else { setError(true); setShake(true); setPin(''); setTimeout(() => setShake(false), 500) }
   }
   function handleKey(e) {
@@ -650,10 +654,28 @@ export default function App() {
   // Sesiones con código: se guarda una huella del código con el que se entró (nunca el código). Si en la planilla
   // el código cambia, la huella deja de coincidir y la sesión se cierra en ese dispositivo.
   const requiereCodigo = tipo => tipo?.toLowerCase() === 'admin' || (LOCAL.supervisor && tipo?.toLowerCase() === 'supervisor')
+  // La huella sale del código ya cifrado: así no cambia cuando un código escrito tal cual pasa a cifrado
   async function huellaCodigo(nombre, codigo) {
-    const datos = new TextEncoder().encode(`todoboca|${String(nombre).trim()}|${String(codigo || '').trim()}`)
-    const h = await crypto.subtle.digest('SHA-256', datos)
-    return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('')
+    return (await codigoGuardadoCifrado({ nombre, codigo })).slice(3, 27)
+  }
+  // Los códigos de los usuarios con código que todavía están escritos tal cual se cifran en la planilla
+  async function migrarCodigos() {
+    if (!LOCAL.codigosCifrados) return
+    try {
+      const pend = (await getUsuarios()).filter(u => requiereCodigo(u.tipo) && String(u.codigo || '').trim() && !estaCifrado(u.codigo))
+      if (!pend.length) return
+      await guardarCodigosUsuarios(await Promise.all(pend.map(async u => ({ fila: u.fila, codigo: await cifrarCodigo(u.nombre, u.codigo) }))))
+      registrarLog({ accion: 'CODIGOS_CIFRADOS', detalle: `Códigos de entrada cifrados: ${pend.map(u => u.nombre).join(', ')}`, empleado: perfilRef.current?.nombre || '', resultado: 'OK' })
+    } catch (e) { console.warn('No se pudieron cifrar los códigos', e) }
+  }
+  const [cambiandoCodigo, setCambiandoCodigo] = useState(false)
+  async function codigoCambiado(u) {
+    // Esta sesión sigue abierta con el código nuevo; las de otros dispositivos se cierran en la revisión diaria
+    const perfil = { ...perfilRef.current, huella: await huellaCodigo(u.nombre, u.codigo) }
+    localStorage.setItem('tb_perfil_v2', JSON.stringify(perfil))
+    try { localStorage.setItem(CLAVE_REVISION_CODIGO, String(Date.now())) } catch {}
+    setPerfilGuardado(perfil); setCambiandoCodigo(false)
+    cargarUsuarios()
   }
   const [avisoSesion, setAvisoSesion] = useState('')
   function cerrarSesion(detalle) {
@@ -707,6 +729,7 @@ export default function App() {
     setPinPendiente(null)
     setMenuMasAbierto(false)
     registrarLog({ accion:'PERFIL_CONFIGURADO', detalle:`${usuario.nombre} · ${usuario.tipo}`, empleado:usuario.nombre, resultado:'OK' })
+    if (requiereCodigo(perfil.tipo)) migrarCodigos()
   }
 
   function handleLogoTap() {
@@ -722,6 +745,7 @@ export default function App() {
   }
 
   function handleTabChange(newTab) {
+    if (newTab === '__codigo') { setMenuMasAbierto(false); setCambiandoCodigo(true); return }
     // Al salir de Pagos se vuelve a mirar: si ya cargó el 931 o el monotributo, el recordatorio se va
     if (tab === 'pagos' && newTab !== 'pagos' && vencimientos.length) revisarPagos({ forzar: true })
     setMenuMasAbierto(false)
@@ -759,7 +783,8 @@ export default function App() {
   const veoCargaHist = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.cargaHistoricaPara)
   const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
     ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : []),
-    ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : [])]
+    ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : []),
+    ...(LOCAL.codigosCifrados && requiereCodigo(perfilGuardado?.tipo) ? [{ id: '__codigo', label: 'Cambiar mi código', icon: '🔑', desc: 'El código para entrar a la app' }] : [])]
   const tabMasActiva = tabsMas.find(t => t.id === tab)
   const empleadoActual = perfilGuardado?.nombre || ''
   const usuariosLogin = usuarios.filter(u => u.tipo?.toLowerCase() === 'admin' || (LOCAL.supervisor && u.tipo?.toLowerCase() === 'supervisor') || u.nombre === 'Tablet')
@@ -953,6 +978,7 @@ export default function App() {
           )}
         </nav>
       </div>
+      {cambiandoCodigo && <CambiarCodigo nombre={perfilGuardado?.nombre || ''} onListo={codigoCambiado} onCerrar={() => setCambiandoCodigo(false)} />}
       {menuMasAbierto && <MenuMas tabs={tabsMas} tabActual={tab} onElegir={handleTabChange} onCerrar={() => setMenuMasAbierto(false)} />}
     </>
   )

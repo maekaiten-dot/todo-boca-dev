@@ -75,7 +75,7 @@ export function calcularCambiosPagos(pagos, vistos, propios = {}, hoyK = mesActu
     const viejo = !antes && p.tipo === 'GASTO' && k != null && hoyK - k >= 2
     const clave = viejo ? `hist|${p.empleado || ''}` : (p.compra || p.idPago)
     if (viejo) { const r = (rangos[clave] ||= { min: k, max: k }); r.min = Math.min(r.min, k); r.max = Math.max(r.max, k) }
-    const g = grupos.get(clave) || { clave, ids: [], nuevo: true, anulado: true, tipo: p.tipo, titulo: '', detalle: '', etiqueta: p.etiqueta, correspondeA: p.correspondeA, quien: p.empleado, total: 0, pagado: 0, pagadoAntes: 0, saldado: true, fechaPago: p.fechaPago }
+    const g = grupos.get(clave) || { clave, ids: [], nuevo: true, anulado: true, tipo: p.tipo, titulo: '', detalle: '', etiqueta: p.etiqueta, correspondeA: p.correspondeA, quien: antes ? (p.modificadoPor || '') : p.empleado, cargadoPor: p.empleado, total: 0, pagado: 0, pagadoAntes: 0, saldado: true, fechaPago: p.fechaPago }
     g.ids.push(p.idPago)
     g.nuevo = g.nuevo && !antes
     g.anulado = g.anulado && p.anulado

@@ -100,7 +100,7 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={S.nombre}>{p.titulo}</div>
                 <div style={{ ...S.codigo, fontSize: 13, color: 'var(--text)' }}>{[p.tipo === 'GASTO' ? (p.etiqueta || 'Gasto') : p.tipo === 'A COBRAR' ? 'A cobrar (nos debe)' : 'Mercadería', p.detalle, p.correspondeA ? `corresponde a ${nombreMes(p.correspondeA)}` : ''].filter(Boolean).join(' · ')}</div>
-                <div style={S.codigo}>{p.nuevo ? 'Cargado' : 'Modificado'}{p.quien ? ` · ${p.quien}` : ''}{p.fechaPago ? ` · pago ${String(p.fechaPago).replace(/^'/, '')}` : ''}</div>
+                <div style={S.codigo}>{p.nuevo ? `Cargado${p.quien ? ` · ${p.quien}` : ''}` : (p.quien ? `Modificado · ${p.quien}` : `Modificado${p.cargadoPor ? ` (lo había cargado ${p.cargadoPor})` : ''}`)}{p.fechaPago ? ` · pago ${String(p.fechaPago).replace(/^'/, '')}` : ''}</div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 {p.anulado ? <div style={{ ...S.antes, textDecoration: 'none', color: '#ef4444' }}>ANULADO</div> : <>

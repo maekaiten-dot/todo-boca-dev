@@ -2048,12 +2048,16 @@ let _encabezadoModificadoOk = false
 async function asegurarModificadoPagos() {
   if (_encabezadoModificadoOk) return
   try {
-    const h = await sheetsGet('PAGOS!P1')
+    const [h, x] = await Promise.all([sheetsGet('PAGOS!P1'), sheetsGet('PAGOS!X1')])
     if (!String((h.values || [])[0]?.[0] || '').trim()) await sheetsUpdate('PAGOS!P1', [['MODIFICADO']])
+    if (!String((x.values || [])[0]?.[0] || '').trim()) await sheetsUpdate('PAGOS!X1', [['MODIFICADO POR']])
     _encabezadoModificadoOk = true
   } catch (e) { console.warn('No se pudo verificar la columna MODIFICADO de PAGOS', e) }
 }
 function ahoraModificado() { const dt = getArgentinaDate(); return `'${dt.fecha} ${dt.hora}` }
+// PAGOS · X: MODIFICADO POR (quién hizo la última edición, pago, cobro, anulación o cierre de reporte desde la app).
+// En los pagos recién cargados queda vacío: los cargó quien figura en EMPLEADO (N).
+const modPor = (rowNum, quien) => ({ range: `PAGOS!X${rowNum}`, values: [[quien || '']] })
 function msModificadoPago(modificado, idPago) {
   const m = String(modificado || '').replace(/^'/, '').trim()
   if (m) { const ms = fechaHoraAMsAR(m.split(' ')[0], m.split(' ')[1] || ''); if (ms) return ms }
@@ -2114,7 +2118,7 @@ const columnasGasto = (tipo, etiqueta, correspondeA) => tipo !== 'MERCADERÍA' ?
 // rapido: una sola lectura (para el aviso de pagos, que solo mira costo total, pagado y anulado)
 export async function getPagos({ rapido = false } = {}) {
   // Cantidad, costo unitario y total (G:I) sin formato, por si alguna columna quedó con formato de fecha
-  const [data, montos] = await Promise.all([sheetsGet('PAGOS!A2:W'), rapido ? null : sheetsGet('PAGOS!G2:I', { sinFormato: true }).catch(() => null)])
+  const [data, montos] = await Promise.all([sheetsGet('PAGOS!A2:X'), rapido ? null : sheetsGet('PAGOS!G2:I', { sinFormato: true }).catch(() => null)])
   const rows = (data.values || []).map((r, i) => {
     const m = montos?.values?.[i]
     if (!m) return r
@@ -2133,6 +2137,7 @@ export async function getPagos({ rapido = false } = {}) {
     compra: String(r[16] || '').trim(), comprobante: String(r[17] || '').replace(/^'/, '').trim(),
     etiqueta: String(r[18] || '').trim(), correspondeA: mesGasto(r[19]), ediciones: String(r[20] || '').trim(), codigoProveedor: String(r[21] || '').replace(/^'/, '').trim(),
     reporte: String(r[22] || '').trim(),
+    modificadoPor: String(r[23] || '').trim(),
   }))
 }
 
@@ -2210,7 +2215,7 @@ export async function pagarCompra({ renglones, monto, fechaPago, empleado = '' }
     if (!(r.parte > 0) && r.pagado === renglones.find(x => x.rowNum === r.rowNum)?.pagado) return
     data.push({ range: `PAGOS!D${r.rowNum}`, values: [[fechaPago ? `'${fechaPago}` : '']] })
     data.push({ range: `PAGOS!L${r.rowNum}:M${r.rowNum}`, values: [[r.montoPagado, r.pagado ? 'TRUE' : 'FALSE']] })
-    data.push({ range: `PAGOS!P${r.rowNum}`, values: [[mod]] })
+    data.push({ range: `PAGOS!P${r.rowNum}`, values: [[mod]] }, modPor(r.rowNum, empleado))
   })
   await sheetsBatchUpdate(data)
   const total = reparto.reduce((s, r) => s + r.parte, 0)
@@ -2288,7 +2293,7 @@ export async function actualizarPago(rowNum, campos, empleado = '') {
   const extra = conCompra ? [campos.compra || '', campos.comprobante ? `'${campos.comprobante}` : ''] : []
   const mod = ahoraModificado()
   const row = [campos.idPago,campos.tipo||'GASTO',campos.fechaIngreso?`'${campos.fechaIngreso}`:'',campos.fechaPago?`'${campos.fechaPago}`:'',campos.articuloId||'',campos.articuloNombre||'',cant,cu,costoTotal,campos.descripcion||'',campos.proveedor||'',mp,campos.pagado?'TRUE':'FALSE',campos.empleado||'',campos.anulado?'TRUE':'FALSE',mod,...extra]
-  await sheetsUpdate(`PAGOS!A${rowNum}:${extra.length ? 'R' : 'P'}${rowNum}`, [row])
+  await sheetsBatchUpdate([{ range: `PAGOS!A${rowNum}:${extra.length ? 'R' : 'P'}${rowNum}`, values: [row] }, modPor(rowNum, empleado)])
   if (campos.etiqueta !== undefined || campos.correspondeA !== undefined) {
     await asegurarColumnasGasto()
     await sheetsUpdate(`PAGOS!S${rowNum}:T${rowNum}`, [columnasGasto(campos.tipo || 'GASTO', campos.etiqueta, campos.correspondeA)])
@@ -2327,7 +2332,7 @@ export async function anularPago(rowNum, idPago, empleado = '') {
   marcarPagosPropios([idPago])
   await asegurarModificadoPagos()
   const mod = ahoraModificado()
-  await sheetsUpdate(`PAGOS!O${rowNum}:P${rowNum}`, [['TRUE', mod]])
+  await sheetsBatchUpdate([{ range: `PAGOS!O${rowNum}:P${rowNum}`, values: [['TRUE', mod]] }, modPor(rowNum, empleado)])
   let detalle = ''
   try {
     const ing = await filaIngresoDePago(idPago)
@@ -2417,7 +2422,8 @@ export async function actualizarACobrar(p, { articulo = null, cantidad, costoUni
 export async function registrarCobro(p, monto, forma = '', empleado = '') {
   const cobrado = (p.montoPagado || 0) + (Number(monto) || 0)
   const saldado = cobrado >= (p.costoTotal || 0) - 0.5
-  await sheetsBatchUpdate(filasSaldo(p, cobrado, saldado, hoyAR()))
+  await asegurarModificadoPagos()
+  await sheetsBatchUpdate([...filasSaldo(p, cobrado, saldado, hoyAR()), modPor(p.rowNum, empleado)])
   marcarPagosPropios([p.idPago])
   await registrarLog({ accion: 'COBRO_REGISTRADO', detalle: `${p.idPago} · ${p.proveedor} · cobrado $${Math.round(monto)}${forma ? ` (${forma})` : ''}${saldado ? ' · saldado' : ''}`, idReferencia: p.idPago, empleado, resultado: 'OK' })
 }
@@ -2545,7 +2551,7 @@ export async function cerrarReporte({ contraparte, lineas, forma, empleado = '' 
   filas.forEach(({ p }) => {
     data.push({ range: `PAGOS!D${p.rowNum}`, values: [[`'${fecha}`]] })
     data.push({ range: `PAGOS!L${p.rowNum}:M${p.rowNum}`, values: [[Math.round((p.costoTotal || 0) * 100) / 100, 'TRUE']] })
-    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] })
+    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] }, modPor(p.rowNum, empleado))
     data.push({ range: `PAGOS!W${p.rowNum}`, values: [[id]] })
   })
   await sheetsBatchUpdate(data)
@@ -2573,7 +2579,7 @@ export async function reabrirReporte(rep, empleado = '') {
     const [mp, pagado, fp] = d.a || [0, 0, '']
     data.push({ range: `PAGOS!D${p.rowNum}`, values: [[fp ? `'${fp}` : '']] })
     data.push({ range: `PAGOS!L${p.rowNum}:M${p.rowNum}`, values: [[mp, pagado ? 'TRUE' : 'FALSE']] })
-    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] })
+    data.push({ range: `PAGOS!P${p.rowNum}`, values: [[mod]] }, modPor(p.rowNum, empleado))
     data.push({ range: `PAGOS!W${p.rowNum}`, values: [['']] })
   }
   await sheetsBatchUpdate(data)

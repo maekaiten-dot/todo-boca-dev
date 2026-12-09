@@ -53,6 +53,9 @@ const LOCALES = {
     pagosPersonalesPara: 'Adrián',
     // Aviso a los admin de los productos por agotarse (amarillo/rojo de "Alcanza" en Rotación), ver src/lib/alertasStock.js
     alertasStock: true,
+    // Si cambia el código de entrada de un usuario con código (USUARIOS · C), se cierra su sesión en todos los
+    // dispositivos y tiene que volver a entrar con el código nuevo (ver revisarCodigoSesion en App.jsx)
+    cerrarSesionSiCambiaCodigo: true,
     // Más → "Carga histórica": los gastos fijos de cada mes para cargar los que faltan en PAGOS. Solo este usuario
     cargaHistoricaPara: 'Adrián',
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
@@ -104,6 +107,7 @@ const LOCALES = {
     vencimientosPara: '',
     pagosPersonalesPara: '',
     alertasStock: false,
+    cerrarSesionSiCambiaCodigo: false,
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,

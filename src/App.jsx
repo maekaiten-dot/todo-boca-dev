@@ -647,8 +647,59 @@ export default function App() {
     else confirmarPerfil(usuario)
   }
 
-  function confirmarPerfil(usuario) {
+  // Sesiones con código: se guarda una huella del código con el que se entró (nunca el código). Si en la planilla
+  // el código cambia, la huella deja de coincidir y la sesión se cierra en ese dispositivo.
+  const requiereCodigo = tipo => tipo?.toLowerCase() === 'admin' || (LOCAL.supervisor && tipo?.toLowerCase() === 'supervisor')
+  async function huellaCodigo(nombre, codigo) {
+    const datos = new TextEncoder().encode(`todoboca|${String(nombre).trim()}|${String(codigo || '').trim()}`)
+    const h = await crypto.subtle.digest('SHA-256', datos)
+    return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('')
+  }
+  const [avisoSesion, setAvisoSesion] = useState('')
+  function cerrarSesion(detalle) {
+    registrarLog({ accion:'PERFIL_RESETEADO', detalle, empleado:perfilRef.current?.nombre || perfilGuardado?.nombre || '', resultado:'OK' })
+    localStorage.removeItem('tb_perfil_v2')
+    setPerfilGuardado(null)
+    setTab('venta')
+    setTabsVisitadas(new Set(['venta']))
+    cargarUsuarios()   // la lista para entrar tiene que tener los códigos actuales
+  }
+  const revisandoCodigo = useRef(false)
+  // Una vez por día por dispositivo (la última revisión se guarda en el dispositivo)
+  const CLAVE_REVISION_CODIGO = 'tb_codigo_revisado'
+  async function revisarCodigoSesion() {
+    const perfil = perfilRef.current
+    if (!LOCAL.cerrarSesionSiCambiaCodigo || !perfil || !requiereCodigo(perfil.tipo) || revisandoCodigo.current) return
+    try { if (Date.now() - Number(localStorage.getItem(CLAVE_REVISION_CODIGO) || 0) < 24 * 3600 * 1000) return } catch {}
+    revisandoCodigo.current = true
+    try {
+      const u = (await getUsuarios()).find(x => String(x.nombre).trim() === String(perfil.nombre).trim())
+      if (!u) return   // si no se encuentra (planilla a medio editar), no se hace nada
+      const h = await huellaCodigo(u.nombre, u.codigo)
+      if (perfil.huella === h) { try { localStorage.setItem(CLAVE_REVISION_CODIGO, String(Date.now())) } catch {} ; return }
+      cerrarSesion(perfil.huella ? `Sesión de ${perfil.nombre} cerrada: cambió su código de entrada` : `Sesión de ${perfil.nombre} cerrada: hay que volver a entrar con código (sesión anterior a la verificación)`)
+      setAvisoSesion(perfil.huella ? `El código de ${perfil.nombre} cambió: volvé a entrar con el código nuevo.` : `Por seguridad, ${perfil.nombre} tiene que volver a entrar con su código.`)
+    } catch (e) { console.warn('No se pudo verificar el código de la sesión', e) }
+    finally { revisandoCodigo.current = false }
+  }
+  // Se revisa una vez por día: al abrir la app o al volver a ella (si pasaron 24 h desde la última revisión),
+  // y cada hora se mira si ya toca (para la compu que queda abierta todo el día)
+  useEffect(() => {
+    if (!LOCAL.cerrarSesionSiCambiaCodigo || !perfilGuardado || !requiereCodigo(perfilGuardado.tipo)) return
+    revisarCodigoSesion()
+    const id = setInterval(revisarCodigoSesion, 3600 * 1000)
+    const alVolver = () => { if (document.visibilityState === 'visible') revisarCodigoSesion() }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver) }
+  }, [perfilGuardado?.nombre, perfilGuardado?.tipo, perfilGuardado?.huella])
+
+  async function confirmarPerfil(usuario) {
     const perfil = { nombre: usuario.nombre, tipo: usuario.tipo || 'Caja' }
+    if (requiereCodigo(perfil.tipo)) {
+      try { perfil.huella = await huellaCodigo(usuario.nombre, usuario.codigo) } catch {}
+      try { localStorage.setItem(CLAVE_REVISION_CODIGO, String(Date.now())) } catch {}
+    }
+    setAvisoSesion('')
     localStorage.setItem('tb_perfil_v2', JSON.stringify(perfil))
     setPerfilGuardado(perfil)
     setTab('venta')
@@ -664,11 +715,7 @@ export default function App() {
     if (logoTapTimer) clearTimeout(logoTapTimer)
     if (newCount >= 5) {
       setLogoTaps(0)
-      registrarLog({ accion:'PERFIL_RESETEADO', detalle:`Perfil ${perfilGuardado?.nombre} reseteado`, empleado:perfilGuardado?.nombre||'', resultado:'OK' })
-      localStorage.removeItem('tb_perfil_v2')
-      setPerfilGuardado(null)
-      setTab('venta')
-      setTabsVisitadas(new Set(['venta']))
+      cerrarSesion(`Perfil ${perfilGuardado?.nombre} reseteado`)
       return
     }
     setLogoTapTimer(setTimeout(() => setLogoTaps(0), 2000))
@@ -731,6 +778,7 @@ export default function App() {
         <div style={S.setupOverlay}>
           <div style={S.setupBox}>
             <div style={S.setupLogo}><span style={S.logoTodo}>{LOCAL.logo[0]}</span><span style={S.logoBoca}>{LOCAL.logo[1]}</span></div>
+            {avisoSesion && <div role="alert" style={{ background: 'rgba(250,204,21,0.15)', border: '1px solid var(--accent)', color: 'var(--accent-text)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontFamily: 'Barlow, sans-serif', fontSize: 15 }}>🔒 {avisoSesion}</div>}
             <div style={S.setupTitle}>¿Quién sos?</div>
             <div style={S.setupSub}>{loadingUsuarios ? 'Cargando usuarios...' : 'Elegí tu usuario para continuar.'}</div>
             <div style={S.setupBtns}>

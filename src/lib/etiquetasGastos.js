@@ -9,7 +9,7 @@ export const GRUPOS_GASTO = [
     'Sueldo Stefi', 'Sueldo Brenda', 'Sueldo Adrián', 'Sueldo Jorge',
     'Bono presentismo Stefi', 'Bono presentismo Brenda', 'Bono fin de semana Stefi', 'Bono fin de semana Brenda',
     'Horas extra y partidos', 'Impuesto 931 empleadores', 'Obra social y sindicato',
-    'Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Jorge',
+    'Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Adrián', 'Aguinaldo Jorge',
   ] },
   { grupo: 'Local', etiquetas: [
     'Alquiler local', 'Servicios local', 'Internet local', 'Servicios depto abuela', 'Mantenimiento y arreglos',
@@ -25,7 +25,7 @@ export const grupoDeEtiqueta = e => (GRUPOS_GASTO.find(g => g.etiquetas.includes
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 // [palabras que tienen que estar todas, etiqueta] — se prueban en orden
 const CLAVES = [
-  [['aguinaldo', 'stef'], 'Aguinaldo Stefi'], [['aguinaldo', 'bren'], 'Aguinaldo Brenda'], [['aguinaldo', 'jorge'], 'Aguinaldo Jorge'],
+  [['aguinaldo', 'stef'], 'Aguinaldo Stefi'], [['aguinaldo', 'bren'], 'Aguinaldo Brenda'], [['aguinaldo', 'adri'], 'Aguinaldo Adrián'], [['aguinaldo', 'jorge'], 'Aguinaldo Jorge'],
   [['presentismo', 'stef'], 'Bono presentismo Stefi'], [['presentismo', 'bren'], 'Bono presentismo Brenda'],
   [['find', 'stef'], 'Bono fin de semana Stefi'], [['find', 'bren'], 'Bono fin de semana Brenda'],
   [['fin de semana', 'stef'], 'Bono fin de semana Stefi'], [['fin de semana', 'bren'], 'Bono fin de semana Brenda'],
@@ -66,7 +66,7 @@ export const ETIQUETAS_MES_VENCIDO = new Set([
 // Medio aguinaldo (SAC): corresponde a junio (1° cuota) o diciembre (2° cuota). Se paga hasta el 30/6 y el
 // 18/12, a veces a principios del mes siguiente: de enero a marzo → diciembre del año anterior,
 // de abril a septiembre → junio, de octubre a diciembre → diciembre.
-export const ETIQUETAS_AGUINALDO = new Set(['Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Jorge'])
+export const ETIQUETAS_AGUINALDO = new Set(['Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Adrián', 'Aguinaldo Jorge'])
 export function mesCuotaAguinaldo(k) {
   if (!/^\d{4}-\d{2}$/.test(k || '')) return k || ''
   const [a, m] = k.split('-').map(Number)

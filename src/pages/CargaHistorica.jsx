@@ -20,7 +20,7 @@ const conceptosDe = mes => esMesAguinaldo(mes) ? CONCEPTOS : CONCEPTOS.filter(e 
 const CORTO = { 'Bono presentismo Stefi': 'Presentismo Stefi', 'Bono presentismo Brenda': 'Presentismo Brenda', 'Bono fin de semana Stefi': 'Bono finde Stefi',
   'Bono fin de semana Brenda': 'Bono finde Brenda', 'Impuesto 931 empleadores': '931', 'Obra social y sindicato': 'Obra social y sind.', 'Alquiler local': 'Alquiler',
   'Internet local': 'Internet', 'Servicios depto abuela': 'Servicios abuela', 'Regalías hermanos': 'Regalías',
-  'Aguinaldo Stefi': '½ Aguinaldo Stefi', 'Aguinaldo Brenda': '½ Aguinaldo Brenda', 'Aguinaldo Jorge': '½ Aguinaldo Jorge' }
+  'Aguinaldo Stefi': '½ Aguinaldo Stefi', 'Aguinaldo Brenda': '½ Aguinaldo Brenda', 'Aguinaldo Adrián': '½ Aguinaldo Adrián', 'Aguinaldo Jorge': '½ Aguinaldo Jorge' }
 const corto = e => CORTO[e] || e
 const $ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const mesK = k => { const [a, m] = k.split('-').map(Number); return a * 12 + m - 1 }

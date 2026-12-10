@@ -9,6 +9,7 @@ export const GRUPOS_GASTO = [
     'Sueldo Stefi', 'Sueldo Brenda', 'Sueldo Adrián', 'Sueldo Jorge',
     'Bono presentismo Stefi', 'Bono presentismo Brenda', 'Bono fin de semana Stefi', 'Bono fin de semana Brenda',
     'Horas extra y partidos', 'Impuesto 931 empleadores', 'Obra social y sindicato',
+    'Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Jorge',
   ] },
   { grupo: 'Local', etiquetas: [
     'Alquiler local', 'Servicios local', 'Internet local', 'Servicios depto abuela', 'Mantenimiento y arreglos',
@@ -24,6 +25,7 @@ export const grupoDeEtiqueta = e => (GRUPOS_GASTO.find(g => g.etiquetas.includes
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 // [palabras que tienen que estar todas, etiqueta] — se prueban en orden
 const CLAVES = [
+  [['aguinaldo', 'stef'], 'Aguinaldo Stefi'], [['aguinaldo', 'bren'], 'Aguinaldo Brenda'], [['aguinaldo', 'jorge'], 'Aguinaldo Jorge'],
   [['presentismo', 'stef'], 'Bono presentismo Stefi'], [['presentismo', 'bren'], 'Bono presentismo Brenda'],
   [['find', 'stef'], 'Bono fin de semana Stefi'], [['find', 'bren'], 'Bono fin de semana Brenda'],
   [['fin de semana', 'stef'], 'Bono fin de semana Stefi'], [['fin de semana', 'bren'], 'Bono fin de semana Brenda'],
@@ -61,6 +63,16 @@ export const ETIQUETAS_MES_VENCIDO = new Set([
   'Regalías hermanos',   // las del mes t se pagan alrededor del 20 de t+1
 ])
 
+// Medio aguinaldo (SAC): corresponde a junio (1° cuota) o diciembre (2° cuota). Se paga hasta el 30/6 y el
+// 18/12, a veces a principios del mes siguiente: de enero a marzo → diciembre del año anterior,
+// de abril a septiembre → junio, de octubre a diciembre → diciembre.
+export const ETIQUETAS_AGUINALDO = new Set(['Aguinaldo Stefi', 'Aguinaldo Brenda', 'Aguinaldo Jorge'])
+export function mesCuotaAguinaldo(k) {
+  if (!/^\d{4}-\d{2}$/.test(k || '')) return k || ''
+  const [a, m] = k.split('-').map(Number)
+  return m <= 3 ? `${a - 1}-12` : m <= 9 ? `${a}-06` : `${a}-12`
+}
+
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 // Mes al que corresponde un gasto (criterio de lo devengado):
 //  · si la descripción nombra un mes ("sueldo adrian abril"), ese mes (del año del pago, o del anterior
@@ -68,6 +80,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 //  · si la etiqueta es de las que se pagan a mes vencido (sueldos, alquiler, servicios, contador, regalías…), el mes anterior al pago;
 //  · si no, el mes del pago.
 export function sugerirMes(descripcion, fechaPago, etiqueta = '') {
+  if (ETIQUETAS_AGUINALDO.has(etiqueta)) return mesCuotaAguinaldo(sugerirMes(descripcion, fechaPago, ''))
   const p = String(fechaPago || '').replace(/^'/, '').split('/').map(Number)
   const a = p[2], m = p[1]
   if (!a || !m) return ''

@@ -7,15 +7,20 @@
 //   · Al tocar uno que falta se abre el formulario y el gasto se guarda en PAGOS como desde la solapa Pagos.
 import { useEffect, useMemo, useState } from 'react'
 import { getPagos, registrarPago, getNoCorresponde, marcarNoCorresponde } from '../api/sheets.js'
-import { sugerirEtiqueta, sugerirMes, ETIQUETAS_MES_VENCIDO, nombreMesGasto } from '../lib/etiquetasGastos.js'
+import { sugerirEtiqueta, sugerirMes, ETIQUETAS_MES_VENCIDO, nombreMesGasto, ETIQUETAS_AGUINALDO, mesCuotaAguinaldo } from '../lib/etiquetasGastos.js'
 import { ETIQUETAS_FIJAS } from '../lib/equilibrio.js'
 import { parseMonto } from '../lib/montos.js'
 
 const DESDE = '2024-05'   // abrió el 1/5/2024
-const CONCEPTOS = [...ETIQUETAS_FIJAS, 'Regalías hermanos']
+// Medio aguinaldo: solo en junio y diciembre (ver mesCuotaAguinaldo)
+const AGUINALDOS = [...ETIQUETAS_AGUINALDO]
+const CONCEPTOS = [...ETIQUETAS_FIJAS, 'Regalías hermanos', ...AGUINALDOS]
+const esMesAguinaldo = mes => /-(06|12)$/.test(mes)
+const conceptosDe = mes => esMesAguinaldo(mes) ? CONCEPTOS : CONCEPTOS.filter(e => !ETIQUETAS_AGUINALDO.has(e))
 const CORTO = { 'Bono presentismo Stefi': 'Presentismo Stefi', 'Bono presentismo Brenda': 'Presentismo Brenda', 'Bono fin de semana Stefi': 'Bono finde Stefi',
   'Bono fin de semana Brenda': 'Bono finde Brenda', 'Impuesto 931 empleadores': '931', 'Obra social y sindicato': 'Obra social y sind.', 'Alquiler local': 'Alquiler',
-  'Internet local': 'Internet', 'Servicios depto abuela': 'Servicios abuela', 'Regalías hermanos': 'Regalías' }
+  'Internet local': 'Internet', 'Servicios depto abuela': 'Servicios abuela', 'Regalías hermanos': 'Regalías',
+  'Aguinaldo Stefi': '½ Aguinaldo Stefi', 'Aguinaldo Brenda': '½ Aguinaldo Brenda', 'Aguinaldo Jorge': '½ Aguinaldo Jorge' }
 const corto = e => CORTO[e] || e
 const $ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const mesK = k => { const [a, m] = k.split('-').map(Number); return a * 12 + m - 1 }
@@ -23,8 +28,10 @@ const kMes = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`
 function hoyAR() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/').map(Number); return { d, m, a } }
 const aAR = iso => { const [a, m, d] = String(iso || '').split('-'); return a ? `${Number(d)}/${Number(m)}/${a}` : '' }
 const iso = (a, m, d) => `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-// Fecha de pago sugerida: a mes vencido el 5 del mes siguiente; monotributo el 20; el resto el 10 del mismo mes
+// Fecha de pago sugerida: a mes vencido el 5 del mes siguiente; monotributo el 20; el resto el 10 del mismo mes;
+// medio aguinaldo, el 30/6 o el 18/12
 function fechaSugerida(mes, etiqueta) {
+  if (ETIQUETAS_AGUINALDO.has(etiqueta)) return `${mes.slice(0, 4)}-${mes.endsWith('-06') ? '06-30' : '12-18'}`
   const n = mesK(mes) + (ETIQUETAS_MES_VENCIDO.has(etiqueta) ? 1 : 0), a = Math.floor(n / 12), m = n % 12 + 1
   return iso(a, m, ETIQUETAS_MES_VENCIDO.has(etiqueta) ? 5 : etiqueta === 'Monotributo' ? 20 : 10)
 }
@@ -68,17 +75,19 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
     const r = {}
     for (const p of pagos || []) {
       if (p.anulado || p.tipo !== 'GASTO') continue
-      const e = p.etiqueta || sugerirEtiqueta(p.descripcion)
+      // "Otro" o sin etiqueta: se reconoce por la descripción (p. ej. "Medio aguinaldo Stefi junio 2026")
+      const e = (p.etiqueta && p.etiqueta !== 'Otro' ? p.etiqueta : sugerirEtiqueta(p.descripcion)) || p.etiqueta
       if (!CONCEPTOS.includes(e)) continue
-      const mes = p.correspondeA || sugerirMes(p.descripcion, p.fechaPago || p.fechaIngreso, e)
+      let mes = p.correspondeA || sugerirMes(p.descripcion, p.fechaPago || p.fechaIngreso, e)
+      if (ETIQUETAS_AGUINALDO.has(e)) mes = mesCuotaAguinaldo(mes)
       if (mes) (r[`${mes}|${e}`] ||= []).push(p)
     }
     return r
   }, [pagos])
   const estado = (mes, e) => cargados[`${mes}|${e}`] ? 'c' : nc.has(`${mes}|${e}`) ? 'n' : ''
-  const faltanMes = mes => CONCEPTOS.filter(e => !estado(mes, e)).length
-  const totalFaltan = meses.reduce((s, k) => s + faltanMes(k), 0), total = meses.length * CONCEPTOS.length
-  const totalCargados = meses.reduce((s, k) => s + CONCEPTOS.filter(e => cargados[`${k}|${e}`]).length, 0)
+  const faltanMes = mes => conceptosDe(mes).filter(e => !estado(mes, e)).length
+  const totalFaltan = meses.reduce((s, k) => s + faltanMes(k), 0), total = meses.reduce((s, k) => s + conceptosDe(k).length, 0)
+  const totalCargados = meses.reduce((s, k) => s + conceptosDe(k).filter(e => cargados[`${k}|${e}`]).length, 0)
 
   // Monto sugerido: el del mes cargado más cercano de la misma etiqueta
   function montoCercano(mes, e) {
@@ -91,11 +100,11 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
     return mejor ? String(Math.round(mejor.monto)) : ''
   }
   function abrir(mes, e) {
-    setForm({ mes, etiqueta: e, monto: montoCercano(mes, e), fecha: fechaSugerida(mes, e), descripcion: `${e} ${nombreMesGasto(mes)}`, proveedor: '' })
+    setForm({ mes, etiqueta: e, monto: montoCercano(mes, e), fecha: fechaSugerida(mes, e), descripcion: ETIQUETAS_AGUINALDO.has(e) ? `Medio aguinaldo ${e.replace('Aguinaldo ', '')} ${nombreMesGasto(mes)}` : `${e} ${nombreMesGasto(mes)}`, proveedor: '' })
   }
   function siguiente(mes, desde) {
-    const i = CONCEPTOS.indexOf(desde)
-    return CONCEPTOS.slice(i + 1).find(e => !estado(mes, e)) || null
+    const cs = conceptosDe(mes), i = cs.indexOf(desde)
+    return cs.slice(i + 1).find(e => !estado(mes, e)) || null
   }
 
   async function guardar(seguir) {
@@ -124,7 +133,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
   }
   async function aplicarRango() {
     const hasta = rango.hasta || meses[meses.length - 1]
-    const claves = meses.filter(k => k >= rango.desde && k <= hasta && !cargados[`${k}|${rango.etiqueta}`]).map(k => `${k}|${rango.etiqueta}`)
+    const claves = meses.filter(k => k >= rango.desde && k <= hasta && conceptosDe(k).includes(rango.etiqueta) && !cargados[`${k}|${rango.etiqueta}`]).map(k => `${k}|${rango.etiqueta}`)
     if (!claves.length) return aviso('No hay meses para marcar en ese rango')
     if (await noCorresponde(claves, true)) aviso(`${corto(rango.etiqueta)}: ${claves.length} ${claves.length === 1 ? 'mes marcado' : 'meses marcados'} como no corresponde`)
   }
@@ -163,7 +172,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
             <div key={k} style={{ ...S.mes, ...(f ? {} : { borderColor: '#22c55e' }) }}>
               <div style={S.mesHead}><span style={S.mesNom}>{nombreMesGasto(k)}</span><span style={S.sub}>{f ? `faltan ${f}` : '✓ completo'}</span></div>
               <div style={S.chips}>
-                {CONCEPTOS.map(e => {
+                {conceptosDe(k).map(e => {
                   const st = estado(k, e)
                   return <button key={e} style={{ ...S.chip, ...(st === 'c' ? S.chipC : st === 'n' ? S.chipN : {}) }}
                     aria-label={`${corto(e)}, ${st === 'c' ? 'cargado' : st === 'n' ? 'no corresponde' : 'falta'}`}

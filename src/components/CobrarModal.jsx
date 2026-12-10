@@ -226,7 +226,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
                 <input style={S.input} value={descripcion} onChange={e => setDescripcion(e.target.value)} placeholder="Ej: luz de Mitad de cuadra, bolsas para Mamá…" aria-label="Qué se pagó" />
                 <label style={S.lbl}>ETIQUETA <span style={{ fontWeight: 400 }}>(opcional)</span></label>
                 <div style={{ ...S.fila, flexWrap: 'wrap' }}>
-                  {GRUPOS_GASTO.flatMap(g => g.etiquetas).filter(e => !/^(Sueldo|Bono|Regal|Impuesto 931|Obra social)/.test(e)).map(e => (
+                  {GRUPOS_GASTO.flatMap(g => g.etiquetas).filter(e => !/^(Sueldo|Bono|Aguinaldo|Regal|Impuesto 931|Obra social)/.test(e)).map(e => (
                     <button key={e} style={{ ...S.chip, fontSize: 12, padding: '5px 9px', ...(etiqueta === e ? S.chipOn : {}) }} onClick={() => setEtiqueta(etiqueta === e ? '' : e)}>{e}</button>
                   ))}
                 </div>

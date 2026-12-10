@@ -28,13 +28,14 @@ const kMes = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`
 function hoyAR() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/').map(Number); return { d, m, a } }
 const aAR = iso => { const [a, m, d] = String(iso || '').split('-'); return a ? `${Number(d)}/${Number(m)}/${a}` : '' }
 const iso = (a, m, d) => `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-// Fecha de pago sugerida: a mes vencido el 5 del mes siguiente; monotributo el 20; el resto el 10 del mismo mes;
-// medio aguinaldo, el 30/6 o el 18/12
+// Fecha de pago sugerida: a mes vencido el 5 del mes siguiente; monotributo el 20; el resto el 10 del mismo mes.
+// El medio aguinaldo se paga junto con el sueldo de junio o diciembre (a principios de julio o enero): igual que un sueldo.
 function fechaSugerida(mes, etiqueta) {
-  if (ETIQUETAS_AGUINALDO.has(etiqueta)) return `${mes.slice(0, 4)}-${mes.endsWith('-06') ? '06-30' : '12-18'}`
-  const n = mesK(mes) + (ETIQUETAS_MES_VENCIDO.has(etiqueta) ? 1 : 0), a = Math.floor(n / 12), m = n % 12 + 1
-  return iso(a, m, ETIQUETAS_MES_VENCIDO.has(etiqueta) ? 5 : etiqueta === 'Monotributo' ? 20 : 10)
+  const vencido = ETIQUETAS_MES_VENCIDO.has(etiqueta) || ETIQUETAS_AGUINALDO.has(etiqueta)
+  const n = mesK(mes) + (vencido ? 1 : 0), a = Math.floor(n / 12), m = n % 12 + 1
+  return iso(a, m, vencido ? 5 : etiqueta === 'Monotributo' ? 20 : 10)
 }
+const aISO = ar => { const [d, m, a] = String(ar || '').replace(/^'/, '').split(' ')[0].split('/'); return a ? iso(a, Number(m), Number(d)) : '' }
 const MSG = 'No se pudo guardar. Probá de nuevo.'
 
 export default function CargaHistorica({ usuario = 'Adrián' }) {
@@ -100,7 +101,9 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
     return mejor ? String(Math.round(mejor.monto)) : ''
   }
   function abrir(mes, e) {
-    setForm({ mes, etiqueta: e, monto: montoCercano(mes, e), fecha: fechaSugerida(mes, e), descripcion: ETIQUETAS_AGUINALDO.has(e) ? `Medio aguinaldo ${e.replace('Aguinaldo ', '')} ${nombreMesGasto(mes)}` : `${e} ${nombreMesGasto(mes)}`, proveedor: '' })
+    // Medio aguinaldo: si el sueldo de esa persona de ese mes ya está cargado, la misma fecha de pago
+    const sueldo = ETIQUETAS_AGUINALDO.has(e) ? (cargados[`${mes}|${e.replace('Aguinaldo', 'Sueldo')}`] || [])[0] : null
+    setForm({ mes, etiqueta: e, monto: montoCercano(mes, e), fecha: aISO(sueldo?.fechaPago) || fechaSugerida(mes, e), descripcion: ETIQUETAS_AGUINALDO.has(e) ? `Medio aguinaldo ${e.replace('Aguinaldo ', '')} ${nombreMesGasto(mes)}` : `${e} ${nombreMesGasto(mes)}`, proveedor: '' })
   }
   function siguiente(mes, desde) {
     const cs = conceptosDe(mes), i = cs.indexOf(desde)

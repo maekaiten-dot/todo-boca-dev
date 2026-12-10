@@ -948,7 +948,7 @@ export default function App() {
             <div style={tabStyle('mios')}><Suspense fallback={<CargandoSolapa />}><MisPagos usuario={empleadoActual} /></Suspense></div>
           )}
           {veAdmin && tabsVisitadas.has('pagos') && (
-            <div style={tabStyle('pagos')}><Suspense fallback={<CargandoSolapa />}><Pagos empleado={empleadoActual} empleadoFijo={empleadoActual} usuarios={usuarios} /></Suspense></div>
+            <div style={tabStyle('pagos')}><Suspense fallback={<CargandoSolapa />}><Pagos empleado={empleadoActual} empleadoFijo={empleadoActual} usuarios={usuarios} stockMap={stockMap} /></Suspense></div>
           )}
           {tabsVisitadas.has('asis') && (
             <div style={tabStyle('asis')}><Suspense fallback={<CargandoSolapa />}><Asistencia usuarios={usuarios} esAdmin={veAdmin} verBonos={esAdmin} perfilNombre={perfilGuardado?.nombre || ''} /></Suspense></div>

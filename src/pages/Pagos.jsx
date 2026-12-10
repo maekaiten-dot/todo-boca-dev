@@ -53,7 +53,7 @@ const FORM_VACIO = {
   montoPagado: '0', pagado: false,
   empleado: '',
   compraSel: 'NUEVA', comprobante: '',
-  actualizarCosto: true, precioNuevo: '', cambiarPrecio: false,
+  modoCosto: '', precioNuevo: '', cambiarPrecio: false,
   etiqueta: '', correspondeA: '', etiquetaTocada: false,
 }
 
@@ -78,7 +78,7 @@ function fromInputDate(yyyymmdd) {
   return `${d}/${m}/${y}`
 }
 
-export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [] }) {
+export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [], stockMap = {} }) {
   const [pagos, setPagos] = useState([])
   const [articulos, setArticulos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -153,7 +153,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       montoPagado: String(p.montoPagado), pagado: p.pagado,
       empleado: p.empleado || empleado,
       compraSel: p.compra || '', comprobante: p.comprobante || '',
-      actualizarCosto: true, precioNuevo: '', cambiarPrecio: false,
+      modoCosto: '', precioNuevo: '', cambiarPrecio: false,
       // Gastos viejos sin etiqueta: se sugiere una según la descripción (se guarda al tocar Guardar)
       etiqueta: p.etiqueta || (p.tipo === 'GASTO' ? sugerirEtiqueta(p.descripcion) : ''),
       // Sin mes guardado queda vacío: se sugiere en vivo según descripción, etiqueta y fecha de pago
@@ -209,9 +209,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       const datosGasto = !esMerc ? { fechaIngreso: editando ? form.fechaIngreso : '', ...(!pagadoFinal && !(parseMonto(form.montoPagado) > 0) ? { fechaPago: '' } : {}), cantidad: '1', etiqueta: form.etiqueta, correspondeA: form.correspondeA || sugerirMes(form.descripcion, form.fechaPago || hoy(), form.etiqueta) } : { etiqueta: '', correspondeA: '' }
       // Costo y precio del artículo (si se pidió actualizarlos)
       const cambiosArt = []
-      if (esMerc && artSel && (cambiaCosto && form.actualizarCosto || precioNuevoOk)) {
+      if (esMerc && artSel && (costoArtNuevo != null || precioNuevoOk)) {
         const nuevo = { ...artSel }
-        if (cambiaCosto && form.actualizarCosto) { nuevo.costoUnitario = String(cuForm); cambiosArt.push(`costo $${cuForm.toLocaleString('es-AR')}`) }
+        if (costoArtNuevo != null) { nuevo.costoUnitario = String(costoArtNuevo); cambiosArt.push(`costo $${costoArtNuevo.toLocaleString('es-AR')}${modoCosto === 'promedio' ? ` (promedio de ${stockArt} en stock a $${Math.round(cuArt).toLocaleString('es-AR')} y ${cantForm} a $${cuForm.toLocaleString('es-AR')})` : ''}`) }
         if (precioNuevoOk) { nuevo.precioUnitario = String(precioNuevoNum); cambiosArt.push(`precio $${precioNuevoNum.toLocaleString('es-AR')}`) }
         await editarArticulo(artSel.rowNum, nuevo, form.empleado || empleado)
       }
@@ -411,6 +411,14 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const cuArt = artSel ? parseMonto(artSel.costoUnitario) : 0
   const precioArt = artSel ? parseMonto(artSel.precioUnitario) : 0
   const cambiaCosto = !!artSel && cuForm > 0 && Math.abs(cuForm - cuArt) >= 1
+  // Costo promedio: lo que hay en stock a su costo actual + lo que entra a su costo nuevo, dividido el total.
+  // (en una edición el stock ya incluye este ingreso, así que solo se ofrece al cargar un pago nuevo)
+  const stockArt = artSel ? Math.max(0, Number(stockMap[artSel.id]) || 0) : 0
+  const cantForm = Math.max(0, Number(form.cantidad) || 0)
+  const cuPromedio = cambiaCosto && !editando && stockArt > 0 && cantForm > 0 ? Math.round((stockArt * cuArt + cantForm * cuForm) / (stockArt + cantForm)) : null
+  // Qué hacer con el costo del artículo: 'promedio' (si se puede) · 'nuevo' · 'no'
+  const modoCosto = !cambiaCosto ? 'no' : form.modoCosto === 'promedio' && cuPromedio == null ? 'nuevo' : (form.modoCosto || (cuPromedio != null ? 'promedio' : 'nuevo'))
+  const costoArtNuevo = modoCosto === 'promedio' ? cuPromedio : modoCosto === 'nuevo' ? cuForm : null
   const precioNuevoNum = Math.round(parseMonto(form.precioNuevo))
   const precioNuevoOk = !!artSel && form.cambiarPrecio && precioNuevoNum > 0 && precioNuevoNum !== Math.round(precioArt)
   const margen = (precio, costo) => precio > 0 && costo > 0 ? `${Math.round((precio - costo) / precio * 100)}%` : '–'
@@ -823,13 +831,26 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {artSel && cuForm > 0 && (
                 <div style={S.artCostoBox} aria-label="Costo y precio del artículo">
                   {cambiaCosto && (
-                    <label style={S.checkLabel}>
-                      <input type="checkbox" checked={form.actualizarCosto} onChange={e => setForm(f => ({...f, actualizarCosto: e.target.checked}))} />
-                      <span>Actualizar el costo del artículo: ${Math.round(cuArt).toLocaleString('es-AR')} → <b>${cuForm.toLocaleString('es-AR')}</b></span>
-                    </label>
+                    <div role="radiogroup" aria-label="Costo del artículo" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 1, color: 'var(--muted)' }}>COSTO DEL ARTÍCULO (HOY ${Math.round(cuArt).toLocaleString('es-AR')})</div>
+                      {cuPromedio != null && (
+                        <label style={S.checkLabel}>
+                          <input type="radio" name="modoCosto" checked={modoCosto === 'promedio'} onChange={() => setForm(f => ({ ...f, modoCosto: 'promedio' }))} />
+                          <span>Costo promedio: <b>${cuPromedio.toLocaleString('es-AR')}</b> <span style={{ color: 'var(--muted)', fontSize: 12 }}>({stockArt} en stock a ${Math.round(cuArt).toLocaleString('es-AR')} + {cantForm} a ${cuForm.toLocaleString('es-AR')})</span></span>
+                        </label>
+                      )}
+                      <label style={S.checkLabel}>
+                        <input type="radio" name="modoCosto" checked={modoCosto === 'nuevo'} onChange={() => setForm(f => ({ ...f, modoCosto: 'nuevo' }))} />
+                        <span>Pasar a <b>${cuForm.toLocaleString('es-AR')}</b> (el de esta compra)</span>
+                      </label>
+                      <label style={S.checkLabel}>
+                        <input type="radio" name="modoCosto" checked={modoCosto === 'no'} onChange={() => setForm(f => ({ ...f, modoCosto: 'no' }))} />
+                        <span>Dejarlo en ${Math.round(cuArt).toLocaleString('es-AR')}</span>
+                      </label>
+                    </div>
                   )}
                   <div style={S.precioLinea}>
-                    <span>Precio de venta <b>${Math.round(precioArt).toLocaleString('es-AR')}</b> · margen {cambiaCosto ? <>{margen(precioArt, cuArt)} → <b style={{color: (precioArt - cuForm) / precioArt < (precioArt - cuArt) / precioArt ? '#f59e0b' : '#22c55e'}}>{margen(precioArt, cuForm)}</b></> : <b>{margen(precioArt, cuForm)}</b>}</span>
+                    <span>Precio de venta <b>${Math.round(precioArt).toLocaleString('es-AR')}</b> · margen {cambiaCosto && costoArtNuevo != null ? <>{margen(precioArt, cuArt)} → <b style={{color: costoArtNuevo > cuArt ? '#f59e0b' : '#22c55e'}}>{margen(precioArt, costoArtNuevo)}</b></> : <b>{margen(precioArt, cambiaCosto ? cuArt : cuForm)}</b>}</span>
                     {!form.cambiarPrecio && <button style={S.linkBtn} onClick={() => setForm(f => ({...f, cambiarPrecio: true, precioNuevo: String(Math.round(precioArt))}))}>Cambiar precio</button>}
                   </div>
                   {form.cambiarPrecio && (

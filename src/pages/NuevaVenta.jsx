@@ -5,6 +5,8 @@ import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_X
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { encolarVenta } from '../lib/colaVentas.js'
 import ElegirRegalo from '../components/ElegirRegalo.jsx'
+import { variantesDe, quedanVariantes } from '../lib/variantesPrecio.js'
+import { getHistoricoVentas } from '../api/sheets.js'
 
 const METODOS_PAGO = [
   { valor: 'Efectivo Pesos',    icon: '💵', label: 'Efectivo $' },
@@ -272,6 +274,11 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       let cambio = false
       const nuevo = prev.map(i => {
         const a = porId[i.id]
+        if (i.variante) {   // las unidades viejas mantienen su precio; solo se actualiza el costo
+          if (!a || a.costoUnitario === i.costoUnitario) return i
+          cambio = true
+          return { ...i, costoUnitario: a.costoUnitario }
+        }
         if (!a || (a.precioUnitario === i.precioUnitario && a.costoUnitario === i.costoUnitario)) return i
         cambio = true
         return { ...i, precioUnitario: a.precioUnitario, costoUnitario: a.costoUnitario }
@@ -349,7 +356,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       return
     }
     setCarrito(prev => {
-      const idx = prev.findIndex(i => i.id === art.id)
+      const idx = prev.findIndex(i => i.id === art.id && !i.variante)
       if (idx >= 0) {
         const updated = [...prev]
         updated[idx] = { ...updated[idx], cantidad: updated[idx].cantidad + 1 }
@@ -373,6 +380,42 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     setRegalos(prev => prev.map((r, k) => k === idx ? { ...r, cantidad: r.cantidad + delta } : r).filter(r => r.cantidad > 0))
   }
 
+  // Unidades viejas a otro precio (LOCAL.variantesPrecio): cuántas quedan, según lo vendido con esa nota
+  const [quedanVar, setQuedanVar] = useState(null)
+  const hayVarEnCarrito = carrito.some(i => variantesDe(i.id).length)
+  useEffect(() => {
+    if (!hayVarEnCarrito) return
+    getHistoricoVentas({ unificar: true }).then(v => setQuedanVar(quedanVariantes(v))).catch(() => {})
+  }, [hayVarEnCarrito])
+  const quedanDe = v => {
+    const base = quedanVar?.[`${v.articulo}|${v.etiqueta}`]
+    if (base == null) return null
+    return Math.max(0, base - carrito.filter(i => i.id === v.articulo && i.variante === v.etiqueta).reduce((s, i) => s + i.cantidad, 0))
+  }
+  // Pasa una unidad del renglón normal al renglón de la variante (o la devuelve)
+  function marcarVariante(idx, v) {
+    setCarrito(prev => {
+      const item = prev[idx]; if (!item) return prev
+      let upd = item.cantidad > 1 ? prev.map((x, k) => k === idx ? { ...x, cantidad: x.cantidad - 1 } : x) : prev.filter((_, k) => k !== idx)
+      const j = upd.findIndex(x => x.id === item.id && x.variante === v.etiqueta)
+      if (j >= 0) upd = upd.map((x, k) => k === j ? { ...x, cantidad: x.cantidad + 1 } : x)
+      else upd = [...upd, { ...item, cantidad: 1, precioUnitario: v.precio, variante: v.etiqueta, xxxl: 0, descuento: 0 }]
+      return upd
+    })
+    registrarLog({ accion: 'VARIANTE_MARCADA', detalle: `${carrito[idx]?.nombre} (${carrito[idx]?.id}) · ${v.etiqueta} $${v.precio}`, empleado, resultado: 'OK' })
+  }
+  function desmarcarVariante(idx) {
+    setCarrito(prev => {
+      const item = prev[idx]; if (!item) return prev
+      let upd = item.cantidad > 1 ? prev.map((x, k) => k === idx ? { ...x, cantidad: x.cantidad - 1 } : x) : prev.filter((_, k) => k !== idx)
+      const art = articulos.find(a => a.id === item.id)
+      const j = upd.findIndex(x => x.id === item.id && !x.variante)
+      if (j >= 0) upd = upd.map((x, k) => k === j ? { ...x, cantidad: x.cantidad + 1 } : x)
+      else upd = [...upd, { ...item, cantidad: 1, precioUnitario: art ? art.precioUnitario : item.precioUnitario, variante: undefined }]
+      return upd
+    })
+  }
+
   function cambiarCantidad(idx, delta) {
     setCarrito(prev => {
       const updated = [...prev]
@@ -380,6 +423,11 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       if (nueva <= 0) {
         registrarLog({ accion:'PRODUCTO_QUITADO', detalle:`${updated[idx].nombre} eliminado`, empleado, resultado:'OK' })
         return updated.filter((_, i) => i !== idx)
+      }
+      // Una variante no puede superar las unidades viejas que quedan
+      if (delta > 0 && updated[idx].variante) {
+        const v = variantesDe(updated[idx].id).find(x => x.etiqueta === updated[idx].variante)
+        if (v && quedanDe(v) != null && quedanDe(v) <= 0) return prev
       }
       // Las unidades marcadas XXXL nunca pueden superar la cantidad de la línea
       updated[idx] = { ...updated[idx], cantidad: nueva, xxxl: Math.min(updated[idx].xxxl || 0, nueva) }
@@ -746,7 +794,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                 }
                 <div style={S.artInfo}>
                   <div style={isMobile ? S.artNombreMobile : S.artNombre}>{item.nombre}</div>
-                  <div style={S.artSku}>{item.id}</div>
+                  <div style={S.artSku}>{item.id}{item.variante && <span style={S.varianteTag}> · {item.variante}</span>}</div>
                   <div style={{display:'flex', alignItems:'center', gap:6, marginTop:2}}>
                     {tieneDesc && <span style={{...S.artSku, textDecoration:'line-through', opacity:0.5}}>${item.precioUnitario.toLocaleString('es-AR')}</span>}
                     <span style={{...S.artSku, color: tieneDesc ? '#22c55e' : 'var(--muted)'}}>${Math.round(precioEfectivo).toLocaleString('es-AR')} c/u</span>
@@ -763,6 +811,23 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                   </div>
                   <button style={S.removeBtn} onClick={()=>quitarDelCarrito(idx)}>✕</button>
                 </div>
+                {/* Unidades viejas a otro precio (ej. copa 2025): debajo del artículo */}
+                {!item.variante && variantesDe(item.id).map(v => {
+                  const q = quedanDe(v)
+                  if (q === 0) return null
+                  return (
+                    <div key={v.etiqueta} style={{ flexBasis:'100%', paddingLeft: isMobile ? 62 : 100 }}>
+                      <button style={S.varianteBtn} onClick={() => marcarVariante(idx, v)} disabled={q == null}>
+                        ¿Es {v.etiqueta.toLowerCase()}? Cobrar ${v.precio.toLocaleString('es-AR')}{q != null ? ` · quedan ${q}` : ''}
+                      </button>
+                    </div>
+                  )
+                })}
+                {item.variante && (
+                  <div style={{ flexBasis:'100%', paddingLeft: isMobile ? 62 : 100 }}>
+                    <button style={{ ...S.varianteBtn, opacity: 0.7 }} onClick={() => desmarcarVariante(idx)}>↩ No era {item.variante.toLowerCase()} (cobrar precio normal)</button>
+                  </div>
+                )}
                 {/* Control XXXL en su propio renglón, debajo del artículo, para que tenga lugar */}
                 {REMERAS_XXXL.has(item.id) && (
                   <div style={{ flexBasis:'100%', paddingLeft: isMobile ? 62 : 100 }}>
@@ -1029,6 +1094,8 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 }
 
 const S = {
+  varianteBtn: { margin:'4px 0', padding:'8px 12px', borderRadius:8, border:'1.5px dashed var(--accent)', background:'none', color:'var(--accent-text)', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:16, cursor:'pointer' },
+  varianteTag: { color:'var(--accent-text)', fontWeight:700 },
   regaloBtn: { margin:'6px 3px', padding:'9px 12px', border:'none', background:'none', color:'var(--muted)', opacity:0.55, fontFamily:'Barlow, sans-serif', fontSize:19.5, cursor:'pointer' },
   rapidosWrap: { padding:'8px 10px 10px', borderBottom:'1px solid var(--border)', background:'rgba(249,115,22,0.07)', flexShrink:0 },
   rapidosTitulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, letterSpacing:1.5, color:'#f97316', marginBottom:6 },

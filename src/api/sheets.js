@@ -868,7 +868,7 @@ export async function registrarVenta({ items, devueltos = [], regalos = [], meto
       item.costoUnitario, costoTotal,
       empleado, metodoPago,
       descuentoItem||'', descCarrito>0?`${descCarrito}%`:'',
-      Math.round(l.precioTotalFinal), notas, false,
+      Math.round(l.precioTotalFinal), [item.variante, notas].filter(Boolean).join(' · '), false,
       Math.round(ingresoNeto),
       dto.descuentoImanes, dto.dtoIman8000x3, dto.dtoIman8000x2, dto.dtoIman6000x3, dto.dtoIman6000x2,
       '', '', '',

@@ -58,6 +58,11 @@ const LOCALES = {
     cerrarSesionSiCambiaCodigo: true,
     // Códigos de entrada cifrados en la planilla y "Cambiar mi código" en Más (ver src/lib/codigos.js)
     codigosCifrados: true,
+    // Unidades viejas a otro precio sin artículo aparte (ver src/lib/variantesPrecio.js).
+    // Al venderse todas deja de aparecer; se puede borrar la línea cuando ya no queden.
+    variantesPrecio: [
+      { articulo: 'TB00114', etiqueta: 'COPA 2025', precio: 60000, unidades: 3 },
+    ],
     // Más → "Carga histórica": los gastos fijos de cada mes para cargar los que faltan en PAGOS. Solo este usuario
     cargaHistoricaPara: 'Adrián',
     // Desde cuándo están en Pagos TODAS las compras y gastos pagados (d/m/aaaa). La columna "Caja" de
@@ -111,6 +116,7 @@ const LOCALES = {
     alertasStock: false,
     cerrarSesionSiCambiaCodigo: false,
     codigosCifrados: false,
+    variantesPrecio: [],
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,

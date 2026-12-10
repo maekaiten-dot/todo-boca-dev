@@ -1,5 +1,5 @@
 // src/pages/NuevaVenta.jsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { calcularPromosConfig, fijaPausada, promoVigente as promoConfigVigente, etiquetaPromo } from '../lib/promos.js'
 import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_XXXL, calcularPromoXXXL, getPromoXXXLEstado, POSNET_METODOS, posnetDeMetodo, posnetDeVenta, metodosDe, socioPermitido, calcularRedondeoSocio, usaPosnet as metodoUsaPosnet, SEP_METODOS } from '../api/sheets.js'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
@@ -255,6 +255,18 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   const [socio, setSocio] = useState(false)
   const [dtoExc, setDtoExc] = useState(null)          // { tipo: '%' | '$', valor, motivo? }
   const [modalExc, setModalExc] = useState(null)      // 'valor' | 'motivo'
+  // Si se saca un producto del carrito (o se vacía o se reinicia), el descuento excepcional se borra
+  // (se mira qué productos hay, no cuántos renglones: marcar una copa 2025 no cuenta como sacar un producto)
+  const productosAntes = useRef([])
+  const productosClave = [...new Set(carrito.map(i => i.id))].sort().join('|')
+  useEffect(() => {
+    const ahora = productosClave ? productosClave.split('|') : []
+    if (dtoExc && productosAntes.current.some(id => !ahora.includes(id))) {
+      setDtoExc(null); setModalExc(null)
+      registrarLog({ accion: 'DTO_EXCEPCIONAL_QUITADO', detalle: ahora.length ? 'Se sacó un producto del carrito' : 'Carrito vacío o reiniciado', empleado: cargadoPor || empleado, resultado: 'OK' })
+    }
+    productosAntes.current = ahora
+  }, [productosClave])
   // El descuento manual por porcentaje se sacó: el único descuento de carrito es el de socio
   const descAplicado = socio && !modoCambio && socioPermitido(metodoCompleto) ? DTO_SOCIO : 0
   const [usuarios, setUsuarios] = useState([])

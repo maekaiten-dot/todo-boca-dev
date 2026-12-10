@@ -5,6 +5,8 @@ import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_X
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import { encolarVenta } from '../lib/colaVentas.js'
 import ElegirRegalo from '../components/ElegirRegalo.jsx'
+import DescuentoExcepcional from '../components/DescuentoExcepcional.jsx'
+import { LOCAL } from '../config/local.js'
 import { variantesDe, quedanVariantes } from '../lib/variantesPrecio.js'
 import { getHistoricoVentas } from '../api/sheets.js'
 
@@ -251,6 +253,8 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   const metodoCompleto = dividido && metodo2 ? `${metodoPago}${SEP_METODOS}${metodo2}` : metodoPago
   const [empleado, setEmpleado] = useState('')
   const [socio, setSocio] = useState(false)
+  const [dtoExc, setDtoExc] = useState(null)          // { tipo: '%' | '$', valor, motivo? }
+  const [modalExc, setModalExc] = useState(null)      // 'valor' | 'motivo'
   // El descuento manual por porcentaje se sacó: el único descuento de carrito es el de socio
   const descAplicado = socio && !modoCambio && socioPermitido(metodoCompleto) ? DTO_SOCIO : 0
   const [usuarios, setUsuarios] = useState([])
@@ -460,7 +464,11 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   const totales = calcularTotalesConDescuento(carrito, descAplicado, promoXXXLEstado?.disponibles || 0, promos)
   // Socio pagando en Efectivo Pesos: el total se redondea hacia abajo a $500
   const redondeoCalc = calcularRedondeoSocio({ montoActual: totales.totalNeto, metodoPago: metodoCompleto, socio: descAplicado > 0 })
-  const totalFinal = redondeoCalc.total
+  // Descuento excepcional (solo Admin): sobre lo que se cobraría, después de promos, socio y redondeo
+  const totalSinExc = redondeoCalc.total
+  const montoExc = !dtoExc || modoCambio ? 0
+    : Math.min(Math.round(totalSinExc), dtoExc.tipo === '%' ? Math.round(totalSinExc * dtoExc.valor / 100) : Math.round(dtoExc.valor))
+  const totalFinal = totalSinExc - montoExc
   // Cambio: lo devuelto se toma al precio actual, sin promos. Se cobra solo la diferencia.
   const totalDevuelto = devueltos.reduce((s, i) => s + i.precioUnitario * i.cantidad, 0)
   const aCobrar = modoCambio ? totalFinal - totalDevuelto : totalFinal
@@ -510,6 +518,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 
   function limpiarDespuesDeCerrar() {
     setFechaOtra(null)
+    setDtoExc(null); setModalExc(null)
     setPosnetElegido({})
     setModoCambio(false); setDevueltos([])
     setCarrito([]); setRegalos([])
@@ -518,16 +527,18 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     setDividido(false); setMetodo2(''); setMonto1(''); setMontoDivisa2('')
   }
 
-  async function cerrarVenta() {
+  async function cerrarVenta(motivoExc) {
     if (carrito.length === 0) return
+    // Descuento excepcional: antes de cerrar se pide el motivo
+    if (montoExc > 0 && typeof motivoExc !== 'string') { setModalExc('motivo'); return }
     if (errorCambio) { showToast(errorCambio, 'error'); return }
     if (errorDividido) { showToast(errorDividido, 'error'); return }
     if (modoPartido) {
       // Se cobra y se sigue: la venta queda en la cola y se guarda sola en segundo plano
       if (totales.promoXXXL.totalMarcadas > 0 && (!promoXXXLEstado || promoXXXLEstado.error)) { showToast('Esperá un segundo: se está consultando la promo XXXL.', 'error'); return }
-      const params = armarVenta()
+      const params = armarVenta(motivoExc)
       const unidades = carrito.reduce((s, i) => s + i.cantidad, 0)
-      const total = Math.round(redondeoCalc.aplica ? redondeoCalc.total : totalFinal)
+      const total = Math.round(totalFinal)
       encolarVenta(params, `${empleado} · ${unidades} u. · ${labelMetodo(metodoPago)}${dividido && metodo2 ? ' + ' + labelMetodo(metodo2) : ''} · $${total.toLocaleString('es-AR')}`)
       // La promo XXXL: se descuentan en este dispositivo las unidades que usó esta venta
       if (totales.promoXXXL.unidadesEnPromo > 0) setPromoXXXLEstado(e => e ? { ...e, disponibles: Math.max(0, e.disponibles - totales.promoXXXL.unidadesEnPromo) } : e)
@@ -537,7 +548,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     }
     setSaving(true)
     try {
-      const idVenta = await registrarVenta(armarVenta())
+      const idVenta = await registrarVenta(armarVenta(motivoExc))
       showToast((modoCambio ? 'Cambio ' : 'Venta ') + idVenta + ' registrado ✓' + (fechaOtra ? ` con fecha ${fechaOtraTexto}` : ''), 'success')
       const habiaXXXL = totales.promoXXXL.totalMarcadas > 0
       limpiarDespuesDeCerrar()
@@ -550,7 +561,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     }
   }
 
-  function armarVenta() {
+  function armarVenta(motivoExc) {
       const notaDivisa = (d, monto) => d && monto ? `${d.prefijo || ''}${d.code} ${monto}` : ''
       const notas = [modoCambio ? 'CAMBIO' : '', ...(cobraAlgo ? [notaDivisa(divisaActual, montoDivisa), notaDivisa(divisa2, montoDivisa2)] : [])].filter(Boolean).join(' · ')
       return {
@@ -575,6 +586,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
         ...(modoPartido && promoXXXLEstado && !promoXXXLEstado.error ? { estadoXXXL: promoXXXLEstado } : {}),
         // Queda marcada en la planilla como venta de partido (columna AO)
         ...(modoPartido ? { partido: true } : {}),
+        ...(montoExc > 0 ? { dtoExcepcional: { tipo: dtoExc.tipo, valor: dtoExc.valor, motivo: motivoExc || '', quien: cargadoPor || empleado }, totalExcEsperado: Math.round(totalFinal) } : {}),
       }
   }
 
@@ -946,6 +958,12 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
               <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${Math.round(totales.descCarritoMonto).toLocaleString('es-AR')}</span>
             </div>
           )}
+          {montoExc > 0 && (
+            <div style={S.totalBrutoRow}>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--muted)'}}>Descuento{dtoExc.tipo === '%' ? ` ${dtoExc.valor}%` : ''}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${montoExc.toLocaleString('es-AR')}</span>
+            </div>
+          )}
           {redondeoCalc.aplica && Math.round(redondeoCalc.redondeo) > 0 && (
             <div style={S.totalBrutoRow}>
               <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--accent-text)'}}>
@@ -1062,11 +1080,30 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             >
               {socio ? '✓ ' : ''}Soc.
             </button>
+            {esAdmin && LOCAL.descuentoExcepcional && (
+              <button
+                style={{...S.dtoDiscreto, ...(dtoExc ? S.dtoDiscretoActivo : {}), ...(modoCambio || carrito.length === 0 ? {opacity:0.35, cursor:'not-allowed'} : {})}}
+                onClick={() => setModalExc('valor')}
+                disabled={modoCambio || carrito.length === 0}
+                aria-pressed={!!dtoExc}
+                aria-label="Descuento excepcional"
+                title="Descuento excepcional (solo Admin)"
+              >
+                {dtoExc ? `✓ Exc. ${dtoExc.tipo === '%' ? `${dtoExc.valor}%` : `$${Math.round(dtoExc.valor).toLocaleString('es-AR')}`}` : 'Exc.'}
+              </button>
+            )}
           </div>
+          {modalExc && (
+            <DescuentoExcepcional paso={modalExc} actual={dtoExc} totalBase={totalSinExc}
+              onAplicar={d => { setDtoExc(d); setModalExc(null); registrarLog({ accion: 'DTO_EXCEPCIONAL_APLICADO', detalle: d.tipo === '%' ? `${d.valor}%` : `$${d.valor}`, empleado: cargadoPor || empleado, resultado: 'OK' }) }}
+              onQuitar={() => { setDtoExc(null); setModalExc(null) }}
+              onMotivo={m => { setModalExc(null); cerrarVenta(m) }}
+              onCerrar={() => setModalExc(null)} />
+          )}
 
           <div style={S.divider}/>
 
-          <button style={{...S.cerrarBtn,opacity:(saving||carrito.length===0||errorDividido||errorCambio)?0.5:1}} onClick={cerrarVenta} disabled={saving||carrito.length===0}>
+          <button style={{...S.cerrarBtn,opacity:(saving||carrito.length===0||errorDividido||errorCambio)?0.5:1}} onClick={() => cerrarVenta()} disabled={saving||carrito.length===0}>
             {saving?'Guardando...':modoCambio ? (errorCambio && aCobrar < 0 ? 'FALTA COMPLETAR EL SALDO' : `CERRAR CAMBIO · $${Math.round(Math.max(0, aCobrar)).toLocaleString('es-AR')}`) : `CERRAR VENTA · $${Math.round(totalFinal).toLocaleString('es-AR')}`}
           </button>
           <button style={{...S.reiniciarBtn,opacity:carrito.length===0?0.4:1}} onClick={()=>setConfirmarReinicio(true)} disabled={carrito.length===0}>

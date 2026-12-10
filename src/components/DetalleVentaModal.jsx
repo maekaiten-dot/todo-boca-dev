@@ -1,5 +1,6 @@
 // src/components/DetalleVentaModal.jsx
 import { useState } from 'react'
+import { MarcaDtoExcepcional } from './DescuentoExcepcional.jsx'
 import { anularItemVenta, registrarLog, metodosDe, repartoPago } from '../api/sheets.js'
 import EditarVentaModal from './EditarVentaModal.jsx'
 
@@ -85,6 +86,11 @@ export default function DetalleVentaModal({ venta, onClose, onActualizar, esAdmi
         )}
         {(!esAdmin || soloLectura) && !venta.anulado && (
           <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>¿Hay que corregir o anular esta venta? Avisale a un admin.</div>
+        )}
+        {esAdmin && venta.items?.some(i => i.dtoExcepcional > 0) && (
+          <div style={{ margin: '10px 0', padding: '8px 10px', border: '1px solid #f472b6', borderRadius: 8, fontFamily: 'Barlow, sans-serif' }}>
+            <MarcaDtoExcepcional items={venta.items} />
+          </div>
         )}
         {ediciones.length > 0 && (
           <div style={S.edicionesBox} aria-label="Ediciones de la venta">

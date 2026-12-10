@@ -370,6 +370,7 @@ function mapRow(r) {
     posnet: r[34] || '',
     correccionPosnet: r[35] || '',
     pagos: parsePagos(r[36]),
+    dtoExcepcional: parsePrecio(r[49]) || 0, motivoExcepcional: r[50] || '',
     ediciones: r[37] || '',
     promos: r[38] || '',
   }
@@ -394,12 +395,24 @@ function inicioColaDetalle(filas) {
   return Math.max(0, Math.min(i + 1, filas.length - DV_COLA))
 }
 
+// DETALLE DE VENTAS desde la fila desde+2: A:AO (lo de siempre) y AX:AY (descuento excepcional) en un solo
+// pedido. AP:AW son las comisiones que carga otro proceso: no se bajan, para no agrandar la lectura.
+async function leerRangoDetalle(desde = 0) {
+  const [a, x] = await sheetsBatchGet([`DETALLE DE VENTAS!A${desde + 2}:AO`, `DETALLE DE VENTAS!${COL_DTO_EXC}${desde + 2}:${COL_MOTIVO_EXC}`])
+  for (let i = 0; i < Math.min(a.length, x.length); i++) {
+    if (!x[i]?.length) continue
+    const r = a[i]; while (r.length < IDX_DTO_EXC) r.push('')
+    r[IDX_DTO_EXC] = x[i][0] ?? ''; r[IDX_MOTIVO_EXC] = x[i][1] ?? ''
+  }
+  return { values: a }
+}
+
 // La relectura completa de cada 15 minutos se hace en segundo plano: nadie espera los ~7 MB
 // (antes, la primera venta después de 15 minutos esperaba a que bajara la planilla entera).
 let _completaFondo = null
 function releerCompletaEnFondo() {
   if (_completaFondo) return
-  _completaFondo = sheetsGet('DETALLE DE VENTAS!A2:AN')
+  _completaFondo = leerRangoDetalle(0)
     .then(d => { if (!DV.promesa) { DV.filas = d.values || []; DV.tCompleta = DV.tCola = Date.now(); DV.invalida = false } })
     .catch(e => console.warn('No se pudo releer DETALLE DE VENTAS', e))
     .finally(() => { _completaFondo = null })
@@ -411,13 +424,13 @@ function leerDetalle() {
   if (DV.filas && !DV.invalida && Date.now() - DV.tCola < DV_FRESCA_MS) return Promise.resolve(DV.filas)
   DV.promesa = (async () => {
     const completa = async () => {
-      const d = await sheetsGet('DETALLE DE VENTAS!A2:AN')
+      const d = await leerRangoDetalle(0)
       DV.filas = d.values || []; DV.tCompleta = DV.tCola = Date.now(); DV.invalida = false
     }
     if (!DV.filas || DV.invalida) await completa()
     else {
       const desde = inicioColaDetalle(DV.filas)
-      const d = await sheetsGet(`DETALLE DE VENTAS!A${desde + 2}:AN`)
+      const d = await leerRangoDetalle(desde)
       const cola = d.values || []
       const antes = String(DV.filas[desde]?.[0] || ''), ahora = String(cola[0]?.[0] || '')
       if (desde < DV.filas.length && antes !== ahora) await completa()   // la planilla se movió
@@ -697,7 +710,7 @@ export function calcularRedondeoSocio({ montoActual, metodoPago, socio }) {
 
 // fechaVenta: { fecha: 'd/m/aaaa', hora: 'hh:mm' } para cargar una venta de otro día (solo Admin).
 // Queda la constancia en EDICIONES: quién la cargó y cuándo.
-export async function registrarVenta({ items, devueltos = [], regalos = [], metodoPago, pagos = null, descCarrito = 0, empleado = '', notas = '', descuentoImanes = 0, descuentoPromo = 0, socio = false, descuentoXXXLEsperado = 0, totalEsperado = null, posnet = '', fechaVenta = null, cargadaPor = '', promos = [], descuentoPromosConfigEsperado = null, uid = '', momento = null, estadoXXXL = null, partido = false }) {
+export async function registrarVenta({ items, devueltos = [], regalos = [], metodoPago, pagos = null, descCarrito = 0, empleado = '', notas = '', descuentoImanes = 0, descuentoPromo = 0, socio = false, descuentoXXXLEsperado = 0, totalEsperado = null, posnet = '', fechaVenta = null, cargadaPor = '', promos = [], descuentoPromosConfigEsperado = null, uid = '', momento = null, estadoXXXL = null, partido = false, dtoExcepcional = null, totalExcEsperado = null }) {
   // partido: la venta se hizo con el MODO PARTIDO prendido → 'SI' en AO (PARTIDO).
   // uid: clave única de esta carga (columna AN). Si la venta ya está en la planilla con esa clave
   // (por ejemplo, se guardó pero se cortó internet antes de la respuesta), no se vuelve a cargar.
@@ -822,6 +835,27 @@ export async function registrarVenta({ items, devueltos = [], regalos = [], meto
     throw new Error('TOTAL_NO_COINCIDE')
   }
 
+  // 2b) Descuento excepcional (solo Admin, con motivo): sobre el total ya con promos, socio y redondeo.
+  //     Se reparte entre los renglones según lo que pesa cada uno; AP = lo descontado en el renglón,
+  //     AQ = detalle y motivo (en HOY lo ven solo los Admin).
+  let dtoExcTotal = 0, textoExc = ''
+  if (dtoExcepcional) {
+    if (String(dtoExcepcional.motivo || '').trim().length < 5) throw new Error('DTO_EXC_SIN_MOTIVO')
+    if ((devueltos || []).some(d => d && d.cantidad > 0)) throw new Error('DTO_EXC_EN_CAMBIO')
+    const base = lineas.reduce((s, l) => s + Math.round(l.precioTotalFinal), 0)
+    const v = Number(dtoExcepcional.valor) || 0
+    dtoExcTotal = Math.max(0, Math.min(base, dtoExcepcional.tipo === '%' ? Math.round(base * v / 100) : Math.round(v)))
+    const pesos = lineas.map(l => Math.max(0, Math.round(l.precioTotalFinal)))
+    const suma = pesos.reduce((s, x) => s + x, 0) || 1
+    lineas.forEach((l, k) => { l.precioTotalFinal = Math.round(l.precioTotalFinal); l.dtoExcItem = Math.round(dtoExcTotal * pesos[k] / suma) })
+    const dif = dtoExcTotal - lineas.reduce((s, l) => s + l.dtoExcItem, 0)
+    if (dif !== 0 && lineas.length) lineas.reduce((a, b, k) => pesos[k] > pesos[lineas.indexOf(a)] ? b : a).dtoExcItem += dif
+    lineas.forEach(l => { l.precioTotalFinal -= l.dtoExcItem })
+    const totalConExc = lineas.reduce((s, l) => s + l.precioTotalFinal, 0)
+    if (totalExcEsperado != null && totalConExc !== Math.round(totalExcEsperado)) throw new Error('TOTAL_NO_COINCIDE')
+    textoExc = `${dtoExcepcional.tipo === '%' ? `${v}%` : `$${Math.round(v).toLocaleString('es-AR')}`} (−$${dtoExcTotal.toLocaleString('es-AR')}) · ${String(dtoExcepcional.motivo).trim()} · ${dtoExcepcional.quien || empleado}`
+  }
+
   // Cambio de producto: lo que devuelve el cliente va en negativo, al precio actual y sin promos.
   // El saldo a favor del cliente no se devuelve: lo nuevo tiene que valer igual o más.
   const devs = (devueltos || []).filter(d => d && d.cantidad > 0)
@@ -920,6 +954,11 @@ export async function registrarVenta({ items, devueltos = [], regalos = [], meto
     await asegurarColumna(COL_PARTIDO, 'PARTIDO')
     rows.forEach(r => { while (r.length < IDX_PARTIDO) r.push(''); r[IDX_PARTIDO] = 'SI' })
   }
+  if (dtoExcTotal > 0) {
+    await asegurarColumna(COL_DTO_EXC, 'DTO EXCEPCIONAL')
+    await asegurarColumna(COL_MOTIVO_EXC, 'MOTIVO DTO EXCEPCIONAL')
+    lineas.forEach((l, k) => { const r = rows[k]; while (r.length < IDX_MOTIVO_EXC) r.push(''); r[IDX_DTO_EXC] = l.dtoExcItem || 0; r[IDX_MOTIVO_EXC] = textoExc })
+  }
 
   // Se AGREGA al final de la hoja con "appendCells": Google pone las filas una después de otra
   // aunque carguen varios dispositivos a la vez (nunca se pisan) y SIEMPRE desde la columna A.
@@ -944,7 +983,7 @@ export async function registrarVenta({ items, devueltos = [], regalos = [], meto
   const totalDtoAlfajores = items.reduce((s, item) => s + calcularDescuentoAlfajorItem(item, items, alfajoresPausados), 0)
   registrarLog({
     accion:'VENTA_REGISTRADA',
-    detalle:`${constancia ? `CON FECHA ${dt.fecha} ${dt.hora.slice(0, 5)} (cargada por ${cargadaPor || empleado}) · ` : ''}${devs.length ? `CAMBIO · devuelve ${devs.map(d => `${d.cantidad}× ${d.id}`).join(', ')} · ` : ''}${regs.length ? `REGALO ${regs.map(r => `${r.cantidad}× ${r.articulo || r.id}`).join(', ')} · ` : ''}${items.length} producto(s) · ${textoPagosVenta || metodoPago}${posnetVenta?` · POSNET ${posnetVenta}`:''}${socio?' · SOCIO':''}${conRedondeo?` · REDONDEO $${Math.round(redondeoCalc.redondeo)}`:''}${conXXXL?` · 2x1 XXXL $${Math.round(promoXXXL.descuento)} (${promoXXXL.unidadesEnPromo}u)`:''}${descCarrito>0?` · DTO ${descCarrito}%`:''}${totalDtoImanes>0?` · DTO imanes $${totalDtoImanes}`:''}${descuentoPromo>0?` · DTO promos $${Math.round(descuentoPromo)}`:''}${totalDtoAlfajores>0?` · DTO alfajores $${Math.round(totalDtoAlfajores)}`:''}${conPromosCfg?` · PROMOS ${promosCfg.aplicadas.map(a => `${a.id} $${Math.round(a.descuento)}`).join(', ')}`:''} · Total $${Math.round(totalVenta).toLocaleString('es-AR')}`,
+    detalle:`${constancia ? `CON FECHA ${dt.fecha} ${dt.hora.slice(0, 5)} (cargada por ${cargadaPor || empleado}) · ` : ''}${devs.length ? `CAMBIO · devuelve ${devs.map(d => `${d.cantidad}× ${d.id}`).join(', ')} · ` : ''}${regs.length ? `REGALO ${regs.map(r => `${r.cantidad}× ${r.articulo || r.id}`).join(', ')} · ` : ''}${items.length} producto(s) · ${textoPagosVenta || metodoPago}${posnetVenta?` · POSNET ${posnetVenta}`:''}${socio?' · SOCIO':''}${conRedondeo?` · REDONDEO $${Math.round(redondeoCalc.redondeo)}`:''}${conXXXL?` · 2x1 XXXL $${Math.round(promoXXXL.descuento)} (${promoXXXL.unidadesEnPromo}u)`:''}${descCarrito>0?` · DTO ${descCarrito}%`:''}${totalDtoImanes>0?` · DTO imanes $${totalDtoImanes}`:''}${descuentoPromo>0?` · DTO promos $${Math.round(descuentoPromo)}`:''}${totalDtoAlfajores>0?` · DTO alfajores $${Math.round(totalDtoAlfajores)}`:''}${conPromosCfg?` · PROMOS ${promosCfg.aplicadas.map(a => `${a.id} $${Math.round(a.descuento)}`).join(', ')}`:''}${dtoExcTotal>0?` · DTO EXCEPCIONAL ${textoExc}`:''} · Total $${Math.round(totalVenta).toLocaleString('es-AR')}`,
     idReferencia:idVenta, empleado, resultado:'OK',
   }).catch(() => {})   // el LOG no frena la venta
   return idVenta
@@ -1126,6 +1165,10 @@ const IDX_UID = 39
 // AO: PARTIDO ('SI' = vendida con el modo partido prendido)
 const COL_PARTIDO = 'AO'
 const IDX_PARTIDO = 40
+// AX: DTO EXCEPCIONAL (lo descontado en el renglón) · AY: MOTIVO DTO EXCEPCIONAL ("10% (−$5.000) · motivo · quién")
+// (AP:AW son COMISION PAYWAY … ORIGEN CARGOS, que carga otro proceso)
+const COL_DTO_EXC = 'AX', IDX_DTO_EXC = 49
+const COL_MOTIVO_EXC = 'AY', IDX_MOTIVO_EXC = 50
 export function nuevoUid() {
   const r = (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
   return r.replace(/-/g, '').slice(0, 16)

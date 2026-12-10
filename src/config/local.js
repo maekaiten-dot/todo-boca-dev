@@ -60,6 +60,8 @@ const LOCALES = {
     codigosCifrados: true,
     // Unidades viejas a otro precio sin artículo aparte (ver src/lib/variantesPrecio.js).
     // Al venderse todas deja de aparecer; se puede borrar la línea cuando ya no queden.
+    // Botón "Exc." en el carrito (solo Admin): descuento excepcional en % o $, con motivo (ver DescuentoExcepcional.jsx)
+    descuentoExcepcional: true,
     variantesPrecio: [
       { articulo: 'TB00114', etiqueta: 'COPA 2025', precio: 60000, unidades: 3 },
     ],
@@ -117,6 +119,7 @@ const LOCALES = {
     cerrarSesionSiCambiaCodigo: false,
     codigosCifrados: false,
     variantesPrecio: [],
+    descuentoExcepcional: false,
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,

@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { getHistoricoVentas, getVentasDesde, registrarLog, metodosDe, coincideCodigoProv, idCanonico } from '../api/sheets.js'
 import DetalleVentaModal from '../components/DetalleVentaModal.jsx'
+import { MarcaDtoExcepcional } from '../components/DescuentoExcepcional.jsx'
 
 const m$ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')  // monto con signo (los cambios tienen renglones en negativo)
 const METODO_ICONS = {
@@ -186,6 +187,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
                             {v.anulado && <span style={S.badge_anulada}>ANULADA</span>}
                             {tieneParcial && <span style={S.badge_parcial}>PARCIAL</span>}
                             <span>{v.idVenta}</span>{v.items.some(i => i.cantidad < 0) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: 4, padding: '0 5px' }}>🔄 CAMBIO</span>}
+                            {esAdmin && <MarcaDtoExcepcional items={v.items} />}
                           </td>
                           <td colSpan={2} style={S.ventaHeaderTotal}>
                             {v.anulado ? (

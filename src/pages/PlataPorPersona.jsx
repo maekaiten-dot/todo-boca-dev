@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { guardarAcreditacionPayway, guardarCalendarioPayway } from '../api/sheets.js'
 import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
 import { LOCAL } from '../config/local.js'
-import { calcularPlata, PERSONAS, isoDeDia, diaDeIso, leerCalendarioPayway, textoTramos } from '../lib/plataPorPersona.js'
+import { calcularPlata, PERSONAS, isoDeDia, diaDeIso, leerCalendarioPayway, textoTramos, textoEmpleada } from '../lib/plataPorPersona.js'
 
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const DIAS_SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
@@ -187,9 +187,9 @@ export default function PlataPorPersona({ usuario = '' }) {
                     <div style={S.presencia}>
                       {PERSONAS.filter(p => f.presencia.admins[p]?.tramos.length).map(p => {
                         const a = f.presencia.admins[p]
-                        return <span key={p} style={{ color: COLOR[p] }}>{p} {a.fuente === 'turno' ? `desde ${textoTramos(a.tramos).split('–')[0]} (turno)` : `${textoTramos(a.tramos)} 🕒`} </span>
+                        return <span key={p} style={{ color: COLOR[p] }}>{p} {a.fuente === 'turno' ? `desde ${textoTramos(a.tramos).split('–')[0]} (turno)` : a.sinSalida ? `${textoTramos(a.tramos.slice(0, -1))}${a.tramos.length > 1 ? ', ' : ''}desde ${textoTramos(a.tramos.slice(-1)).split('–')[0]} 🕒` : `${textoTramos(a.tramos)} 🕒`} </span>
                       })}
-                      {f.presencia.empleadas.map(e => <span key={e.nombre}>· {e.nombre} {textoTramos(e.tramos) || 'sin salida'} </span>)}
+                      {f.presencia.empleadas.map(e => <span key={e.nombre}>· {e.nombre} {textoEmpleada(e)} </span>)}
                     </div>
                   </td>
                   {PERSONAS.map(p => {
@@ -216,7 +216,7 @@ export default function PlataPorPersona({ usuario = '' }) {
           </table>
         </div>
         <div style={S.nota}>
-          <b>Cómo se calcula.</b> Efectivo: al cerrar el día se lo lleva el que está al cierre (los días de partido, Adrián), todo lo cobrado desde el último retiro menos los gastos pagados con la caja; el cambio que se deja va pasando de un día al otro. Pix: va a la cuenta del proveedor y se muestra aparte (no suma a nadie). Transferencias: mientras está Adrián o Jorge, a la cuenta del que está; cuando están solo las empleadas, a la cuenta de las chicas, que se pasa Adrián los miércoles. Quién estaba: si Adrián o Jorge ficharon ese día (botón FICHAR), sus fichadas (🕒); si no, el turno de siempre (desde las 14:30, sábados y domingos 14:00). Si a una hora están los dos, cuenta el que fichó. Las fichadas de las empleadas se muestran debajo de cada día para controlar. Payway: el día que acredita; "≈" es estimado con las ventas del posnet blanco (débito al día hábil siguiente, crédito a {cfg.plazosPayway.credito} días hábiles, QR en el momento), "≈ P" es lo que prevé el calendario de Payway y ✓ es lo ya acreditado (subí el CSV con 📅 Calendario Payway, o tocá un día para cargarlo a mano). Mercado Pago: lo que libera cada día, según la planilla de Jorge. Los días con poca opacidad todavía no pasaron (solo muestran lo que se espera que acrediten). Los plazos de Payway cuentan los feriados como días hábiles (el estimado puede correrse un día; el monto real lo corrige). Si alguno cambia de turno o llega a otra hora, fichando queda bien.
+          <b>Cómo se calcula.</b> Efectivo: al cerrar el día se lo lleva el que está al cierre (los días de partido, Adrián), todo lo cobrado desde el último retiro menos los gastos pagados con la caja; el cambio que se deja va pasando de un día al otro. Pix: va a la cuenta del proveedor y se muestra aparte (no suma a nadie). Transferencias: mientras está Adrián o Jorge, a la cuenta del que está; cuando están solo las empleadas, a la cuenta de las chicas, que se pasa Adrián los miércoles. Quién estaba: si Adrián o Jorge ficharon ese día (botón FICHAR), sus fichadas (🕒); si no, el turno de siempre (desde las 14:30, sábados y domingos 14:00). Si a una hora están los dos, cuenta el que fichó. Las fichadas de las empleadas se muestran debajo de cada día para controlar (fichan solo la entrada: la salida "≈" es la entrada + 5 h). Payway: el día que acredita; "≈" es estimado con las ventas del posnet blanco (débito al día hábil siguiente, crédito a {cfg.plazosPayway.credito} días hábiles, QR en el momento), "≈ P" es lo que prevé el calendario de Payway y ✓ es lo ya acreditado (subí el CSV con 📅 Calendario Payway, o tocá un día para cargarlo a mano). Mercado Pago: lo que libera cada día, según la planilla de Jorge. Los días con poca opacidad todavía no pasaron (solo muestran lo que se espera que acrediten). Los plazos de Payway cuentan los feriados como días hábiles (el estimado puede correrse un día; el monto real lo corrige). Si alguno cambia de turno o llega a otra hora, fichando queda bien.
         </div>
       </>}
 

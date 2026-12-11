@@ -70,10 +70,15 @@ export function presenciasDelDia(iso, fichadasDia, cfg) {
   for (const [n, x] of Object.entries(porPersona)) tramosDe[n] = x.abierto != null ? [...x.tramos, [x.abierto, cierre]] : x.tramos
   const admins = {}, delTurno = cfg.turnos[diaSemana(iso)]
   for (const p of PERSONAS) {
-    if (tramosDe[p]?.length) admins[p] = { tramos: tramosDe[p], fuente: 'fichada' }
+    if (tramosDe[p]?.length) admins[p] = { tramos: tramosDe[p], fuente: 'fichada', sinSalida: porPersona[p].abierto != null }
     else if (p === delTurno) admins[p] = { tramos: [[minutos(cfg.horaLlegada[diaSemana(iso)] || '14:30'), cierre]], fuente: 'turno' }
   }
-  const empleadas = Object.entries(tramosDe).filter(([n]) => !PERSONAS.includes(n)).map(([nombre, tramos]) => ({ nombre, tramos }))
+  // Empleadas: solo para mostrar. Por ahora fichan solo la entrada: la salida se estima con la duración del
+  // turno (LOCAL.plataPorPersona.horasTurnoEmpleadas, 5 h), sin pasar del cierre.
+  const horasEmp = cfg.horasTurnoEmpleadas || 5
+  const empleadas = Object.entries(porPersona).filter(([n]) => !PERSONAS.includes(n)).map(([nombre, x]) => ({
+    nombre, tramos: x.tramos, entradaSinSalida: x.abierto, salidaEstimada: x.abierto != null ? Math.min(cierre, x.abierto + horasEmp * 60) : null,
+  }))
   return { admins, empleadas, cierre }
 }
 function adminEn(pres, min, iso, cfg) {
@@ -92,6 +97,7 @@ function quienCierra(pres, iso, cfg) {
   return mejor || cfg.turnos[diaSemana(iso)]
 }
 const hhmm = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`
+export const textoEmpleada = e => [textoTramos(e.tramos), e.entradaSinSalida != null ? `${hhmm(e.entradaSinSalida)}–≈${hhmm(e.salidaEstimada)}` : ''].filter(Boolean).join(', ')
 export const textoTramos = tramos => tramos.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(', ')
 
 export function calcularPlata({ ventas, cobrosMP = [], gastosCaja = [], paywayReal = {}, fichadas = [], cfg, desde, hasta, hoy }) {

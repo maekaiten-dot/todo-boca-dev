@@ -67,7 +67,8 @@ const LOCALES = {
       // Quién está a la tarde cada día (0 domingo … 6 sábado) y desde qué hora
       turnos: { 0: 'Adrián', 1: 'Jorge', 2: 'Adrián', 3: 'Adrián', 4: 'Jorge', 5: 'Jorge', 6: 'Jorge' },
       horaLlegada: { 0: '14:00', 1: '14:30', 2: '14:30', 3: '14:30', 4: '14:30', 5: '14:30', 6: '14:00' },
-      horaCierre: '19:00',   // el local abre todos los días (feriados incluidos) y cierra a las 19
+      horaCierre: '19:00',
+      horasTurnoEmpleadas: 5,   // las empleadas fichan solo la entrada: la salida se muestra estimada (entrada + 5 h)   // el local abre todos los días (feriados incluidos) y cierra a las 19
       diaRetiroChicas: 3,   // miércoles: Adrián se pasa lo de la cuenta de las chicas
       // Días hábiles hasta que acredita Payway: crédito con cobro anticipado (hasta el 21/11/2026) y sin él
       plazosPayway: { debito: 1, creditoAnticipado: 2, credito: 10 },

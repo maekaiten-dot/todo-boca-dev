@@ -18,7 +18,7 @@
 //   · Amarillo: alcanza para los gastos pero no para reponer lo que se espera vender; o, sin contar las
 //     ventas que faltan, todavía no alcanza.
 //   · Mercadería: lo comprado en el mes ya pasó la mercadería normal del mes.
-import { sugerirEtiqueta, ETIQUETAS_MES_VENCIDO } from './etiquetasGastos.js'
+import { sugerirEtiqueta, sugerirMes, ETIQUETAS_MES_VENCIDO, ETIQUETAS_AGUINALDO } from './etiquetasGastos.js'
 
 const DIA = 86400000
 const diaN = iso => Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DIA)
@@ -47,6 +47,12 @@ const sumaRango = (pd, desde, hasta, k) => { let s = 0; for (let d = diaN(desde)
 const pagadoDe = p => (Number(p.montoPagado) || 0) > 0 ? Number(p.montoPagado) : p.pagado ? (p.costoTotal || 0) : 0
 const etiquetaDe = p => p.etiqueta || sugerirEtiqueta(p.descripcion)
 const esMercaderia = p => /MERCADER/i.test(p.tipo || '')
+// El medio aguinaldo se paga hasta el 18 de junio / diciembre, pero se carga en Pagos con el recibo de julio /
+// enero: para el presupuesto cuenta en el mes de la cuota (junio o diciembre), no en el de la fecha de pago.
+const esAguinaldo = p => ETIQUETAS_AGUINALDO.has(etiquetaDe(p))
+const cuotaAguinaldo = p => p.correspondeA || sugerirMes(p.descripcion, p.fechaPago || p.fechaIngreso, etiquetaDe(p))
+// Mes (aaaa-mm) en que la plata salió: el de la fecha de pago, salvo el aguinaldo (el de su cuota)
+const mesDeSalida = p => esAguinaldo(p) ? cuotaAguinaldo(p) : isoDeFecha(p.fechaPago).slice(0, 7)
 
 // fijos: [{ etiqueta, dia, desde? }] (LOCAL.presupuesto.fijos)
 // plataMes: resultado de calcularPlata para el mes en curso (desde el 1 hasta fin de mes)
@@ -83,9 +89,9 @@ export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }
   let pagadoMercaderia = 0, pagadoGastos = 0, comprasMes = 0
   const pagadoPorEtiqueta = {}
   for (const p of vivos) {
-    const ip = isoDeFecha(p.fechaPago), ii = isoDeFecha(p.fechaIngreso)
+    const ii = isoDeFecha(p.fechaIngreso)
     const monto = pagadoDe(p)
-    if (ip && enMes(ip) && monto > 0) {
+    if (mesDeSalida(p) === mes && monto > 0) {
       if (esMercaderia(p)) pagadoMercaderia += monto
       else { pagadoGastos += monto; const e = etiquetaDe(p); pagadoPorEtiqueta[e] = (pagadoPorEtiqueta[e] || 0) + monto }
     }
@@ -97,23 +103,25 @@ export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }
     const porMes = {}
     for (const p of vivos) {
       if (esMercaderia(p) || etiquetaDe(p) !== etiqueta) continue
-      const ip = isoDeFecha(p.fechaPago); const m = pagadoDe(p)
-      if (!ip || m <= 0 || ip >= ini) continue
-      porMes[ip.slice(0, 7)] = (porMes[ip.slice(0, 7)] || 0) + m
+      const ms = mesDeSalida(p); const m = pagadoDe(p)
+      if (!ms || m <= 0 || ms >= mes) continue
+      porMes[ms] = (porMes[ms] || 0) + m
     }
     const meses = Object.keys(porMes).sort()
     return meses.length ? porMes[meses[meses.length - 1]] : 0
   }
   const diaHoy = +hoy.slice(8, 10)
-  const listaFijos = fijos.map(f => {
+  const mesNum = +mes.slice(5, 7)
+  const listaFijos = fijos.filter(f => !f.meses || f.meses.includes(mesNum)).map(f => {
     const pagado = pagadoPorEtiqueta[f.etiqueta] || 0
-    const cargadoSinPagar = vivos.filter(p => !esMercaderia(p) && etiquetaDe(p) === f.etiqueta && pagadoDe(p) === 0 && enMes(isoDeFecha(p.fechaIngreso) || '0'))
+    const cargadoSinPagar = vivos.filter(p => !esMercaderia(p) && etiquetaDe(p) === f.etiqueta && pagadoDe(p) === 0 && (esAguinaldo(p) ? cuotaAguinaldo(p) === mes : enMes(isoDeFecha(p.fechaIngreso) || '0')))
       .reduce((s, p) => s + (p.costoTotal || 0), 0)
-    const estimado = cargadoSinPagar || ultimoMonto(f.etiqueta)
+    // Aguinaldo sin uno anterior: la mitad del último sueldo
+    const estimado = cargadoSinPagar || ultimoMonto(f.etiqueta) || (ETIQUETAS_AGUINALDO.has(f.etiqueta) ? ultimoMonto(f.etiqueta.replace('Aguinaldo', 'Sueldo')) / 2 : 0)
     const vence = `${mes}-${String(Math.min(f.dia, +fin.slice(8, 10))).padStart(2, '0')}`
     // A qué mes corresponde lo que se paga este mes (solo para mostrar: la cuenta va por fecha de pago)
     const [a, m] = mes.split('-').map(Number)
-    const corresponde = ETIQUETAS_MES_VENCIDO.has(f.etiqueta) ? (m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`) : mes
+    const corresponde = ETIQUETAS_AGUINALDO.has(f.etiqueta) ? mes : ETIQUETAS_MES_VENCIDO.has(f.etiqueta) ? (m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`) : mes
     return { ...f, vence, corresponde, pagado, pendiente: pagado > 0 ? 0 : estimado, sinDato: pagado === 0 && !estimado, vencido: pagado === 0 && diaHoy > f.dia, cargado: cargadoSinPagar > 0 }
   })
   const fijosPendientes = listaFijos.reduce((s, f) => s + f.pendiente, 0)

@@ -86,6 +86,10 @@ const LOCALES = {
         { etiqueta: 'Impuesto 931 empleadores', dia: 10 }, { etiqueta: 'Obra social y sindicato', dia: 10 },
         { etiqueta: 'Servicios depto abuela', dia: 10 }, { etiqueta: 'Monotributo', dia: 20 },
         { etiqueta: 'Regalías hermanos', dia: 25, desde: 20 },
+        // Medio aguinaldo: solo en junio y diciembre, hasta el 18 (en Pagos se carga con fecha de julio / enero,
+        // con el recibo: para el presupuesto cuenta en el mes de la cuota)
+        { etiqueta: 'Aguinaldo Stefi', dia: 18, meses: [6, 12] }, { etiqueta: 'Aguinaldo Brenda', dia: 18, meses: [6, 12] },
+        { etiqueta: 'Aguinaldo Adrián', dia: 18, meses: [6, 12] }, { etiqueta: 'Aguinaldo Jorge', dia: 18, meses: [6, 12] },
       ],
       ahorrosPara: 'Adrián',   // solo él carga los montos de ahorro (los dos los ven)
     },

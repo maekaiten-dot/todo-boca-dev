@@ -74,7 +74,10 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
           <div style={S.fila}><span>Margen (últimos 90 días: venta − mercadería − cobro)</span><b>{Math.round(r.margenPct * 100)}%</b></div>
           <div style={S.fila}><span>Gastos fijos del mes</span><b>{fmt$(fijos.total)}</b></div>
           {fijos.detalle.map(d => (
-            <div key={d.etiqueta} style={S.subfila}><span>{d.etiqueta} <span style={S.mes}>({nombreMesGasto(d.mes)})</span></span><span>{fmt$(d.monto)}</span></div>
+            <div key={d.etiqueta} style={S.subfila} title={d.actual ? 'Monto de este mes' : 'Estimado con un mes anterior'}>
+              <span>{d.etiqueta} <span style={{ ...S.mes, color: d.actual ? '#22c55e' : '#ef4444' }}>({d.mitadSueldo ? 'estimado: mitad del sueldo' : nombreMesGasto(d.mes)})</span></span>
+              <span style={{ color: d.actual ? '#22c55e' : '#ef4444' }}>{fmt$(d.monto)}</span>
+            </div>
           ))}
           <div style={S.fila}><span>Regalías hermanos al llegar al equilibrio <span style={S.mes}>(16% de ventas − alquiler − sueldos de Adrián y Jorge)</span></span><b>{fmt$(eq.regalias)}</b></div>
           {r.final && (
@@ -84,7 +87,7 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
             </div>
           )}
           {fijos.sinAlquiler && <div style={S.aviso}>⚠ No hay alquiler cargado en Pagos (etiqueta "Alquiler local"): el equilibrio da más bajo de lo real.</div>}
-          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos y las regalías (sin regalías serían {fmt$(eq.sinRegalias)}). Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado.</div>
+          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos y las regalías (sin regalías serían {fmt$(eq.sinRegalias)}). Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado: <span style={{ color: '#22c55e' }}>en verde</span> si ya está el de este mes (para los de mes vencido, el del mes anterior), <span style={{ color: '#ef4444' }}>en rojo</span> si es una estimación con un mes más viejo. En junio y diciembre se suman los medios aguinaldos.</div>
         </div>
       )}
     </div>

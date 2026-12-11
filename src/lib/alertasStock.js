@@ -11,6 +11,7 @@
 //   · el producto deja de estar corto (si después vuelve a estarlo, es un aviso nuevo).
 // NO_COMPRAR: si entra mercadería antes de quedarse sin stock, la decisión se cierra; si ya estaba INACTIVO, vuelve
 // a ACTIVO. Si lo activan a mano después de que la app lo pasó a INACTIVO, la decisión se cierra.
+import { ritmoDiario } from './diasConStock.js'
 export const DIAS_AMARILLO = 14, DIAS_ROJO = 7
 export const DECISIONES = {
   PEDIDO: 'Ya está pedido',
@@ -34,7 +35,7 @@ export const nivelDe = dias => dias == null ? null : dias < DIAS_ROJO ? 'rojo' :
 
 // Productos activos con stock calculado que se terminan en menos de DIAS_AMARILLO días
 // ventas: getHistoricoVentas({ unificar: true }) · articulos: los activos · stockMap: id → stock
-export function productosPorAgotarse({ ventas, articulos, stockMap, hoy = hoyDia() }) {
+export function productosPorAgotarse({ ventas, articulos, stockMap, hoy = hoyDia(), disp = {} }) {
   const u = {}
   for (const v of ventas) {
     if (v.anulado || !v.articulo) continue
@@ -48,7 +49,7 @@ export function productosPorAgotarse({ ventas, articulos, stockMap, hoy = hoyDia
   for (const a of articulos) {
     const x = u[a.id]
     if (!x || !Object.prototype.hasOwnProperty.call(stockMap, a.id)) continue
-    const ritmo = Math.max(x.u30 / 30, x.u90 / 90)
+    const ritmo = ritmoDiario(x.u30, x.u90, disp[a.id])   // sobre los días con stock si se sabe (como Rotación)
     if (!(ritmo > 0)) continue
     const stock = Number(stockMap[a.id]) || 0
     const dias = Math.max(0, stock) / ritmo

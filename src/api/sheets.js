@@ -1880,6 +1880,20 @@ export async function getDatosStock() {
   return { ventas, ingresos, movimientos: movs }
 }
 
+// Días con stock de cada artículo en los últimos 30/90 días (ver src/lib/diasConStock.js)
+let _diasCache = null   // { ms, clave, valor }: se recalcula cada 10 minutos o si cambia el stock
+export async function getDiasConStock(articulos, stockMap, hoy) {
+  const clave = `${hoy}|${articulos.length}|${Object.values(stockMap).reduce((s, x) => s + (Number(x) || 0), 0)}`
+  if (_diasCache && _diasCache.clave === clave && Date.now() - _diasCache.ms < 10 * 60000) return _diasCache.valor
+  await asegurarAlias()
+  const { calcularDiasConStock } = await import('../lib/diasConStock.js')
+  const datos = await getDatosStock()
+  const arts = [...articulos, ...Object.keys(_alias).map(id => ({ id, stockInicial: _alias[id].stockInicial }))]
+  const valor = calcularDiasConStock({ datos, articulos: arts, canon: idCanonico, stockMap, hoy })
+  _diasCache = { ms: Date.now(), clave, valor }
+  return valor
+}
+
 // Cálculo puro (sin leer la planilla): devuelve { [id]: { stock, contado, ultimoConteoMs, ultimoConteo } }
 // Con artículos unificados: hasta que se cuenta el que queda (después de unificar), su stock es el
 // suyo más el que tenían los unificados. Cuando se lo cuenta, el conteo ya incluye todo.

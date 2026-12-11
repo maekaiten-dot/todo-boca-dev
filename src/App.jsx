@@ -8,8 +8,8 @@ import { LOCAL, TEMA, cssVariablesTema } from './config/local.js'
 import FicharTablet from './components/FicharTablet.jsx'
 import AvisoPrecios, { totalCambios, resumenCambios } from './components/AvisoPrecios.jsx'
 import { vencimientosPendientes, recibeVencimientos, textoVencimiento } from './lib/vencimientos.js'
-import { productosPorAgotarse, ultimoIngresoPorArticulo, cruzarDecisiones } from './lib/alertasStock.js'
-import { getDecisionesStock, registrarDecisionStock, cerrarDecisionesStock, reactivarArticulosStock, inactivarArticulosStock, getIngresos } from './api/sheets.js'
+import { productosPorAgotarse, ultimoIngresoPorArticulo, cruzarDecisiones, hoyDia as hoyDiaAR } from './lib/alertasStock.js'
+import { getDiasConStock, getDecisionesStock, registrarDecisionStock, cerrarDecisionesStock, reactivarArticulosStock, inactivarArticulosStock, getIngresos } from './api/sheets.js'
 import AvisosStock from './components/AvisosStock.jsx'
 import CambiarCodigo from './components/CambiarCodigo.jsx'
 import { codigoCoincide, codigoGuardadoCifrado, cifrarCodigo, estaCifrado } from './lib/codigos.js'
@@ -536,7 +536,8 @@ export default function App() {
       const [ventas, decisiones] = await Promise.all([getHistoricoVentas({ unificar: true }), getDecisionesStock()])
       const hayVigentes = decisiones.some(d => d.estado === 'VIGENTE')
       const ultIngreso = hayVigentes ? ultimoIngresoPorArticulo(await getIngresos({ unificar: true })) : {}
-      const items = productosPorAgotarse({ ventas, articulos: arts, stockMap: map })
+      const disp = await getDiasConStock(arts, map, hoyDiaAR()).catch(() => ({}))
+      const items = productosPorAgotarse({ ventas, articulos: arts, stockMap: map, disp })
       const { avisos, cerrar, reactivar, inactivar } = cruzarDecisiones({ items, decisiones, ultIngreso, activos: new Set(arts.map(a => a.id)), stockMap: map })
       setAvisosStock(avisos)
       if (cerrar.length) await cerrarDecisionesStock(cerrar)

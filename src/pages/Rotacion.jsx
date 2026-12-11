@@ -3,7 +3,8 @@
 // reposición sugerida según el stock calculado. Solo para Admin (lo controla App.jsx).
 import { useState, useEffect, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
-import { getHistoricoVentas, getIngresos, getHistoricoPrecios, textoCodigosProv } from '../api/sheets.js'
+import { getHistoricoVentas, getIngresos, getHistoricoPrecios, textoCodigosProv, getDiasConStock } from '../api/sheets.js'
+import { ritmoDiario, dispDeGrupo } from '../lib/diasConStock.js'
 import TiposPrecio from '../components/TiposPrecio.jsx'
 import { DIAS_AMARILLO, DIAS_ROJO } from '../lib/alertasStock.js'
 
@@ -206,21 +207,25 @@ function calcularRecupero(ventas, ingresos, articulos, hoy, agr = null) {
   return resultado
 }
 
-// Ritmo de venta y reposición de cada fila (artículo o grupo)
-function armarFilas(lista, stockMap) {
+// Ritmo de venta y reposición de cada fila (artículo o grupo). Si se sabe cuántos días tuvo stock
+// (disp, ver src/lib/diasConStock.js), el ritmo se mide sobre esos días y no sobre los días corridos.
+function armarFilas(lista, stockMap, disp = {}) {
   return lista.map(a => {
+    const d = disp[a.id]
     const w30 = a.w[30].u / 30 * 7, w90 = a.w[90].u / 90 * 7, w365 = a.w[365].u / 365 * 7
-    const ritmoDia = Math.max(w30, w90) / 7
+    const ritmoDia = ritmoDiario(a.w[30].u, a.w[90].u, d)
+    const corregido = ritmoDia > Math.max(w30, w90) / 7 + 1e-9
     const tieneStock = Object.prototype.hasOwnProperty.call(stockMap, a.id)
     const stock = tieneStock ? stockMap[a.id] : null
     const stockUtil = Math.max(0, stock ?? 0)
     const cobertura = tieneStock && ritmoDia > 0 ? stockUtil / ritmoDia : null
     const reponer = Math.max(0, Math.ceil(ritmoDia * DIAS_COBERTURA - stockUtil))
     const tendencia = w365 > 0 ? w30 / w365 : (w30 > 0 ? 99 : 0)
-    return { id: a.id, nombre: a.nombre, esGrupo: a.esGrupo, nModelos: a.nModelos, w30, w90, w365, tendencia, t30: a.w[30].t, ultimaVenta: a.ultimaVenta, stock, cobertura, reponer, tieneStock }
+    return { id: a.id, nombre: a.nombre, esGrupo: a.esGrupo, nModelos: a.nModelos, w30, w90, w365, tendencia, t30: a.w[30].t, ultimaVenta: a.ultimaVenta, stock, cobertura, reponer, tieneStock,
+      ritmoSemana: ritmoDia * 7, corregido, diasCon30: d?.d30, diasCon90: d?.d90 }
   })
 }
-const filaVacia = (a, stockMap) => armarFilas([{ id: a.id, nombre: a.nombre, ultimaVenta: null, w: Object.fromEntries(VENTANAS.map(w => [w, { u: 0, t: 0, r: 0 }])) }], stockMap)[0]
+const filaVacia = (a, stockMap, disp) => armarFilas([{ id: a.id, nombre: a.nombre, ultimaVenta: null, w: Object.fromEntries(VENTANAS.map(w => [w, { u: 0, t: 0, r: 0 }])) }], stockMap, disp)[0]
 
 function fechaDeDia(dia) {
   if (dia == null) return '–'
@@ -328,20 +333,27 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
     return out
   }, [lista, articulos, stockVista, metrica, top, llegadaNuevos, hoy, porGrupo, agr])
 
-  const filasModelo = useMemo(() => armarFilas(rotModelo.lista, stockMap), [rotModelo, stockMap])
+  // Días con stock de cada artículo (para el ritmo); por grupo, un día cuenta si algún modelo tenía
+  const [disp, setDisp] = useState({})
+  useEffect(() => {
+    if (!articulos.length || !Object.keys(stockMap).length) return
+    getDiasConStock(articulos, stockMap, hoyArgentina()).then(setDisp).catch(e => console.warn('No se pudieron calcular los días con stock', e))
+  }, [articulos, stockMap])
+  const dispGrupo = useMemo(() => Object.fromEntries(Object.values(agr.grupos).map(g => [g.clave, dispDeGrupo(g.modelos, disp)])), [agr, disp])
+  const filasModelo = useMemo(() => armarFilas(rotModelo.lista, stockMap, disp), [rotModelo, stockMap, disp])
   const filas = useMemo(() => {
     if (!porGrupo) return filasModelo
     const porId = Object.fromEntries(filasModelo.map(r => [r.id, r]))
     // Grupos sin ventas en el año igual aparecen (con sus modelos), para ver el stock
     const conVentas = new Set(rotGrupo.lista.map(a => a.id))
-    const sinVentas = Object.values(agr.grupos).filter(g => !conVentas.has(g.clave)).map(g => ({ ...filaVacia({ id: g.clave, nombre: g.nombre }, stockVista), esGrupo: true, nModelos: g.modelos.length }))
-    return [...armarFilas(rotGrupo.lista, stockVista), ...sinVentas].map(r => {
+    const sinVentas = Object.values(agr.grupos).filter(g => !conVentas.has(g.clave)).map(g => ({ ...filaVacia({ id: g.clave, nombre: g.nombre }, stockVista, dispGrupo), esGrupo: true, nModelos: g.modelos.length }))
+    return [...armarFilas(rotGrupo.lista, stockVista, dispGrupo), ...sinVentas].map(r => {
       if (!r.esGrupo) return r
-      const modelos = agr.grupos[r.id].modelos.map(id => porId[id] || filaVacia({ id, nombre: nombresArt[id] || id }, stockMap))
+      const modelos = agr.grupos[r.id].modelos.map(id => porId[id] || filaVacia({ id, nombre: nombresArt[id] || id }, stockMap, disp))
         .sort((a, b) => b.w30 - a.w30 || b.w90 - a.w90 || a.nombre.localeCompare(b.nombre))
       return { ...r, modelos, reponerModelos: modelos.reduce((s, m) => s + m.reponer, 0) }
     })
-  }, [porGrupo, filasModelo, rotGrupo, stockVista, stockMap, agr, nombresArt])
+  }, [porGrupo, filasModelo, rotGrupo, stockVista, stockMap, agr, nombresArt, dispGrupo, disp])
 
   // Ritmo de venta y reposición: solo artículos ACTIVOS (los inactivos no se reponen). Los grupos
   // se arman con artículos activos, así que siempre quedan.
@@ -569,7 +581,7 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
         <div style={S.chartTitle}>Ritmo de venta y reposición</div>
         <div style={S.nota}>
           Unidades por semana en cada ventana. La tendencia compara los últimos 30 días con el promedio del año.
-          "Alcanza" son los días que dura el stock al ritmo más alto entre 30 y 90 días.
+          "Alcanza" son los días que dura el stock al ritmo más alto entre 30 y 90 días. Si el producto estuvo agotado parte de ese tiempo, el ritmo se mide solo sobre los días que tuvo stock (aparece "con stock N/30 d"); en los que tienen el stock mal cargado o nunca se contaron, se usan los días corridos.
           "Reponer" es lo que falta para cubrir {DIAS_COBERTURA} días a ese ritmo, ya descontando el stock.
           {porGrupo && ' En un grupo, "Reponer" se calcula con la venta y el stock de todos sus modelos juntos; abajo, "suma modelos" es lo que da si se calcula modelo por modelo (siempre es igual o más, porque no compensa un modelo que sobra con otro que falta).'}
         </div>
@@ -631,7 +643,9 @@ function FilaRitmo({ r, abierto, modelo, onClick }) {
         {r.esGrupo && <div style={{ ...S.codigo, fontFamily: 'Barlow, sans-serif', fontWeight: 400 }}>suma modelos {r.reponerModelos || 0}</div>}
       </td>
       <td style={{ ...S.td, color: r.stock != null && r.stock <= 0 ? '#ef4444' : 'var(--text)' }}>{r.stock == null ? '–' : fmtN(r.stock)}</td>
-      <td style={{ ...S.td, ...coberturaColor(r.cobertura) }}>{r.cobertura == null ? '–' : r.cobertura >= 365 ? '+1 año' : `${fmtN(r.cobertura)} d`}</td>
+      <td style={{ ...S.td, ...coberturaColor(r.cobertura) }}>{r.cobertura == null ? '–' : r.cobertura >= 365 ? '+1 año' : `${fmtN(r.cobertura)} d`}
+        {r.corregido && <div style={{ ...S.codigo, fontFamily: 'Barlow, sans-serif', fontWeight: 400, color: 'var(--muted)' }} title={`Estuvo con stock ${r.diasCon30} de los últimos 30 días y ${r.diasCon90} de los últimos 90: el ritmo se mide sobre esos días`}>ritmo {fmt1(r.ritmoSemana)}/sem · con stock {r.diasCon30}/30 d</div>}
+      </td>
       <td style={S.td}>{fmt1(r.w30)}</td>
       <td style={S.td}>{fmt1(r.w90)}</td>
       <td style={S.td}>{fmt1(r.w365)}</td>

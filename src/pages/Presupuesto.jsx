@@ -1,0 +1,271 @@
+// src/pages/Presupuesto.jsx
+// Más → "Presupuesto" (solo Admin, donde LOCAL.presupuesto): si con lo que entra en el mes alcanza para
+// los gastos fijos (con sus vencimientos) y para seguir comprando mercadería; y los ahorros (pozo de
+// liquidez inmediata y CEDEARs). Las cuentas están en src/lib/presupuesto.js.
+import { useEffect, useMemo, useState } from 'react'
+import { getPagos, getAhorros, guardarAhorros } from '../api/sheets.js'
+import { LOCAL } from '../config/local.js'
+import { recibeVencimientos } from '../lib/vencimientos.js'
+import { calcularPlata } from '../lib/plataPorPersona.js'
+import { calcularPresupuesto } from '../lib/presupuesto.js'
+import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
+
+const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
+const num = (n, dec = 2) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: dec })
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const COLORES = { verde: '#22c55e', amarillo: '#facc15', rojo: '#ef4444' }
+const MONEDAS = [['ARS', 'Pesos'], ['USD', 'Dólares'], ['BRL', 'Reales'], ['EUR', 'Euros']]
+function hoyISO() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/'); return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` }
+const restarDias = (iso, n) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - n * 86400000).toISOString().slice(0, 10)
+const finDeMes = iso => { const [a, m] = iso.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10) }
+
+// Presupuesto del mes con los datos ya leídos (lo usan esta solapa y el aviso de App)
+export async function leerPresupuesto(hoy = hoyISO()) {
+  const cfg = LOCAL.plataPorPersona
+  const [d, pagos] = await Promise.all([
+    conReintentos(() => cargarDatosPlata(restarDias(hoy, 470))),   // un año y tres meses: temporada y crecimiento
+    conReintentos(() => getPagos()),
+  ])
+  const plataMes = calcularPlata({ ...d, cfg, desde: `${hoy.slice(0, 7)}-01`, hasta: finDeMes(hoy), hoy })
+  return { presupuesto: calcularPresupuesto({ ventas: d.ventas, pagos, plataMes, fijos: LOCAL.presupuesto.fijos, hoy }), avisos: d.avisos }
+}
+
+// Cotizaciones de hoy (para pasar el ahorro a pesos). Si no hay conexión, se usan las guardadas.
+async function cotizacionesHoy() {
+  const pedir = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const j = await r.json(); return Number(j.compra) || Number(j.venta) || 0 }
+  const [USD, EUR, BRL] = await Promise.all([
+    pedir('https://dolarapi.com/v1/dolares/blue').catch(() => 0),
+    pedir('https://dolarapi.com/v1/cotizaciones/eur').catch(() => 0),
+    pedir('https://dolarapi.com/v1/cotizaciones/brl').catch(() => 0),
+  ])
+  return { ARS: 1, USD, EUR, BRL }
+}
+
+export default function Presupuesto({ usuario = '' }) {
+  const hoy = hoyISO()
+  const [res, setRes] = useState(null)
+  const [error, setError] = useState('')
+  const [ahorros, setAhorros] = useState(null)
+  const [cotiz, setCotiz] = useState({ ARS: 1 })
+  const [editAhorro, setEditAhorro] = useState(null)   // { POZO: {ARS:{monto,cot}}, CEDEARS: {...} }
+  const [guardando, setGuardando] = useState(false)
+
+  async function cargar() {
+    setError('')
+    try { setRes(await leerPresupuesto(hoy)) }
+    catch (e) { console.error(e); setError(`No se pudo cargar. Probá de nuevo. (${e?.message || e})`) }
+  }
+  async function cargarAhorros() {
+    const [a, c] = await Promise.all([getAhorros().catch(() => []), cotizacionesHoy()])
+    setAhorros(a); setCotiz(c)
+  }
+  useEffect(() => { cargar(); cargarAhorros() }, [])
+
+  const p = res?.presupuesto
+  const cotDe = (moneda, guardada) => moneda === 'ARS' ? 1 : (cotiz[moneda] || guardada || 0)
+  const resumenAhorro = useMemo(() => {
+    if (!ahorros) return null
+    const grupos = { POZO: [], CEDEARS: [] }
+    for (const a of ahorros) if (grupos[a.tipo] && a.monto) grupos[a.tipo].push({ ...a, enPesos: a.monto * cotDe(a.moneda, a.cotizacion) })
+    const total = g => grupos[g].reduce((s, a) => s + a.enPesos, 0)
+    return { grupos, pozo: total('POZO'), cedears: total('CEDEARS') }
+  }, [ahorros, cotiz])
+
+  function abrirEdicion() {
+    const base = {}
+    for (const tipo of ['POZO', 'CEDEARS']) {
+      base[tipo] = {}
+      for (const [m] of MONEDAS) {
+        if (tipo === 'CEDEARS' && (m === 'BRL' || m === 'EUR')) continue
+        const a = ahorros?.find(x => x.tipo === tipo && x.moneda === m)
+        base[tipo][m] = { monto: a ? String(a.monto) : '', cot: m === 'ARS' ? '1' : String(Math.round(cotDe(m, a?.cotizacion) || '') || '') }
+      }
+    }
+    setEditAhorro(base)
+  }
+  async function guardarEdicion() {
+    const filas = []
+    for (const [tipo, monedas] of Object.entries(editAhorro)) for (const [moneda, v] of Object.entries(monedas)) {
+      const monto = v.monto === '' ? 0 : Number(String(v.monto).replace(/\./g, '').replace(',', '.'))
+      const ant = ahorros?.find(x => x.tipo === tipo && x.moneda === moneda)
+      if (!Number.isFinite(monto)) continue
+      if (!ant && !monto) continue
+      if (ant && ant.monto === monto && String(Math.round(ant.cotizacion)) === v.cot) continue
+      filas.push({ tipo, moneda, monto, cotizacion: Number(String(v.cot).replace(/\./g, '').replace(',', '.')) || '' })
+    }
+    setGuardando(true)
+    try { await guardarAhorros(filas, usuario); setEditAhorro(null); await cargarAhorros() }
+    catch (e) { console.error(e); alert('No se pudo guardar') } finally { setGuardando(false) }
+  }
+
+  const nombreMes = MESES[+hoy.slice(5, 7) - 1]
+  const cargaAhorros = recibeVencimientos(usuario, LOCAL.presupuesto?.ahorrosPara)
+  return (
+    <div style={S.page}>
+      <div style={S.head}>
+        <div>
+          <div style={S.titulo}>💸 PRESUPUESTO DE {nombreMes.toUpperCase()}</div>
+          <div style={S.sub}>¿Alcanza lo que entra este mes para los gastos fijos y para seguir comprando mercadería? (Adrián y Jorge juntos)</div>
+        </div>
+        <button style={S.btnSec} onClick={() => { setRes(null); cargar(); cargarAhorros() }} aria-label="Actualizar">↻</button>
+      </div>
+      {error && <div style={S.error}>{error}</div>}
+      {res?.avisos?.map(t => <div key={t} style={S.aviso}>{t}</div>)}
+      {!p ? <div style={S.vacio}>{error ? '' : 'Calculando…'}</div> : <>
+        <div style={{ ...S.estado, borderColor: COLORES[p.estado], background: `${COLORES[p.estado]}1f` }}>
+          <div style={{ ...S.estadoTitulo, color: COLORES[p.estado] }}>
+            {p.estado === 'verde' ? '✅ Hay plata para seguir comprando mercadería' : p.estado === 'rojo' ? '⛔ No alcanza la plata del mes' : '⚠️ Atención con las compras'}
+          </div>
+          {p.avisos.map((a, i) => <div key={i} style={S.estadoTxt}>• {a.texto}</div>)}
+          <div style={S.libres}>
+            <div><div style={S.libreMonto}>{$(p.libreEstimado)}</div><div style={S.sub}>libre para mercadería en el mes, contando las ventas que faltan</div></div>
+            <div><div style={S.libreMonto}>{$(p.libreSeguro)}</div><div style={S.sub}>libre solo con lo ya vendido</div></div>
+            <div><div style={S.libreMonto}>{$(p.paraReponer)}</div><div style={S.sub}>falta comprar para reponer lo que se espera vender</div></div>
+          </div>
+        </div>
+
+        <div style={S.cards}>
+          <div style={S.card}>
+            <div style={S.cardTit}>ENTRA EN {nombreMes.toUpperCase()}</div>
+            <Linea t="Ya entró (hasta hoy)" v={p.entro} />
+            <Linea t="Ya vendido, acredita antes de fin de mes" v={p.aEntrar} />
+            <Linea t={`≈ Ventas que faltan (${p.diasFaltan} días, según ${p.fuenteFaltan || '—'}${p.crecimiento ? `, crecimiento ${Math.round((p.crecimiento - 1) * 100)}%` : ''})`} v={p.ventasFaltanNeto} />
+            <Linea t="Total" v={p.entro + p.aEntrar + p.ventasFaltanNeto} fuerte />
+            <div style={S.mini}>Sin Pix (lo descuenta el proveedor). Las ventas que faltan ya van sin comisiones (≈4%).</div>
+          </div>
+          <div style={S.card}>
+            <div style={S.cardTit}>SALE EN {nombreMes.toUpperCase()}</div>
+            <Linea t="Mercadería pagada" v={p.pagadoMercaderia} />
+            <Linea t="Gastos pagados (fijos, sueldos, regalías y otros)" v={p.pagadoGastos} />
+            <Linea t="Gastos fijos que faltan pagar" v={p.fijosPendientes} />
+            <Linea t="Total" v={p.pagado + p.fijosPendientes} fuerte />
+            <div style={S.mini}>Lo pagado se toma por fecha de pago en la solapa Pagos.</div>
+          </div>
+          <div style={S.card}>
+            <div style={S.cardTit}>MERCADERÍA DEL MES</div>
+            <Linea t="Comprada en el mes (a costo, por fecha de ingreso)" v={p.comprasMes} />
+            <Linea t="Normal para este mes" v={p.mercaderiaNormal} />
+            <div style={S.barra}><div style={{ ...S.barraIn, width: `${Math.min(100, p.mercaderiaNormal ? p.comprasMes / p.mercaderiaNormal * 100 : 0)}%`, background: p.comprasMes > p.mercaderiaNormal * 1.1 ? COLORES.amarillo : COLORES.verde }} /></div>
+            <Linea t="Costo de lo vendido hasta hoy" v={p.costoVendidoMes} />
+            <div style={S.mini}>"Normal" = {p.fuenteNormal}. Tiene en cuenta la temporada: en diciembre, enero, febrero y julio es más alto.</div>
+          </div>
+        </div>
+
+        <div style={S.seccion}>GASTOS FIJOS DE {nombreMes.toUpperCase()}</div>
+        <div style={S.tablaWrap}>
+          <table style={S.tabla}>
+            <thead><tr><th style={{ ...S.th, textAlign: 'left' }}>Gasto</th><th style={S.th}>Corresponde a</th><th style={S.th}>Vence</th><th style={S.th}>Estado</th><th style={S.th}>Monto</th></tr></thead>
+            <tbody>
+              {[...p.fijos].sort((a, b) => (a.pagado > 0) - (b.pagado > 0) || a.dia - b.dia).map(f => (
+                <tr key={f.etiqueta}>
+                  <td style={{ ...S.td, textAlign: 'left' }}>{f.etiqueta}</td>
+                  <td style={{ ...S.td, color: 'var(--muted)' }}>{MESES[+f.corresponde.slice(5) - 1]}{f.corresponde !== p.mes ? ' (mes vencido)' : ''}</td>
+                  <td style={S.td}>{f.desde ? `del ${f.desde} al ${f.dia}` : `hasta el ${f.dia}`}</td>
+                  <td style={{ ...S.td, color: f.pagado ? COLORES.verde : f.vencido ? COLORES.rojo : 'var(--text)', fontWeight: 700 }}>
+                    {f.pagado ? '✓ Pagado' : f.vencido ? '⚠ Vencido' : f.cargado ? 'Cargado, sin pagar' : 'Pendiente'}
+                  </td>
+                  <td style={S.td}>{f.pagado ? $(f.pagado) : f.sinDato ? <span style={S.mini}>sin pagos anteriores</span> : `≈${$(f.pendiente)}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={S.mini}>Los pendientes se estiman con lo cargado sin pagar o, si no, con lo que se pagó el último mes. Los gastos se reconocen por la etiqueta en Pagos. La cuenta va por fecha de pago: lo que se paga en {nombreMes} (aunque corresponda al mes anterior) sale de lo que entra en {nombreMes}.</div>
+      </>}
+
+      <div style={{ ...S.head, marginTop: 18 }}>
+        <div style={S.seccion}>AHORROS</div>
+        {cargaAhorros && <button style={S.btnSec} onClick={abrirEdicion} disabled={!ahorros}>✏️ Actualizar montos</button>}
+      </div>
+      {!resumenAhorro ? <div style={S.vacio}>Cargando…</div> : (
+        <div style={S.cards}>
+          {[['POZO', 'POZO DE LIQUIDEZ INMEDIATA', resumenAhorro.pozo], ['CEDEARS', 'CEDEARS (no inmediata)', resumenAhorro.cedears]].map(([k, tit, total]) => (
+            <div key={k} style={S.card}>
+              <div style={S.cardTit}>{tit}</div>
+              <div style={S.libreMonto}>{$(total)}</div>
+              {resumenAhorro.grupos[k].length === 0 ? <div style={S.mini}>Sin cargar{cargaAhorros ? '. Tocá "Actualizar montos".' : ` (lo carga ${LOCAL.presupuesto.ahorrosPara}).`}</div>
+                : resumenAhorro.grupos[k].map(a => (
+                  <div key={a.moneda} style={S.lineaAh}>
+                    <span>{MONEDAS.find(m => m[0] === a.moneda)?.[1]} {a.moneda === 'ARS' ? $(a.monto) : `${num(a.monto)} × $${num(cotDe(a.moneda, a.cotizacion), 0)}`}</span>
+                    <span>{$(a.enPesos)}</span>
+                  </div>
+                ))}
+              {resumenAhorro.grupos[k][0] && <div style={S.mini}>Actualizado el {resumenAhorro.grupos[k].map(a => a.fecha).sort().slice(-1)[0]}</div>}
+            </div>
+          ))}
+          <div style={S.card}>
+            <div style={S.cardTit}>TOTAL AHORRADO</div>
+            <div style={S.libreMonto}>{$(resumenAhorro.pozo + resumenAhorro.cedears)}</div>
+            <div style={S.mini}>Pasado a pesos con la cotización de hoy (dólar blue, euro y real, valor de compra). Si no hay conexión, con la última guardada.</div>
+          </div>
+        </div>
+      )}
+
+      {editAhorro && cargaAhorros && (
+        <div style={S.overlay} onClick={() => !guardando && setEditAhorro(null)}>
+          <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Ahorros">
+            <div style={S.titulo}>AHORROS</div>
+            <div style={S.sub}>Cuánto hay hoy en cada lugar. La cotización es en pesos por unidad (se completa con la de hoy; podés cambiarla).</div>
+            {[['POZO', 'Pozo de liquidez inmediata'], ['CEDEARS', 'CEDEARs (valor actual)']].map(([tipo, tit]) => (
+              <div key={tipo} style={{ marginTop: 12 }}>
+                <div style={S.cardTit}>{tit}</div>
+                {Object.entries(editAhorro[tipo]).map(([m, v]) => (
+                  <div key={m} style={S.filaEdit}>
+                    <span style={{ width: 70 }}>{MONEDAS.find(x => x[0] === m)[1]}</span>
+                    <input style={{ ...S.input, flex: 1, minWidth: 0 }} inputMode="decimal" placeholder="0" value={v.monto} aria-label={`${tipo} ${m}`}
+                      onChange={e => setEditAhorro({ ...editAhorro, [tipo]: { ...editAhorro[tipo], [m]: { ...v, monto: e.target.value } } })} />
+                    {m !== 'ARS' && <input style={{ ...S.input, width: 90 }} inputMode="decimal" placeholder="cotiz." value={v.cot} aria-label={`Cotización ${m}`}
+                      onChange={e => setEditAhorro({ ...editAhorro, [tipo]: { ...editAhorro[tipo], [m]: { ...v, cot: e.target.value } } })} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+              <button style={S.btnSec} onClick={() => setEditAhorro(null)} disabled={guardando}>Cancelar</button>
+              <button style={S.btnPri} onClick={guardarEdicion} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Linea({ t, v, fuerte }) {
+  return <div style={{ ...S.linea, ...(fuerte ? { fontWeight: 800, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 4 } : {}) }}><span>{t}</span><span>{$(v)}</span></div>
+}
+
+const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
+const S = {
+  page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
+  head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', marginBottom: 12 },
+  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 4 },
+  sub: { fontSize: 13, color: 'var(--muted)' },
+  mini: { fontSize: 12, color: 'var(--muted)', marginTop: 6 },
+  input: { padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16 },
+  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnPri: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
+  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', marginBottom: 10 },
+  aviso: { padding: '8px 12px', borderRadius: 8, background: 'rgba(250,204,21,0.12)', color: 'var(--accent-text)', marginBottom: 10, fontSize: 14 },
+  vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)' },
+  estado: { border: '2px solid', borderRadius: 12, padding: 14, marginBottom: 14 },
+  estadoTitulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, marginBottom: 4 },
+  estadoTxt: { fontSize: 15, marginTop: 2 },
+  libres: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 10 },
+  libreMonto: { fontFamily: BC, fontWeight: 800, fontSize: 30 },
+  cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 14 },
+  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 14 },
+  cardTit: { fontFamily: BC, fontWeight: 800, fontSize: 15, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 8 },
+  linea: { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, padding: '3px 0' },
+  barra: { height: 10, borderRadius: 5, background: 'var(--border)', margin: '6px 0', overflow: 'hidden' },
+  barraIn: { height: '100%', borderRadius: 5 },
+  seccion: { fontFamily: BC, fontWeight: 800, fontSize: 18, letterSpacing: 1, color: 'var(--accent-text)', margin: '6px 0 8px' },
+  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10 },
+  tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 14 },
+  th: { padding: '7px 10px', fontFamily: BC, fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', textAlign: 'right' },
+  td: { padding: '7px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
+  lineaAh: { display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '2px 0' },
+  filaEdit: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 },
+  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 460, maxHeight: '90vh', overflowY: 'auto' },
+}

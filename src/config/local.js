@@ -67,9 +67,26 @@ const LOCALES = {
       // Quién está a la tarde cada día (0 domingo … 6 sábado) y desde qué hora
       turnos: { 0: 'Adrián', 1: 'Jorge', 2: 'Adrián', 3: 'Adrián', 4: 'Jorge', 5: 'Jorge', 6: 'Jorge' },
       horaLlegada: { 0: '14:00', 1: '14:30', 2: '14:30', 3: '14:30', 4: '14:30', 5: '14:30', 6: '14:00' },
+      horaCierre: '19:00',   // el local abre todos los días (feriados incluidos) y cierra a las 19
       diaRetiroChicas: 3,   // miércoles: Adrián se pasa lo de la cuenta de las chicas
       // Días hábiles hasta que acredita Payway: crédito con cobro anticipado (hasta el 21/11/2026) y sin él
       plazosPayway: { debito: 1, creditoAnticipado: 2, credito: 10 },
+    },
+    // Más → "Presupuesto" (Admin): plata del mes para mercadería y gastos fijos, y ahorros (src/lib/presupuesto.js).
+    // fijos: etiqueta de Pagos y el día del mes hasta el que se paga (desde: desde qué día se suele pagar)
+    presupuesto: {
+      fijos: [
+        { etiqueta: 'Sueldo Stefi', dia: 10 }, { etiqueta: 'Sueldo Brenda', dia: 10 },
+        { etiqueta: 'Sueldo Adrián', dia: 10 }, { etiqueta: 'Sueldo Jorge', dia: 10 },
+        { etiqueta: 'Bono presentismo Stefi', dia: 10 }, { etiqueta: 'Bono presentismo Brenda', dia: 10 },
+        { etiqueta: 'Bono fin de semana Stefi', dia: 10 }, { etiqueta: 'Bono fin de semana Brenda', dia: 10 },
+        { etiqueta: 'Alquiler local', dia: 10 }, { etiqueta: 'Servicios local', dia: 10 },
+        { etiqueta: 'Internet local', dia: 10 }, { etiqueta: 'Contador', dia: 10 },
+        { etiqueta: 'Impuesto 931 empleadores', dia: 10 }, { etiqueta: 'Obra social y sindicato', dia: 10 },
+        { etiqueta: 'Servicios depto abuela', dia: 10 }, { etiqueta: 'Monotributo', dia: 20 },
+        { etiqueta: 'Regalías hermanos', dia: 25, desde: 20 },
+      ],
+      ahorrosPara: 'Adrián',   // solo él carga los montos de ahorro (los dos los ven)
     },
     variantesPrecio: [
       { articulo: 'TB00114', etiqueta: 'COPA 2025', precio: 60000, unidades: 3 },
@@ -130,6 +147,7 @@ const LOCALES = {
     variantesPrecio: [],
     descuentoExcepcional: false,
     plataPorPersona: null,
+    presupuesto: null,
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,

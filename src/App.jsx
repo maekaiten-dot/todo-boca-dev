@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import NuevaVenta from './pages/NuevaVenta.jsx'
 import VentasDelDia from './pages/VentasDelDia.jsx'
 import VenderSimple from './pages/VenderSimple.jsx'
@@ -30,6 +30,7 @@ const CARGAS = {
   MisPagos: () => import('./pages/MisPagos.jsx'),
   CargaHistorica: () => import('./pages/CargaHistorica.jsx'),
   PlataPorPersona: () => import('./pages/PlataPorPersona.jsx'),
+  Presupuesto: () => import('./pages/Presupuesto.jsx'),
   Rotacion: () => import('./pages/Rotacion.jsx'),
   GastosCaja: () => import('./pages/GastosCaja.jsx'),
   Tutoriales: () => import('./pages/Tutoriales.jsx'),
@@ -50,6 +51,7 @@ const Pagos = lazy(CARGAS.Pagos)
 const MisPagos = lazy(CARGAS.MisPagos)
 const CargaHistorica = lazy(CARGAS.CargaHistorica)
 const PlataPorPersona = lazy(CARGAS.PlataPorPersona)
+const Presupuesto = lazy(CARGAS.Presupuesto)
 const Rotacion = lazy(CARGAS.Rotacion)
 const GastosCaja = lazy(CARGAS.GastosCaja)
 const Tutoriales = lazy(CARGAS.Tutoriales)
@@ -262,6 +264,9 @@ export default function App() {
   usuariosRef.current = usuarios
   const [avisoReposicion, setAvisoReposicion] = useState(false)
   const [avisosStock, setAvisosStock] = useState([])
+  const [presupuesto, setPresupuesto] = useState(null)   // resultado de calcularPresupuesto (aviso de poca plata)
+  const [vistaPlata, setVistaPlata] = useState('persona')   // solapa Plata: 'persona' o 'presupuesto'
+  const [vistasPlata, setVistasPlata] = useState(() => new Set(['persona']))   // las ya abiertas (quedan montadas)
   const [verAvisosStock, setVerAvisosStock] = useState(false)
   const [verAvisoPrecios, setVerAvisoPrecios] = useState(false) // Admin: abrió el detalle desde el aviso chico
   const perfilRef = useRef(perfilGuardado)
@@ -763,6 +768,21 @@ export default function App() {
   // Productos por agotarse: solo con un perfil Admin (si en el dispositivo entra otro, no los ve)
   const veoAvisosStock = !!LOCAL.alertasStock && esAdmin
   useEffect(() => { if (veoAvisosStock) revisarAvisosStock(stockMap); else setAvisosStock([]) }, [stockMap, veoAvisosStock])
+  // Presupuesto del mes (Admin): si la plata no alcanza para mercadería, aviso arriba y en Pagos. Se revisa
+  // unos segundos después de abrir y después cada hora (y al volver a Pagos o al Presupuesto).
+  const veoPresupuesto = !!LOCAL.presupuesto && esAdmin
+  const revisarPresupuesto = useCallback(async () => {
+    try { const m = await CARGAS.Presupuesto(); const r = await m.leerPresupuesto(); setPresupuesto(r.presupuesto) }
+    catch (e) { console.warn('No se pudo revisar el presupuesto', e) }
+  }, [])
+  useEffect(() => {
+    if (!veoPresupuesto) { setPresupuesto(null); return }
+    const t = setTimeout(revisarPresupuesto, 20000), i = setInterval(revisarPresupuesto, 3600000)
+    return () => { clearTimeout(t); clearInterval(i) }
+  }, [veoPresupuesto, revisarPresupuesto])
+  useEffect(() => { if (veoPresupuesto && (tab === 'pagos' || (tab === 'plata' && vistaPlata === 'presupuesto'))) revisarPresupuesto() }, [tab, vistaPlata, veoPresupuesto])
+  const elegirVistaPlata = v => { setVistaPlata(v); setVistasPlata(s => s.has(v) ? s : new Set([...s, v])) }
+  const verPresupuesto = () => { elegirVistaPlata('presupuesto'); handleTabChange('plata') }
   const misVencimientos = recibeVencimientos(perfilGuardado?.nombre, LOCAL.vencimientosPara) ? vencimientos : []
   // Aviso a los admin cuando toca revisar la reposición (cada X días; se guarda en CONFIG)
   const hayReposicion = esAdmin && puedeVerReposicion(perfilGuardado?.nombre) && tabsMasDelLocal(true).some(t => t.id === 'repo')
@@ -786,7 +806,7 @@ export default function App() {
   const veoCargaHist = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.cargaHistoricaPara)
   const veoPlata = esAdmin && !!LOCAL.plataPorPersona
   const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
-    ...(veoPlata ? [{ id: 'plata', label: 'Plata por persona', icon: '💰', desc: 'Cuánto le entra a cada uno por día' }] : []),
+    ...(veoPlata || veoPresupuesto ? [{ id: 'plata', label: 'Plata', icon: '💰', desc: 'Por persona, presupuesto del mes y ahorros' }] : []),
     ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : []),
     ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : []),
     ...(LOCAL.codigosCifrados && requiereCodigo(perfilGuardado?.tipo) ? [{ id: '__codigo', label: 'Cambiar mi código', icon: '🔑', desc: 'El código para entrar a la app' }] : [])]
@@ -879,6 +899,11 @@ export default function App() {
                 🧾 {misVencimientos.length === 1 ? `${misVencimientos[0].nombre}: ${textoVencimiento(misVencimientos[0])}` : `${misVencimientos.length} impuestos por pagar`}
               </button>
             )}
+            {veoPresupuesto && presupuesto && presupuesto.estado !== 'verde' && (
+              <button style={{ ...S.avisoPreciosPill, ...(presupuesto.estado === 'rojo' ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={verPresupuesto} aria-label="Presupuesto del mes">
+                {presupuesto.estado === 'rojo' ? '⛔ No alcanza la plata del mes' : presupuesto.avisos.some(a => /más mercadería/.test(a.texto)) && presupuesto.avisos.length === 1 ? '💸 Compras de mercadería altas' : '💸 Poca plata para mercadería'}
+              </button>
+            )}
             {veoAvisosStock && avisosStock.length > 0 && (
               <button style={{ ...S.avisoPreciosPill, ...(avisosStock.some(a => a.nivel === 'rojo') ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerAvisosStock(true)} aria-label="Productos por agotarse">
                 📦 {avisosStock.length === 1 ? `Se agota: ${avisosStock[0].nombre.slice(0, 28)}` : `${avisosStock.length} productos por agotarse`}
@@ -946,8 +971,20 @@ export default function App() {
           {veAdmin && tabsVisitadas.has('ing') && (
             <div style={tabStyle('ing')}><Suspense fallback={<CargandoSolapa />}><Ingresos /></Suspense></div>
           )}
-          {veoPlata && tabsVisitadas.has('plata') && (
-            <div style={tabStyle('plata')}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>
+          {(veoPlata || veoPresupuesto) && tabsVisitadas.has('plata') && (
+            <div style={tabStyle('plata')}>
+              {veoPlata && veoPresupuesto && (
+                <div style={S.subTabs} role="tablist">
+                  {[['persona', '💰 Por persona'], ['presupuesto', '💸 Presupuesto y ahorros']].map(([v, l]) => (
+                    <button key={v} role="tab" aria-selected={vistaPlata === v} style={{ ...S.subTab, ...(vistaPlata === v ? S.subTabOn : {}) }} onClick={() => elegirVistaPlata(v)}>
+                      {l}{v === 'presupuesto' && presupuesto && presupuesto.estado !== 'verde' ? (presupuesto.estado === 'rojo' ? ' ⛔' : ' ⚠️') : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {veoPlata && vistasPlata.has('persona') && <div style={{ display: (vistaPlata === 'persona' || !veoPresupuesto) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>}
+              {veoPresupuesto && (vistasPlata.has('presupuesto') || !veoPlata) && <div style={{ display: (vistaPlata === 'presupuesto' || !veoPlata) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Presupuesto usuario={empleadoActual} /></Suspense></div>}
+            </div>
           )}
           {veoCargaHist && tabsVisitadas.has('hist') && (
             <div style={tabStyle('hist')}><Suspense fallback={<CargandoSolapa />}><CargaHistorica usuario={empleadoActual} /></Suspense></div>
@@ -956,7 +993,7 @@ export default function App() {
             <div style={tabStyle('mios')}><Suspense fallback={<CargandoSolapa />}><MisPagos usuario={empleadoActual} /></Suspense></div>
           )}
           {veAdmin && tabsVisitadas.has('pagos') && (
-            <div style={tabStyle('pagos')}><Suspense fallback={<CargandoSolapa />}><Pagos empleado={empleadoActual} empleadoFijo={empleadoActual} usuarios={usuarios} stockMap={stockMap} /></Suspense></div>
+            <div style={tabStyle('pagos')}><Suspense fallback={<CargandoSolapa />}><Pagos empleado={empleadoActual} empleadoFijo={empleadoActual} usuarios={usuarios} stockMap={stockMap} presupuesto={veoPresupuesto ? presupuesto : null} onVerPresupuesto={verPresupuesto} /></Suspense></div>
           )}
           {tabsVisitadas.has('asis') && (
             <div style={tabStyle('asis')}><Suspense fallback={<CargandoSolapa />}><Asistencia usuarios={usuarios} esAdmin={veAdmin} verBonos={esAdmin} perfilNombre={perfilGuardado?.nombre || ''} /></Suspense></div>
@@ -1018,6 +1055,9 @@ const S = {
   vencSub: { fontSize:13, color:'var(--muted)', marginTop:4 },
   vencBtn: { flex:2, padding:'10px 14px', borderRadius:8, border:'none', background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer' },
   vencBtnSec: { flex:1, padding:'10px 14px', borderRadius:8, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
+  subTabs: { display: 'flex', gap: 8, padding: '10px 16px 0', flexWrap: 'wrap' },
+  subTab: { padding: '8px 16px', borderRadius: 999, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  subTabOn: { borderColor: 'var(--accent)', background: 'var(--accent)', color: '#000' },
   avisoPreciosPill: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'#000', background:'var(--accent)', border:'none', borderRadius:20, padding:'4px 12px', cursor:'pointer', whiteSpace:'nowrap' },
   perfilPill: { background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:20, padding:'3px 12px' },
   perfilLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' },

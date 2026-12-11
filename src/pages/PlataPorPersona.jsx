@@ -2,10 +2,11 @@
 // Más → "Plata por persona" (solo Admin, donde LOCAL.plataPorPersona): cuánto le entra a Adrián y a Jorge
 // cada día (efectivo que se llevan, transferencias, posnet) y el acumulado del período. Es un aproximado:
 // las reglas están en src/lib/plataPorPersona.js.
-import { useEffect, useMemo, useState } from 'react'
-import { getVentasDesde, getCobrosMP, getGastosCajaTodos, getAcreditacionesPayway, guardarAcreditacionPayway } from '../api/sheets.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { guardarAcreditacionPayway, guardarCalendarioPayway } from '../api/sheets.js'
+import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
 import { LOCAL } from '../config/local.js'
-import { calcularPlata, PERSONAS, isoDeDia, diaDeIso } from '../lib/plataPorPersona.js'
+import { calcularPlata, PERSONAS, isoDeDia, diaDeIso, leerCalendarioPayway, textoTramos } from '../lib/plataPorPersona.js'
 
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const DIAS_SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
@@ -13,38 +14,70 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const COLOR = { 'Adrián': '#60a5fa', 'Jorge': '#facc15' }
 function hoyISO() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/'); return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` }
 const etiquetaDia = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${DIAS_SEM[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}` }
+const finDeMes = iso => { const [a, m] = iso.split('-').map(Number); return isoDeDia(Math.floor(Date.UTC(a, m, 0) / 86400000)) }
+const mesAnterior = iso => { const [a, m] = iso.split('-').map(Number); const d = new Date(Date.UTC(a, m - 2, 1)); return d.toISOString().slice(0, 10) }
+// Tramos rápidos: [clave, etiqueta, (hoy) => [desde, hasta]]
+const TRAMOS = [
+  ['mes', 'Este mes', h => [`${h.slice(0, 7)}-01`, finDeMes(h)]],
+  ['hoyFin', 'De hoy a fin de mes', h => [h, finDeMes(h)]],
+  ['semana', 'Últimos 7 días', h => [isoDeDia(diaDeIso(h) - 6), h]],
+  ['mesPasado', 'Mes pasado', h => { const d = mesAnterior(h); return [d, finDeMes(d)] }],
+]
 
 export default function PlataPorPersona({ usuario = '' }) {
   const cfg = LOCAL.plataPorPersona
   const hoy = hoyISO()
-  const [mes, setMes] = useState(hoy.slice(0, 7))
+  const [tramo, setTramo] = useState('mes')
+  const [rango, setRango] = useState(() => TRAMOS[0][2](hoy))   // [desde, hasta]
+  const [desde, hasta] = rango
+  const elegirTramo = k => { setTramo(k); const t = TRAMOS.find(x => x[0] === k); if (t) setRango(t[2](hoy)) }
+  const cambiarFecha = (i, v) => { if (!v) return; setTramo('otro'); setRango(r => { const n = [...r]; n[i] = v; return n[0] <= n[1] ? n : i === 0 ? [v, v] : [v, v] }) }
+  // Se baja desde 40 días antes del tramo (o del mes actual): créditos que acreditan después y la cuenta de las chicas
+  const desdeDatos = isoDeDia(diaDeIso(desde < `${hoy.slice(0, 7)}-01` ? desde : `${hoy.slice(0, 7)}-01`) - 40)
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [avisoMP, setAvisoMP] = useState('')
+  const [avisos, setAvisos] = useState([])
   const [cargaPayway, setCargaPayway] = useState(null)   // { iso, monto }
   const [guardando, setGuardando] = useState(false)
+  const [importe, setImporte] = useState(null)   // { filas, nombre } antes de confirmar · { ok } después
+  const archivoRef = useRef(null)
+
+  function elegirCalendario(e) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    const fr = new FileReader()
+    fr.onload = () => {
+      const filas = leerCalendarioPayway(fr.result)
+      setImporte(filas.length ? { filas, nombre: file.name } : { error: 'No encontré acreditaciones en ese archivo. Tiene que ser el CSV del calendario de pagos que se baja de Payway.' })
+    }
+    fr.readAsText(file, 'windows-1252')
+  }
+  async function confirmarImporte() {
+    setGuardando(true)
+    try { await guardarCalendarioPayway(importe.filas, usuario); setImporte({ ok: importe.filas.length }); await cargar() }
+    catch (e) { console.error(e); setImporte({ ...importe, error: 'No se pudo guardar. Probá de nuevo.' }) }
+    finally { setGuardando(false) }
+  }
 
   async function cargar() {
     setError('')
     try {
-      const desdeDatos = isoDeDia(diaDeIso(`${mes}-01`) - 40)   // para lo que acredita en el mes (créditos) y el efectivo pendiente
-      const [ventas, cobrosMP, gastosCaja, paywayReal] = await Promise.all([
-        getVentasDesde(desdeDatos),
-        getCobrosMP().catch(e => { setAvisoMP(e.message === 'MP_SIN_ACCESO' ? 'No se pudo leer la planilla de Mercado Pago: lo del posnet amarillo no aparece.' : 'No se pudo leer Mercado Pago.'); return [] }),
-        getGastosCajaTodos().catch(() => []),
-        getAcreditacionesPayway().catch(() => ({})),
-      ])
-      setDatos({ ventas, cobrosMP, gastosCaja, paywayReal })
-    } catch (e) { console.error(e); setError('No se pudo cargar. Probá de nuevo.') }
+      const d = await conReintentos(() => cargarDatosPlata(desdeDatos))
+      setAvisos(d.avisos); setDatos(d)
+    } catch (e) { console.error(e); setError(`No se pudo cargar. Probá de nuevo. (${e?.message || e})`) }
   }
-  useEffect(() => { setDatos(null); cargar() }, [mes])
+  useEffect(() => { setDatos(null); cargar() }, [desdeDatos])
 
   const res = useMemo(() => {
     if (!datos) return null
-    const [a, m] = mes.split('-').map(Number)
-    const ultimo = isoDeDia(diaDeIso(`${a}-${String(m).padStart(2, '0')}-01`) + new Date(Date.UTC(a, m, 0)).getUTCDate() - 1)
-    return calcularPlata({ ...datos, cfg, desde: `${mes}-01`, hasta: ultimo, hoy })
-  }, [datos, mes])
+    try {
+      const r = calcularPlata({ ...datos, cfg, desde, hasta, hoy })
+      r.hoyAFin = calcularPlata({ ...datos, cfg, desde: hoy, hasta: finDeMes(hoy), hoy })
+      r.mesActual = calcularPlata({ ...datos, cfg, desde: `${hoy.slice(0, 7)}-01`, hasta: finDeMes(hoy), hoy })
+      return r
+    } catch (e) { console.error(e); return { fallo: e?.message || String(e) } }
+  }, [datos, desde, hasta])
+  const textoRango = desde === hasta ? etiquetaDia(desde) : `del ${etiquetaDia(desde)} al ${etiquetaDia(hasta)}`
 
   async function guardarPayway() {
     const monto = cargaPayway.monto === '' ? '' : Number(String(cargaPayway.monto).replace(/\./g, '').replace(',', '.'))
@@ -54,9 +87,6 @@ export default function PlataPorPersona({ usuario = '' }) {
     catch (e) { console.error(e); alert('No se pudo guardar') } finally { setGuardando(false) }
   }
 
-  const meses = []
-  for (let k = 0; k < 8; k++) { const d = new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 1 - k, 1)); meses.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`) }
-
   return (
     <div style={S.page}>
       <div style={S.head}>
@@ -65,15 +95,39 @@ export default function PlataPorPersona({ usuario = '' }) {
           <div style={S.sub}>Aproximado de lo que le entra a cada uno por día: efectivo que se lleva, transferencias a su cuenta y lo que acredita su posnet.</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <select style={S.input} value={mes} onChange={e => setMes(e.target.value)} aria-label="Mes">
-            {meses.map(k => <option key={k} value={k}>{MESES[+k.slice(5) - 1]} {k.slice(0, 4)}</option>)}
-          </select>
+          <input ref={archivoRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={elegirCalendario} />
+          <button style={S.btnSec} onClick={() => archivoRef.current?.click()} title="Subir el CSV del calendario de pagos de Payway">📅 Calendario Payway</button>
           <button style={S.btnSec} onClick={() => { setDatos(null); cargar() }} aria-label="Actualizar">↻</button>
         </div>
       </div>
+      <div style={S.filtros}>
+        {TRAMOS.map(([k, label]) => <button key={k} style={{ ...S.chipBtn, ...(tramo === k ? S.chipBtnOn : {}) }} onClick={() => elegirTramo(k)}>{label}</button>)}
+        <label style={S.fecha}>Desde <input type="date" style={S.input} value={desde} onChange={e => cambiarFecha(0, e.target.value)} aria-label="Desde" /></label>
+        <label style={S.fecha}>Hasta <input type="date" style={S.input} value={hasta} onChange={e => cambiarFecha(1, e.target.value)} aria-label="Hasta" /></label>
+      </div>
       {error && <div style={S.error}>{error}</div>}
-      {avisoMP && <div style={S.aviso}>{avisoMP}</div>}
-      {!res ? <div style={S.vacio}>{error ? '' : 'Calculando…'}</div> : <>
+      {avisos.map(t => <div key={t} style={S.aviso}>{t}</div>)}
+      {res?.fallo && <div style={S.error}>No se pudo hacer la cuenta. ({res.fallo})</div>}
+      {!res || res.fallo ? <div style={S.vacio}>{error || res?.fallo ? '' : 'Calculando…'}</div> : <>
+        <div style={S.banda}>
+          <div style={S.bandaTitulo}>📆 {MESES[+hoy.slice(5, 7) - 1].toUpperCase()}: LO QUE YA ENTRÓ Y LO QUE VA A ENTRAR HASTA FIN DE MES</div>
+          <div style={S.bandaFila}>
+            {PERSONAS.map(p => {
+              const t = res.hoyAFin.totales[p], m = res.mesActual.totales[p]
+              const deHoyAFin = t.total + t.aAcreditar
+              return (
+                <div key={p} style={S.bandaItem}>
+                  <span style={{ ...S.cardNombre, color: COLOR[p] }}>{p}</span>
+                  <span style={S.bandaMonto}>{$(m.total + m.aAcreditar)} <span style={S.bandaMini}>mes completo</span></span>
+                  <span style={S.sub}>ya entró (hasta ayer) {$(m.total - t.total)} · de hoy a fin de mes {$(deHoyAFin)}</span>
+                  <span style={S.sub}>de hoy a fin de mes: hoy {$(t.total)} · {p === 'Adrián' ? 'Payway' : 'Mercado Pago'} a acreditar {$(t.aAcreditarPosnet)}{t.aAcreditarChicas > 0 ? ` · cuenta de las chicas ${$(t.aAcreditarChicas)}` : ''}</span>
+                </div>
+              )
+            })}
+          </div>
+          <div style={{ ...S.sub, marginTop: 4 }}>"A entrar" es lo ya vendido que todavía no acreditó (y lo que hay en la cuenta de las chicas); no incluye ventas futuras.</div>
+        </div>
+
         <div style={S.cards}>
           {PERSONAS.map(p => {
             const t = res.totales[p]
@@ -81,13 +135,13 @@ export default function PlataPorPersona({ usuario = '' }) {
               <div key={p} style={{ ...S.card, borderColor: COLOR[p] }}>
                 <div style={{ ...S.cardNombre, color: COLOR[p] }}>{p.toUpperCase()}</div>
                 <div style={S.cardTotal}>{$(t.total)}</div>
-                <div style={S.sub}>en {MESES[+mes.slice(5) - 1]}{mes === hoy.slice(0, 7) ? ' hasta hoy' : ''}</div>
+                <div style={S.sub}>entró {textoRango}{hasta > hoy && desde <= hoy ? ' (hasta hoy)' : ''}</div>
                 <div style={S.desglose}>
                   <span>💵 Efectivo {$(t.efectivo)}</span>
                   {t.divisas > 0 && <span>🌎 Divisas {$(t.divisas)}</span>}
                   <span>🏦 Transferencias {$(t.transfer)}</span>
                   <span>💳 {p === 'Adrián' ? 'Payway' : 'Mercado Pago'} {$(t.posnet)}</span>
-                  {t.aAcreditar > 0 && <span style={{ color: 'var(--muted)' }}>⏳ A acreditar en el mes {$(t.aAcreditar)}</span>}
+                  {t.aAcreditar > 0 && <span style={{ color: 'var(--muted)' }}>⏳ Va a entrar en el tramo {$(t.aAcreditar)} · total {$(t.total + t.aAcreditar)}</span>}
                 </div>
               </div>
             )
@@ -95,12 +149,17 @@ export default function PlataPorPersona({ usuario = '' }) {
           <div style={{ ...S.card, borderColor: '#34d399' }}>
             <div style={{ ...S.cardNombre, color: '#34d399' }}>PIX · CUENTA DEL PROVEEDOR</div>
             <div style={S.cardTotal}>{$(res.pix)}</div>
-            <div style={S.sub}>Cobrado con Pix en {MESES[+mes.slice(5) - 1]}{mes === hoy.slice(0, 7) ? ' hasta hoy' : ''}. No es de ninguno de los dos: el proveedor lo descuenta del pago de mercadería.</div>
+            <div style={S.sub}>Cobrado con Pix {textoRango}. No es de ninguno de los dos: el proveedor lo descuenta del pago de mercadería.</div>
           </div>
           <div style={{ ...S.card, borderColor: 'var(--border)' }}>
             <div style={S.cardNombre}>CUENTA DE LAS CHICAS</div>
-            <div style={S.cardTotal}>{$(res.saldoChicas)}</div>
-            <div style={S.sub}>Transferencias de cuando están solas las empleadas, sin pasar todavía. Adrián se las pasa los miércoles.</div>
+            <div style={S.cardTotal}>{$(res.hoyAFin.saldoChicas)}</div>
+            <div style={S.sub}>Hoy: transferencias de cuando estaban solas las empleadas, sin pasar todavía. Adrián se las pasa los miércoles.</div>
+            {res.hoyAFin.pendientesChicas.length > 0 && (
+              <div style={S.listaChicas}>
+                {res.hoyAFin.pendientesChicas.map((x, i) => <div key={i} style={S.lineaChicas}><span>{etiquetaDia(x.iso)} {x.hora}</span><span>{$(x.monto)}</span></div>)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -123,8 +182,15 @@ export default function PlataPorPersona({ usuario = '' }) {
                 <tr key={f.iso} style={{ ...(f.iso === hoy ? S.trHoy : {}), ...(f.futuro ? { opacity: 0.6 } : {}) }}>
                   <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'nowrap' }}>
                     {etiquetaDia(f.iso)}
-                    <span style={{ ...S.chip, color: COLOR[f.dueno] }}>{f.dueno}</span>
+                    <span style={{ ...S.chip, color: COLOR[f.dueno] }} title="Se lleva el efectivo">{f.dueno}</span>
                     {f.partido && <span style={S.chip}>⚽</span>}
+                    <div style={S.presencia}>
+                      {PERSONAS.filter(p => f.presencia.admins[p]?.tramos.length).map(p => {
+                        const a = f.presencia.admins[p]
+                        return <span key={p} style={{ color: COLOR[p] }}>{p} {a.fuente === 'turno' ? `desde ${textoTramos(a.tramos).split('–')[0]} (turno)` : `${textoTramos(a.tramos)} 🕒`} </span>
+                      })}
+                      {f.presencia.empleadas.map(e => <span key={e.nombre}>· {e.nombre} {textoTramos(e.tramos) || 'sin salida'} </span>)}
+                    </div>
                   </td>
                   {PERSONAS.map(p => {
                     const x = f[p]
@@ -133,8 +199,8 @@ export default function PlataPorPersona({ usuario = '' }) {
                       <td key={p + 't'} style={S.td} title={p === 'Adrián' && f.chicasRetiro ? `Incluye ${$(f.chicasRetiro)} de la cuenta de las chicas` : ''}>{x.transfer ? $(x.transfer) : '–'}{p === 'Adrián' && f.chicasRetiro > 0 && <span style={S.mini}> +chicas</span>}</td>,
                       <td key={p + 'p'} style={S.td}>
                         {p === 'Adrián'
-                          ? <button style={S.celdaBtn} onClick={() => setCargaPayway({ iso: f.iso, monto: x.posnetReal ? String(Math.round(x.posnet)) : '' })} title={x.posnetReal ? 'Monto real (calendario de Payway). Tocá para cambiarlo.' : 'Estimado con las ventas. Tocá para cargar el monto real.'}>
-                              {x.posnet ? (x.posnetReal ? $(x.posnet) : `≈${$(x.posnet)}`) : '–'}{x.posnetReal && <span style={S.mini}> ✓</span>}
+                          ? <button style={S.celdaBtn} onClick={() => setCargaPayway({ iso: f.iso, monto: x.posnetReal ? String(Math.round(x.posnet)) : '' })} title={x.posnetReal ? 'Acreditado (calendario de Payway). Tocá para cambiarlo.' : x.posnetPayway ? 'Previsto por Payway (calendario). Tocá para cargar el monto real.' : 'Estimado con las ventas. Tocá para cargar el monto real.'}>
+                              {x.posnetReal ? (x.posnet ? <>{$(x.posnet)}<span style={S.mini}> ✓</span></> : '–') : x.posnetPayway ? (x.posnet ? <>≈{$(x.posnet)}<span style={S.mini}> P</span></> : '–') : x.posnet ? `≈${$(x.posnet)}` : '–'}
                             </button>
                           : (x.posnet ? $(x.posnet) : '–')}
                       </td>,
@@ -150,9 +216,31 @@ export default function PlataPorPersona({ usuario = '' }) {
           </table>
         </div>
         <div style={S.nota}>
-          <b>Cómo se calcula.</b> Efectivo: al cerrar el día se lo lleva el que está a la tarde (los días de partido, Adrián), todo lo cobrado desde el último retiro menos los gastos pagados con la caja; el cambio que se deja va pasando de un día al otro. Pix: va a la cuenta del proveedor y se muestra aparte (no suma a nadie). Transferencias: desde que llega el de la tarde, a su cuenta; antes, a la cuenta de las chicas, que se pasa Adrián los miércoles. Payway: el día que acredita; "≈" es estimado con las ventas del posnet blanco (débito al día hábil siguiente, crédito a {cfg.plazosPayway.credito} días hábiles, QR en el momento) y ✓ es el monto real cargado del calendario de Payway. Mercado Pago: lo que libera cada día, según la planilla de Jorge. Los días con poca opacidad todavía no pasaron (solo muestran lo que se espera que acrediten). Los plazos de Payway cuentan los feriados como días hábiles (el estimado puede correrse un día; el monto real lo corrige). No tiene en cuenta los días en que alguien cambia de turno.
+          <b>Cómo se calcula.</b> Efectivo: al cerrar el día se lo lleva el que está al cierre (los días de partido, Adrián), todo lo cobrado desde el último retiro menos los gastos pagados con la caja; el cambio que se deja va pasando de un día al otro. Pix: va a la cuenta del proveedor y se muestra aparte (no suma a nadie). Transferencias: mientras está Adrián o Jorge, a la cuenta del que está; cuando están solo las empleadas, a la cuenta de las chicas, que se pasa Adrián los miércoles. Quién estaba: si Adrián o Jorge ficharon ese día (botón FICHAR), sus fichadas (🕒); si no, el turno de siempre (desde las 14:30, sábados y domingos 14:00). Si a una hora están los dos, cuenta el que fichó. Las fichadas de las empleadas se muestran debajo de cada día para controlar. Payway: el día que acredita; "≈" es estimado con las ventas del posnet blanco (débito al día hábil siguiente, crédito a {cfg.plazosPayway.credito} días hábiles, QR en el momento), "≈ P" es lo que prevé el calendario de Payway y ✓ es lo ya acreditado (subí el CSV con 📅 Calendario Payway, o tocá un día para cargarlo a mano). Mercado Pago: lo que libera cada día, según la planilla de Jorge. Los días con poca opacidad todavía no pasaron (solo muestran lo que se espera que acrediten). Los plazos de Payway cuentan los feriados como días hábiles (el estimado puede correrse un día; el monto real lo corrige). Si alguno cambia de turno o llega a otra hora, fichando queda bien.
         </div>
       </>}
+
+      {importe && (
+        <div style={S.overlay} onClick={() => !guardando && setImporte(null)}>
+          <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Calendario de Payway">
+            <div style={S.titulo}>📅 CALENDARIO PAYWAY</div>
+            {importe.ok ? <div style={S.sub}>Listo: se cargaron {importe.ok} días.</div>
+              : importe.filas ? <>
+                <div style={S.sub}>{importe.nombre}: {importe.filas.length} días, del {etiquetaDia(importe.filas[0].iso)} al {etiquetaDia(importe.filas[importe.filas.length - 1].iso)}.</div>
+                <div style={{ ...S.desglose, marginTop: 10 }}>
+                  <span>✓ Acreditado (PAGADO): {importe.filas.filter(f => !f.estimado).length} días · {$(importe.filas.filter(f => !f.estimado).reduce((s, f) => s + f.monto, 0))}</span>
+                  <span>≈ Previsto por Payway (ESTIMADO): {importe.filas.filter(f => f.estimado).length} días · {$(importe.filas.filter(f => f.estimado).reduce((s, f) => s + f.monto, 0))}</span>
+                </div>
+                <div style={{ ...S.sub, marginTop: 8 }}>Reemplaza lo estimado por la app en esos días. Si volvés a subir el calendario más adelante, se actualiza.</div>
+              </> : null}
+            {importe.error && <div style={{ ...S.error, marginTop: 10 }}>{importe.error}</div>}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+              <button style={S.btnSec} onClick={() => setImporte(null)} disabled={guardando}>{importe.filas && !importe.ok ? 'Cancelar' : 'Cerrar'}</button>
+              {importe.filas && !importe.ok && <button style={S.btnPri} onClick={confirmarImporte} disabled={guardando}>{guardando ? 'Guardando…' : 'Cargar'}</button>}
+            </div>
+          </div>
+        </div>
+      )}
 
       {cargaPayway && (
         <div style={S.overlay} onClick={() => !guardando && setCargaPayway(null)}>
@@ -197,6 +285,19 @@ const S = {
   chip: { marginLeft: 6, fontSize: 11, fontWeight: 700 },
   mini: { fontSize: 10, color: 'var(--muted)' },
   celdaBtn: { background: 'none', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0, textDecoration: 'underline dotted' },
+  filtros: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 },
+  chipBtn: { padding: '7px 12px', borderRadius: 999, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 14, cursor: 'pointer' },
+  chipBtnOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
+  fecha: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)' },
+  banda: { background: 'var(--surface)', border: '1.5px solid var(--accent)', borderRadius: 12, padding: '10px 14px', marginBottom: 12 },
+  bandaTitulo: { fontFamily: BC, fontWeight: 800, fontSize: 15, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 6 },
+  bandaFila: { display: 'flex', gap: 24, flexWrap: 'wrap' },
+  bandaItem: { display: 'flex', flexDirection: 'column' },
+  bandaMonto: { fontFamily: BC, fontWeight: 800, fontSize: 26 },
+  bandaMini: { fontFamily: BA, fontWeight: 400, fontSize: 12, color: 'var(--muted)' },
+  listaChicas: { marginTop: 8, maxHeight: 140, overflowY: 'auto', fontSize: 13, borderTop: '1px solid var(--border)', paddingTop: 6 },
+  lineaChicas: { display: 'flex', justifyContent: 'space-between', padding: '2px 0' },
+  presencia: { fontSize: 11, color: 'var(--muted)', marginTop: 2, whiteSpace: 'normal', maxWidth: 260 },
   nota: { fontSize: 12, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
   modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 420 },

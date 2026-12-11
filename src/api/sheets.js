@@ -2793,10 +2793,44 @@ export async function getAcreditacionesPayway() {
   for (const r of rows) {
     const [d, m, a] = String(r[0] || '').replace(/^'/, '').split('/').map(Number)
     if (!d || !m || !a || String(r[1] ?? '').trim() === '') continue
-    out[`${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`] = parsePrecio(r[1])
+    out[`${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`] = { monto: parsePrecio(r[1]), estimado: /ESTIMADO/i.test(String(r[2] || '')) }
   }
   return out
 }
+// filas: [{ iso, monto, estimado }] (del calendario de Payway). Se agregan todas juntas; vale la última de cada día.
+export async function guardarCalendarioPayway(filas, usuario = '') {
+  if (!filas.length) return
+  await asegurarPayway()
+  await sheetsAppend(`'${HOJA_PAYWAY}'!A1`, filas.map(f => { const [a, m, d] = f.iso.split('-').map(Number); return [`'${d}/${m}/${a}`, Math.round(f.monto * 100) / 100, f.estimado ? 'ESTIMADO (calendario Payway)' : 'PAGADO (calendario Payway)', usuario] }))
+}
+// ── AHORROS: pozo de liquidez inmediata y CEDEARs (Más → Presupuesto, solo Admin) ──
+// A FECHA · B TIPO (POZO / CEDEARS) · C MONEDA (ARS USD BRL EUR) · D MONTO · E COTIZACION (pesos por unidad)
+// · F NOTA · G USUARIO. Cada carga agrega filas; vale la última de cada tipo y moneda.
+const HOJA_AHORROS = 'AHORROS'
+let _ahorrosOk = null
+function asegurarAhorros() {
+  if (!_ahorrosOk) _ahorrosOk = planilla(SHEET_ID).asegurarHojas({ [HOJA_AHORROS]: ['FECHA', 'TIPO', 'MONEDA', 'MONTO', 'COTIZACION', 'NOTA', 'USUARIO'] }).catch(e => { _ahorrosOk = null; throw e })
+  return _ahorrosOk
+}
+export async function getAhorros() {
+  await asegurarAhorros()
+  const rows = (await sheetsGet(`'${HOJA_AHORROS}'!A2:G`)).values || []
+  const ult = {}
+  for (const r of rows) {
+    const tipo = String(r[1] || '').trim().toUpperCase(), moneda = String(r[2] || '').trim().toUpperCase()
+    if (!tipo || !moneda) continue
+    ult[`${tipo}|${moneda}`] = { fecha: String(r[0] || '').replace(/^'/, ''), tipo, moneda, monto: parsePrecio(r[3]), cotizacion: parsePrecio(r[4]) || (moneda === 'ARS' ? 1 : 0), nota: String(r[5] || ''), usuario: String(r[6] || '') }
+  }
+  return Object.values(ult)
+}
+// filas: [{ tipo, moneda, monto, cotizacion, nota }]
+export async function guardarAhorros(filas, usuario = '') {
+  if (!filas.length) return
+  await asegurarAhorros()
+  const { fecha } = getArgentinaDate()
+  await sheetsAppend(`'${HOJA_AHORROS}'!A1`, filas.map(f => [`'${fecha}`, f.tipo, f.moneda, Math.round((Number(f.monto) || 0) * 100) / 100, Number(f.cotizacion) || '', f.nota || '', usuario]))
+}
+
 export async function guardarAcreditacionPayway(iso, monto, usuario = '', nota = '') {
   await asegurarPayway()
   const [a, m, d] = iso.split('-').map(Number)

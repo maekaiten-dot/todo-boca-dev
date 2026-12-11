@@ -78,7 +78,7 @@ function fromInputDate(yyyymmdd) {
   return `${d}/${m}/${y}`
 }
 
-export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [], stockMap = {} }) {
+export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [], stockMap = {}, presupuesto = null, onVerPresupuesto }) {
   const [pagos, setPagos] = useState([])
   const [articulos, setArticulos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -458,6 +458,16 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
           <button style={S.newBtn} onClick={abrirNuevo}>+ Nuevo</button>
         </div>
       </div>
+
+      {presupuesto && presupuesto.estado !== 'verde' && (
+        <div style={{ margin: '0 16px 10px', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${presupuesto.estado === 'rojo' ? '#ef4444' : '#facc15'}`, background: presupuesto.estado === 'rojo' ? 'rgba(239,68,68,0.12)' : 'rgba(250,204,21,0.10)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
+            {presupuesto.avisos.map((a, i) => <div key={i}>{a.nivel === 'rojo' ? '⛔' : '⚠️'} {a.texto}</div>)}
+            <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>Libre para mercadería este mes: ${Math.round(presupuesto.libreEstimado).toLocaleString('es-AR')} · para reponer lo que se espera vender: ${Math.round(presupuesto.paraReponer).toLocaleString('es-AR')}</div>
+          </div>
+          {onVerPresupuesto && <button style={{ ...S.refreshBtn, width: 'auto', height: 'auto', padding: '6px 12px', fontSize: 14 }} onClick={onVerPresupuesto}>Ver presupuesto</button>}
+        </div>
+      )}
 
       {escaneando && (
         <EscanearFactura

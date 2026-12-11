@@ -62,6 +62,15 @@ const LOCALES = {
     // Al venderse todas deja de aparecer; se puede borrar la línea cuando ya no queden.
     // Botón "Exc." en el carrito (solo Admin): descuento excepcional en % o $, con motivo (ver DescuentoExcepcional.jsx)
     descuentoExcepcional: true,
+    // Más → "Plata por persona" (Admin): cuánto le entra a cada uno por día (ver src/lib/plataPorPersona.js)
+    plataPorPersona: {
+      // Quién está a la tarde cada día (0 domingo … 6 sábado) y desde qué hora
+      turnos: { 0: 'Adrián', 1: 'Jorge', 2: 'Adrián', 3: 'Adrián', 4: 'Jorge', 5: 'Jorge', 6: 'Jorge' },
+      horaLlegada: { 0: '14:00', 1: '14:30', 2: '14:30', 3: '14:30', 4: '14:30', 5: '14:30', 6: '14:00' },
+      diaRetiroChicas: 3,   // miércoles: Adrián se pasa lo de la cuenta de las chicas
+      // Días hábiles hasta que acredita Payway: crédito con cobro anticipado (hasta el 21/11/2026) y sin él
+      plazosPayway: { debito: 1, creditoAnticipado: 2, credito: 10 },
+    },
     variantesPrecio: [
       { articulo: 'TB00114', etiqueta: 'COPA 2025', precio: 60000, unidades: 3 },
     ],
@@ -120,6 +129,7 @@ const LOCALES = {
     codigosCifrados: false,
     variantesPrecio: [],
     descuentoExcepcional: false,
+    plataPorPersona: null,
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,
     barraGrande: true,

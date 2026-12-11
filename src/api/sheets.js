@@ -370,6 +370,7 @@ function mapRow(r) {
     posnet: r[34] || '',
     correccionPosnet: r[35] || '',
     pagos: parsePagos(r[36]),
+    partido: String(r[40] || '').trim().toUpperCase() === 'SI',
     dtoExcepcional: parsePrecio(r[49]) || 0, motivoExcepcional: r[50] || '',
     ediciones: r[37] || '',
     promos: r[38] || '',
@@ -2767,6 +2768,39 @@ export async function getGastosCajaHoy() {
   catch (e) { if (String(e.message).includes('400')) return []; throw e }
   const { fecha } = getArgentinaDate()
   return (data.values || []).map(mapGastoCaja).filter(g => g.id && g.fecha === fecha)
+}
+
+// Todos los movimientos de la caja (para "Plata por persona")
+export async function getGastosCajaTodos() {
+  let data
+  try { data = await sheetsGet(`${HOJA_GASTOS_CAJA}!A2:J`) }
+  catch (e) { if (String(e.message).includes('400')) return []; throw e }
+  return (data.values || []).map(mapGastoCaja).filter(g => g.id)
+}
+
+// ── PAYWAY ACREDITACIONES: lo que acreditó el posnet blanco cada día (del calendario de pagos de Payway) ──
+// A FECHA (d/m/aaaa) · B MONTO (neto acreditado) · C NOTA · D USUARIO. Si hay varias filas del mismo día, vale la última.
+const HOJA_PAYWAY = 'PAYWAY ACREDITACIONES'
+let _paywayOk = null
+function asegurarPayway() {
+  if (!_paywayOk) _paywayOk = planilla(SHEET_ID).asegurarHojas({ [HOJA_PAYWAY]: ['FECHA', 'MONTO', 'NOTA', 'USUARIO'] }).catch(e => { _paywayOk = null; throw e })
+  return _paywayOk
+}
+export async function getAcreditacionesPayway() {
+  await asegurarPayway()
+  const rows = (await sheetsGet(`'${HOJA_PAYWAY}'!A2:D`)).values || []
+  const out = {}
+  for (const r of rows) {
+    const [d, m, a] = String(r[0] || '').replace(/^'/, '').split('/').map(Number)
+    if (!d || !m || !a || String(r[1] ?? '').trim() === '') continue
+    out[`${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`] = parsePrecio(r[1])
+  }
+  return out
+}
+export async function guardarAcreditacionPayway(iso, monto, usuario = '', nota = '') {
+  await asegurarPayway()
+  const [a, m, d] = iso.split('-').map(Number)
+  await sheetsAppend(`'${HOJA_PAYWAY}'!A1`, [[`'${d}/${m}/${a}`, monto === '' ? '' : Math.round(monto * 100) / 100, nota, usuario]])
 }
 
 export async function registrarGastoCaja({ empleado, tipo, categoria, detalle, monto, registradoDesde = '' }) {

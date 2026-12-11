@@ -29,6 +29,7 @@ const CARGAS = {
   Pagos: () => import('./pages/Pagos.jsx'),
   MisPagos: () => import('./pages/MisPagos.jsx'),
   CargaHistorica: () => import('./pages/CargaHistorica.jsx'),
+  PlataPorPersona: () => import('./pages/PlataPorPersona.jsx'),
   Rotacion: () => import('./pages/Rotacion.jsx'),
   GastosCaja: () => import('./pages/GastosCaja.jsx'),
   Tutoriales: () => import('./pages/Tutoriales.jsx'),
@@ -48,6 +49,7 @@ const Ingresos = lazy(CARGAS.Ingresos)
 const Pagos = lazy(CARGAS.Pagos)
 const MisPagos = lazy(CARGAS.MisPagos)
 const CargaHistorica = lazy(CARGAS.CargaHistorica)
+const PlataPorPersona = lazy(CARGAS.PlataPorPersona)
 const Rotacion = lazy(CARGAS.Rotacion)
 const GastosCaja = lazy(CARGAS.GastosCaja)
 const Tutoriales = lazy(CARGAS.Tutoriales)
@@ -782,7 +784,9 @@ export default function App() {
   // "Mis pagos": solo el usuario de LOCAL.pagosPersonalesPara, con perfil Admin (no aparece para nadie más)
   const veoMisPagos = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.pagosPersonalesPara)
   const veoCargaHist = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.cargaHistoricaPara)
+  const veoPlata = esAdmin && !!LOCAL.plataPorPersona
   const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
+    ...(veoPlata ? [{ id: 'plata', label: 'Plata por persona', icon: '💰', desc: 'Cuánto le entra a cada uno por día' }] : []),
     ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : []),
     ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : []),
     ...(LOCAL.codigosCifrados && requiereCodigo(perfilGuardado?.tipo) ? [{ id: '__codigo', label: 'Cambiar mi código', icon: '🔑', desc: 'El código para entrar a la app' }] : [])]
@@ -941,6 +945,9 @@ export default function App() {
           )}
           {veAdmin && tabsVisitadas.has('ing') && (
             <div style={tabStyle('ing')}><Suspense fallback={<CargandoSolapa />}><Ingresos /></Suspense></div>
+          )}
+          {veoPlata && tabsVisitadas.has('plata') && (
+            <div style={tabStyle('plata')}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>
           )}
           {veoCargaHist && tabsVisitadas.has('hist') && (
             <div style={tabStyle('hist')}><Suspense fallback={<CargandoSolapa />}><CargaHistorica usuario={empleadoActual} /></Suspense></div>

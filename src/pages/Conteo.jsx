@@ -277,12 +277,15 @@ export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '
   const conteosCuenta = (datos?.movimientos || []).filter(m => m.tipo === 'CONTEO' && !m.anulado && m.ms >= hace30 && !esInicial(m))
   const exactitud = conteosCuenta.length ? Math.round(conteosCuenta.filter(m => m.diferencia === 0).length / conteosCuenta.length * 100) : null
 
+  // Artículos sin foto (Admin): primero los que tienen stock, por nombre
+  const sinFoto = useMemo(() => articulos.filter(a => !String(a.foto || '').trim())
+    .sort((x, y) => ((estado[y.id]?.stock || 0) > 0) - ((estado[x.id]?.stock || 0) > 0) || String(x.nombre).localeCompare(String(y.nombre), 'es')), [articulos, datos])
   const modos = [
     { id: 'hoy', label: `Hoy${datos ? ` (${pendientesHoy})` : ''}` },
     { id: 'sincontar', label: `Sin contar${datos ? ` (${sinContar.length})` : ''}` },
     { id: 'buscar', label: 'Buscar' },
     { id: 'baja', label: 'Baja' },
-    ...(verAdmin ? [{ id: 'dif', label: 'Diferencias' }, { id: 'avisos', label: `Anotaciones${avisos.filter(a => a.estado !== 'RESUELTO').length ? ` (${avisos.filter(a => a.estado !== 'RESUELTO').length})` : ''}` }] : []),
+    ...(verAdmin ? [{ id: 'dif', label: 'Diferencias' }, { id: 'avisos', label: `Anotaciones${avisos.filter(a => a.estado !== 'RESUELTO').length ? ` (${avisos.filter(a => a.estado !== 'RESUELTO').length})` : ''}` }, { id: 'sinfoto', label: `Sin foto (${sinFoto.length})` }] : []),
   ]
 
   // Sin búsqueda se ven todos los artículos (por nombre); escribiendo se filtran
@@ -462,6 +465,24 @@ export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '
                 </>
               )
             })()}
+
+            {modo === 'sinfoto' && verAdmin && (
+              <>
+                <div style={S.ayuda}>Artículos activos sin foto (primero los que tienen stock). La foto se agrega desde la solapa Artículos.</div>
+                {sinFoto.length === 0 ? <div style={S.muted}>Todos los artículos tienen foto. 🎉</div> : (
+                  <div style={S.lista}>
+                    {sinFoto.map(a => (
+                      <div key={a.id} style={S.difRow}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={S.itemNombre}>{a.nombre} <Precio valor={a.precioUnitario} /> <span style={{ ...S.itemMeta, display: 'inline' }}>· {a.id}</span></div>
+                          <div style={S.itemMeta}>{datos ? `Stock: ${estado[a.id]?.stock ?? 0}` : ''}{a.categoria ? `${datos ? ' · ' : ''}${a.categoria}` : ''}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
 
             {modo === 'dif' && verAdmin && (
               <>

@@ -8,6 +8,7 @@ import FotoArticulo from '../components/FotoArticulo.jsx'
 import CobrarModal, { DEUDOR_POR_DEFECTO } from '../components/CobrarModal.jsx'
 import MotivoCorreccion, { faltaMotivo } from '../components/MotivoCorreccion.jsx'
 import CompraModal, { armarCompras, textoRenglones } from '../components/CompraModal.jsx'
+import PagarModal from '../components/PagarModal.jsx'
 import PagosPorMes from '../components/PagosPorMes.jsx'
 import DeudasPorMes, { saldoPago } from '../components/DeudasPorMes.jsx'
 import { GRUPOS_GASTO, sugerirEtiqueta, sugerirMes, mesesParaElegir, nombreMesGasto } from '../lib/etiquetasGastos.js'
@@ -97,6 +98,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const [scannerAbierto, setScannerAbierto] = useState(false)
   const [articulosMostrar, setArticulosMostrar] = useState(false)
   const [vista, setVista] = useState('renglones') // renglones | compras
+  const [pagando, setPagando] = useState(null)   // pago (gasto) a registrar como pagado total o parcial
   const [compraAbierta, setCompraAbierta] = useState(null) // clave de la compra
   const [cobrar, setCobrar] = useState(null)          // { modo: 'nuevo' } o { modo: 'cobro', renglon }
   const [reporte, setReporte] = useState(null)       // { contraparte } o { verId } (Pagos → 🧾 Reporte)
@@ -460,7 +462,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       </div>
 
       {presupuesto && presupuesto.estado !== 'verde' && (
-        <div style={{ margin: '0 16px 10px', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${presupuesto.estado === 'rojo' ? '#ef4444' : '#facc15'}`, background: presupuesto.estado === 'rojo' ? 'rgba(239,68,68,0.12)' : 'rgba(250,204,21,0.10)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ margin: '0 16px 10px', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${presupuesto.estado === 'rojo' ? '#ef4444' : '#facc15'}`, background: presupuesto.estado === 'rojo' ? 'rgba(239,68,68,0.12)' : 'rgba(250,204,21,0.10)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' }}>
           <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
             {presupuesto.avisos.map((a, i) => <div key={i}>{a.nivel === 'rojo' ? '⛔' : '⚠️'} {a.texto}</div>)}
             <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>Libre para mercadería este mes: ${Math.round(presupuesto.libreEstimado).toLocaleString('es-AR')} · para reponer lo que se espera vender: ${Math.round(presupuesto.paraReponer).toLocaleString('es-AR')}</div>
@@ -651,6 +653,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       ) : (
                       <div style={{display:'flex', gap:6}}>
                         {!p.anulado && p.tipo === TIPO_A_COBRAR && saldoPago(p) > 0 && <button style={S.pagarBtn} onClick={() => setCobrar({ modo: 'cobro', renglon: p })} title="Registrar lo que devolvió">Cobrar</button>}
+                        {!p.anulado && p.tipo !== TIPO_A_COBRAR && p.tipo !== TIPO_SALDO && !p.pagado && (p.costoTotal || 0) - (p.montoPagado || 0) > 0.5 && (
+                          <button style={S.pagarBtn} title={p.tipo === 'MERCADERÍA' || p.compra ? 'Pagar la compra (total o parcial)' : 'Registrar el pago (total o parcial)'}
+                            onClick={() => p.tipo === 'MERCADERÍA' || p.compra ? setCompraAbierta(claveCompra(p)) : setPagando(p)}>{(p.montoPagado || 0) > 0 ? 'Pagar resto' : 'Pagar'}</button>
+                        )}
                         {!p.anulado && p.tipo !== TIPO_SALDO && <button style={S.editBtn} onClick={() => p.tipo === TIPO_A_COBRAR ? setCobrar({ modo: 'editar', renglon: p }) : abrirEditar(p)}>✏️</button>}
                         {!p.anulado && <button style={S.anularBtn} onClick={() => setConfirmAnular(p)}>Anular</button>}
                       </div>
@@ -672,6 +678,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       {reporte && (
         <ReporteCuenta pagos={pagos} articulos={articulos} empleado={empleadoFijo || empleado} contraparteInicial={reporte.contraparte || ''} verId={reporte.verId || ''}
           onCerrar={() => setReporte(null)} onCambio={() => cargar({ silencioso: true })} />
+      )}
+      {pagando && (
+        <PagarModal pago={pagando} empleado={empleadoFijo || empleado} onCerrar={() => setPagando(null)}
+          onCambio={async msg => { showToast(msg, 'success', 5000); setPagando(null); await cargar() }} />
       )}
       {compraAbierta && compraDe(compraAbierta) && (
         <CompraModal compra={compraDe(compraAbierta)} empleado={empleadoFijo || empleado}

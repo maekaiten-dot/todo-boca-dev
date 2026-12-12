@@ -20,7 +20,7 @@ const METODOS_EFECTIVO_PESOS = new Set(['Efectivo Pesos', 'Efectivo ARS', 'Efect
 const DIVISAS = { USD: 'US$', BRL: 'R$', EUR: '€' }
 const m$ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')  // monto con signo (los cambios tienen renglones en negativo)
 // Íconos de un método (o de los dos, si se cobró con 2 medios)
-const iconos = m => metodosDe(m).map(x => METODO_ICONS[x] || '💰').join('') || '💰'
+const iconos = m => metodosDe(m).map(x => METODO_ICONS[x] || (/^Transferencia/.test(x) ? '🏦' : '💰')).join('') || '💰'
 // "Efectivo Pesos $20.000 + Tarjeta de Débito $15.000" (montos de toda la venta)
 const textoPagos = pagos => pagos.map(p => `${p.metodo} $${Math.round(p.monto).toLocaleString('es-AR')}`).join(' + ')
 

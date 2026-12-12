@@ -10,7 +10,7 @@ import { LOCAL } from '../config/local.js'
 import { variantesDe, quedanVariantes } from '../lib/variantesPrecio.js'
 import { getHistoricoVentas } from '../api/sheets.js'
 
-const METODOS_PAGO = [
+const METODOS_PAGO_BASE = [
   { valor: 'Efectivo Pesos',    icon: '💵', label: 'Efectivo $' },
   { valor: 'Efectivo Dólares',  icon: '🇺🇸', label: 'Dólares' },
   { valor: 'Efectivo Reales',   icon: '🇧🇷', label: 'Reales' },
@@ -21,6 +21,10 @@ const METODOS_PAGO = [
   { valor: 'Transferencia',     icon: '🏦', label: 'Transfer.' },
   { valor: 'Pix',               icon: '💠', label: 'Pix' },
 ]
+// Donde el local tiene varias cuentas (LOCAL.cuentasTransferencia), "Transferencia" se elige por cuenta
+const METODOS_PAGO = METODOS_PAGO_BASE.flatMap(m => m.valor === 'Transferencia' && LOCAL.cuentasTransferencia?.length
+  ? LOCAL.cuentasTransferencia.map(c => ({ valor: c.valor, icon: '🏦', label: c.label }))
+  : [m])
 
 const DTO_SOCIO = 10 // % de descuento para socios del Club Atlético Boca Juniors
 

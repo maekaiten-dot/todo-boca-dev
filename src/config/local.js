@@ -63,6 +63,14 @@ const LOCALES = {
     // Botón "Exc." en el carrito (solo Admin): descuento excepcional en % o $, con motivo (ver DescuentoExcepcional.jsx)
     descuentoExcepcional: true,
     // Más → "Plata por persona" (Admin): cuánto le entra a cada uno por día (ver src/lib/plataPorPersona.js)
+    // En el carrito, "Transferencia" se elige por cuenta (queda así en MÉTODO DE PAGO). cuenta: a quién va
+    // la plata, para la solapa Plata ('chicas' = la cuenta que manejan las empleadas). Las ventas viejas con
+    // "Transferencia" a secas se siguen repartiendo por horario.
+    cuentasTransferencia: [
+      { valor: 'Transferencia Naranja X', label: 'Transf. Naranja X', cuenta: 'chicas' },
+      { valor: 'Transferencia Galicia', label: 'Transf. Galicia', cuenta: 'Adrián' },
+      { valor: 'Transferencia Mercado Pago', label: 'Transf. Mercado Pago', cuenta: 'Jorge' },
+    ],
     plataPorPersona: {
       // Quién está a la tarde cada día (0 domingo … 6 sábado) y desde qué hora
       turnos: { 0: 'Adrián', 1: 'Jorge', 2: 'Adrián', 3: 'Adrián', 4: 'Jorge', 5: 'Jorge', 6: 'Jorge' },
@@ -152,6 +160,7 @@ const LOCALES = {
     variantesPrecio: [],
     descuentoExcepcional: false,
     plataPorPersona: null,
+    cuentasTransferencia: null,
     presupuesto: null,
     cargaHistoricaPara: '',
     avisoPorEmpleada: false,

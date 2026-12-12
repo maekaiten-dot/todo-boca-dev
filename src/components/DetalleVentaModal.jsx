@@ -71,7 +71,7 @@ export default function DetalleVentaModal({ venta, onClose, onActualizar, esAdmi
           <div>
             <div style={S.ventaId}>{venta.idVenta}</div>
             <div style={S.ventaMeta}>
-              {metodosDe(venta.metodoPago).map(m => METODO_ICONS[m] || '💰').join('') || '💰'}{' '}
+              {metodosDe(venta.metodoPago).map(m => METODO_ICONS[m] || (/^Transferencia/.test(m) ? '🏦' : '💰')).join('') || '💰'}{' '}
               {pagos ? pagos.map(([m, monto]) => `${m} $${Math.round(monto).toLocaleString('es-AR')}`).join(' + ') : venta.metodoPago}
               {montoDivisa ? ` (${montoDivisa})` : ''}
               {venta.empleado ? ` · ${venta.empleado}` : ''}

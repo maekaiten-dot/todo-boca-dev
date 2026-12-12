@@ -2,11 +2,12 @@
 // Editar una venta ya cerrada (solo Admin): artículos (agregar, quitar, cambiar), cantidades, precios,
 // totales, medio de pago (uno o dos), posnet, notas y vendedor, o anularla entera. Siempre con motivo:
 // queda constancia de quién, por qué y qué cambió. Es el único lugar para corregir una venta cerrada.
+import { LOCAL } from '../config/local.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { parseMonto as num } from '../lib/montos.js'
 import { editarVenta, anularVentaConMotivo, MOTIVOS_EDICION, POSNETS, POSNET_AMBOS, posnetDeVenta, usaPosnet, metodosDe, SEP_METODOS, coincideCodigoProv } from '../api/sheets.js'
 
-const METODOS = ['Efectivo Pesos', 'Efectivo Dólares', 'Efectivo Reales', 'Efectivo Euros', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'QR', 'Transferencia', 'Pix']
+const METODOS = ['Efectivo Pesos', 'Efectivo Dólares', 'Efectivo Reales', 'Efectivo Euros', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'QR', ...(LOCAL.cuentasTransferencia?.length ? LOCAL.cuentasTransferencia.map(c => c.valor) : []), 'Transferencia', 'Pix']
 const fmt$ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const normalizar = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 

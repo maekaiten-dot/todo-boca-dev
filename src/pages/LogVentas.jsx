@@ -221,7 +221,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
                             <td style={{...S.td, color: item.anulado ? 'var(--muted)' : 'var(--accent)', fontWeight:700, textDecoration: item.anulado ? 'line-through' : 'none'}}>
                               {m$(item.precioTotalFinal || item.precioTotal || 0)}
                             </td>
-                            <td style={S.td}>{metodosDe(item.metodoPago).map(m => METODO_ICONS[m] || '💰').join('') || '💰'} {item.metodoPago}</td>
+                            <td style={S.td}>{metodosDe(item.metodoPago).map(m => METODO_ICONS[m] || (/^Transferencia/.test(m) ? '🏦' : '💰')).join('') || '💰'} {item.metodoPago}</td>
                             <td style={S.td}>{item.empleado}</td>
                           </tr>
                         ))}

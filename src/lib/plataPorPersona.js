@@ -17,6 +17,7 @@
 //     según la planilla "Jorge Mercado Pago".
 // El local abre todos los días (feriados incluidos). Para los plazos de acreditación los feriados se
 // cuentan como días hábiles.
+import { LOCAL } from '../config/local.js'
 import { partesApp, partirFechaMP } from './cruceMP.js'
 import { comisionDe, tipoDeMetodo, PLAN_OTROS_PLAZOS_DESDE } from './costosCobro.js'
 
@@ -121,7 +122,12 @@ export function calcularPlata({ ventas, cobrosMP = [], gastosCaja = [], paywayRe
   for (const p of partesApp(ventas)) {
     const iso = p.dia
     if (p.metodo === PIX) { fila(iso).pix += p.monto; continue }
-    if (TRANSFER.has(p.metodo)) {
+    const cuentaT = (LOCAL.cuentasTransferencia || []).find(c => c.valor === p.metodo)?.cuenta
+    if (cuentaT) {
+      // Transferencia elegida por cuenta en el carrito: va directo a esa cuenta
+      if (cuentaT === 'chicas') { fila(iso).chicasEntra += p.monto; fila(iso).transfChicas.push({ iso, hora: p.hora, monto: p.monto }) }
+      else fila(iso)[cuentaT].transfer += p.monto
+    } else if (TRANSFER.has(p.metodo)) {
       const quien = adminEn(pres(iso), minutos(p.hora), iso, cfg)
       if (quien) fila(iso)[quien].transfer += p.monto
       else { fila(iso).chicasEntra += p.monto; fila(iso).transfChicas.push({ iso, hora: p.hora, monto: p.monto }) }

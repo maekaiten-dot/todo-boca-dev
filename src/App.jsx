@@ -948,7 +948,7 @@ export default function App() {
             <div style={tabStyle('arts')}><Suspense fallback={<CargandoSolapa />}><Articulos soloLectura={esSupervisor} empleado={empleadoActual} esAdmin={veAdmin} /></Suspense></div>
           )}
           {tabsVisitadas.has('conteo') && (
-            <div style={tabStyle('conteo')}><Suspense fallback={<CargandoSolapa />}><Conteo articulos={articulos} usuarios={usuarios} perfilNombre={empleadoActual} esAdmin={veAdmin} onActualizado={() => recalcularStock()} /></Suspense></div>
+            <div style={tabStyle('conteo')}><Suspense fallback={<CargandoSolapa />}><Conteo articulos={articulos} usuarios={usuarios} perfilNombre={empleadoActual} esAdmin={veAdmin} onActualizado={() => recalcularStock()} onArticuloEditado={refrescarArticulos} stockMap={stockMap} /></Suspense></div>
           )}
           {tabsVisitadas.has('tutos') && (
             <div style={tabStyle('tutos')}><Suspense fallback={<CargandoSolapa />}><Tutoriales esAdmin={veAdmin} perfilNombre={empleadoActual} version={versionTutos} /></Suspense></div>

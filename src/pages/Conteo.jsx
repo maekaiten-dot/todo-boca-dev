@@ -4,7 +4,8 @@
 // El conteo es "a ciegas": la app no muestra cuánto espera. Si no coincide, pide contar de nuevo.
 import { useState, useEffect, useMemo } from 'react'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
-import { coincideCodigoProv,
+import ModalArticulo from '../components/ModalArticulo.jsx'
+import { getArticulosAdmin, coincideCodigoProv,
   getEstadoStock, registrarConteo, registrarBaja, anularMovimientoStock,
   armarListaConteoDelDia, MOTIVOS_BAJA, FRECUENCIA_CONTEO, ARTICULOS_POR_DIA,
   getAvisosArticulos, registrarAvisoArticulo, resolverAvisoArticulo, TIPOS_AVISO,
@@ -98,7 +99,20 @@ function ItemConteo({ art, info, clase, onGuardar, guardando, recuento, resultad
   )
 }
 
-export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '', esAdmin = false, onActualizado }) {
+export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '', esAdmin = false, onActualizado, onArticuloEditado, stockMap = {} }) {
+  // Editar un artículo sin foto (mismo formulario que en la solapa Artículos)
+  const [editArt, setEditArt] = useState(null)   // { form, art, todos }
+  const [abriendoArt, setAbriendoArt] = useState('')
+  async function abrirEditarArticulo(id) {
+    setAbriendoArt(id)
+    try {
+      const todos = await getArticulosAdmin()
+      const art = todos.find(a => a.id === id)
+      if (!art) { alert('No se encontró el artículo'); return }
+      setEditArt({ art, todos, form: { id: art.id, nombre: art.nombre, stockInicial: art.stockInicial, info: art.info, disponibilidad: art.disponibilidad, foto: art.foto, precioUnitario: art.precioUnitario, costoUnitario: art.costoUnitario, cantidadReponer: art.cantidadReponer, stockCierre: art.stockCierre, stockActual: art.stockActual, grupo: art.grupo || '', tipoManual: art.tipoManual || '', tipoManualAntes: art.tipoManual || '' } })
+    } catch (e) { console.error(e); alert('No se pudo abrir el artículo') }
+    finally { setAbriendoArt('') }
+  }
   const empleados = usuarios.filter(u => u.nombre !== 'Tablet')
   const perfilEsEmpleado = empleados.some(u => u.nombre === perfilNombre)
   const [empleado, setEmpleado] = useState(perfilEsEmpleado ? perfilNombre : '')
@@ -477,11 +491,20 @@ export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '
                           <div style={S.itemNombre}>{a.nombre} <Precio valor={a.precioUnitario} /> <span style={{ ...S.itemMeta, display: 'inline' }}>· {a.id}</span></div>
                           <div style={S.itemMeta}>{datos ? `Stock: ${estado[a.id]?.stock ?? 0}` : ''}{a.categoria ? `${datos ? ' · ' : ''}${a.categoria}` : ''}</div>
                         </div>
+                        <button style={S.resolverBtn} onClick={() => abrirEditarArticulo(a.id)} disabled={!!abriendoArt}>{abriendoArt === a.id ? 'Abriendo…' : '📷 Agregar foto'}</button>
                       </div>
                     ))}
                   </div>
                 )}
               </>
+            )}
+
+            {editArt && (
+              <ModalArticulo
+                inicial={editArt.form} editando={editArt.art} empleado={perfilNombre} articulos={editArt.todos} stockMap={stockMap}
+                onCerrar={() => setEditArt(null)}
+                onGuardado={async (_, mensaje) => { setEditArt(null); showToast(mensaje || 'Artículo actualizado'); await onArticuloEditado?.() }}
+              />
             )}
 
             {modo === 'dif' && verAdmin && (

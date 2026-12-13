@@ -21,6 +21,12 @@ const SEMANAS_MIN = 4                      // con menos historia, el artículo e
 // medio año dé alto (se vendió hace meses y después no). Sin stock además: queda aparte, sin sugerencia de precio.
 const DIAS_SIN_VENTAS = 56
 const DIAS_TRAS_CAMBIO = 28                // después de cambiar el precio, la rotación se mide solo con lo vendido a ese precio
+// Comparación antes / después de un cambio de precio, para que sea pareja:
+//   · "antes" mira hasta 8 semanas antes del cambio, pero sin las primeras 4 semanas del producto (el arranque
+//     de un producto nuevo vende más y no sirve para comparar);
+//   · los dos ritmos se calculan sobre los días con stock (si el dato de stock es confiable);
+//   · con menos de 14 días comparables antes del cambio, la comparación se marca como no confiable.
+const DIAS_ANTES_MAX = 56, DIAS_LANZAMIENTO = 28, DIAS_ANTES_MIN = 14
                                            // y no se sugiere otro cambio hasta juntar 4 semanas
 
 export const ACCION = {
@@ -134,7 +140,8 @@ export function cambiosDePrecio(articulos, ventas, historico = []) {
 }
 
 // stockMap: { id: stock calculado } (opcional). Sin el dato, un artículo sin ventas recientes queda en rotación baja.
-export function clasificarArticulos({ articulos, ventas, ingresos = [], historico = [], hoy, metodosDe = m => [m], stockMap = null }) {
+// disp: getDiasConStock (opcional): días con stock de los últimos 90 días, para los ritmos antes / después del cambio
+export function clasificarArticulos({ articulos, ventas, ingresos = [], historico = [], hoy, metodosDe = m => [m], stockMap = null, disp = null }) {
   const cambios = cambiosDePrecio(articulos, ventas, historico)
   const cortes = cortesDePrecio(articulos, ventas, hoy)
   const desde = hoy - SEMANAS_VENTANA * 7
@@ -150,7 +157,7 @@ export function clasificarArticulos({ articulos, ventas, ingresos = [], historic
     const cant = Number(v.cantidad) || 0
     x.u += cant; x.fact += v.precioTotalFinal || v.precioTotal || 0
     const c = cambios[v.articulo]
-    if (c) { if (d >= c.dia) x.uDesdeCambio += cant; else if (d >= c.dia - DIAS_TRAS_CAMBIO) x.uAntesCambio += cant }
+    if (c) { if (d >= c.dia) x.uDesdeCambio += cant; else if (d >= c.dia - DIAS_ANTES_MAX) (x.antesPorDia ||= []).push([d, cant]) }
     const ms = metodosDe(v.metodoPago)
     for (const m of ms.length ? ms : ['']) x.pagos[claseDePago(m)] += cant / (ms.length || 1)
   }
@@ -163,12 +170,24 @@ export function clasificarArticulos({ articulos, ventas, ingresos = [], historic
     // Si cambió el precio, la rotación cuenta solo lo vendido al precio actual
     const c = cambios[a.id] && cambios[a.id].dia > desde ? cambios[a.id] : null
     const diasCambio = c ? hoy - c.dia + 1 : null
-    const uSem = c ? (diasCambio >= DIAS_TRAS_CAMBIO ? x.uDesdeCambio / (diasCambio / 7) : 0)
+    // Días con stock entre ini y fin (inclusive); sin dato confiable, días corridos
+    const dsp = disp?.[a.id]?.confiable ? disp[a.id] : null
+    const diasCon = (ini, fin) => { let n = 0; for (let d = ini; d <= fin; d++) { const i = d - (hoy - 89); n += dsp && i >= 0 && i < 90 ? (dsp.con[i] ? 1 : 0) : 1 } return n }
+    let cambioPrecio = null, uSemDesde = 0
+    if (c) {
+      const dDesde = diasCon(c.dia, hoy)
+      uSemDesde = dDesde > 0 ? x.uDesdeCambio / (dDesde / 7) : 0
+      const iniAntes = Math.max(c.dia - DIAS_ANTES_MAX, primerDia[a.id] != null ? primerDia[a.id] + DIAS_LANZAMIENTO : -Infinity, desde + 1)
+      const dAntes = iniAntes <= c.dia - 1 ? diasCon(iniAntes, c.dia - 1) : 0
+      const uAntes = (x.antesPorDia || []).filter(([d]) => d >= iniAntes).reduce((s, [, n]) => s + n, 0)
+      cambioPrecio = {
+        desde: c.dia, dias: diasCambio, precioAntes: c.precioAntes, reciente: diasCambio < DIAS_TRAS_CAMBIO,
+        uSemDesde, uSemAntes: dAntes > 0 ? uAntes / (dAntes / 7) : 0, diasDesde: dDesde, diasAntes: dAntes,
+        comparable: dAntes >= DIAS_ANTES_MIN, sinStockAlgunosDias: !!dsp && (dDesde < diasCambio || dAntes < c.dia - iniAntes),
+      }
+    }
+    const uSem = c ? (diasCambio >= DIAS_TRAS_CAMBIO ? uSemDesde : 0)
       : semanas > 0 ? x.u / Math.max(semanas, 1) : 0
-    const cambioPrecio = c ? {
-      desde: c.dia, dias: diasCambio, precioAntes: c.precioAntes, reciente: diasCambio < DIAS_TRAS_CAMBIO,
-      uSemDesde: diasCambio > 0 ? x.uDesdeCambio / (diasCambio / 7) : 0, uSemAntes: x.uAntesCambio / (DIAS_TRAS_CAMBIO / 7),
-    } : null
     const tot = x.pagos.turista + x.pagos.local + x.pagos.mixto
     return {
       id: a.id, nombre: a.nombre, grupo: a.grupo || '', precio, costo: costoOk ? costo : null,

@@ -2,9 +2,9 @@
 // Rotación → "Tipos y precios": cada artículo activo en Popular / Estándar / Premium (por precio) y
 // rotación alta / media / baja dentro de su tipo. Matriz 3×3 con la ganancia por semana de cada
 // casillero y la acción de precio sugerida; tocando un casillero se ven sus artículos.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { clasificarArticulos, TIPOS, NIVELES, NOMBRE_TIPO, NOMBRE_NIVEL, ACCION, SEMANAS_VENTANA } from '../lib/tiposProducto.js'
-import { metodosDe } from '../api/sheets.js'
+import { metodosDe, getDiasConStock } from '../api/sheets.js'
 
 const $ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const pct = x => x == null ? '–' : Math.round(x * 100) + '%'
@@ -40,7 +40,10 @@ function armarFilaGrupo(nombre, modelos) {
 }
 
 export default function TiposPrecio({ articulos, ventas, ingresos, historico = [], hoy, vista = 'modelo', onVista, stockMap = null }) {
-  const { cortes, filas } = useMemo(() => clasificarArticulos({ articulos, ventas, ingresos, historico, hoy, metodosDe, stockMap }), [articulos, ventas, ingresos, historico, hoy, stockMap])
+  // Días con stock (para comparar ritmos antes / después de un cambio de precio sin contar días agotados)
+  const [disp, setDisp] = useState(null)
+  useEffect(() => { if (stockMap && articulos.length) getDiasConStock(articulos, stockMap, hoy).then(setDisp).catch(() => setDisp(null)) }, [articulos, stockMap, hoy])
+  const { cortes, filas } = useMemo(() => clasificarArticulos({ articulos, ventas, ingresos, historico, hoy, metodosDe, stockMap, disp }), [articulos, ventas, ingresos, historico, hoy, stockMap, disp])
   const [sel, setSel] = useState(null)       // { tipo, nivel } o null = todos
   const [busq, setBusq] = useState('')
   const [orden, setOrden] = useState({ k: 'ganSem', dir: -1 })
@@ -186,7 +189,11 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
               <tr key={f.id} style={modelo ? { background: 'rgba(96,165,250,0.03)' } : undefined}>
                 <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 180, ...(modelo ? { paddingLeft: 26 } : {}) }}>{modelo && <span style={{ color: 'var(--muted)' }}>└ </span>}{f.nombre}<div style={S.cod}>{f.id}{f.grupo && !modelo ? ` · ${f.grupo}` : ''}</div></td>
                 <td style={{ ...S.td, color: COLOR[f.tipo] }}>{NOMBRE_TIPO[f.tipo]}{f.manual && <span title={`Forzado a mano (por precio sería ${NOMBRE_TIPO[f.tipoAuto] || '–'})`}> ✋</span>}<div style={S.cod}>{NOMBRE_NIVEL[f.nivel]}</div>
-                  {f.cambioPrecio && <div style={{ ...S.cod, color: '#60a5fa', whiteSpace: 'normal', maxWidth: 190 }} title="La rotación cuenta solo lo vendido al precio actual">{$(f.cambioPrecio.precioAntes)} → {$(f.precio)} hace {f.cambioPrecio.dias} d · antes {u1(f.cambioPrecio.uSemAntes)}/sem, ahora {u1(f.cambioPrecio.uSemDesde)}/sem</div>}</td>
+                  {f.cambioPrecio && <div style={{ ...S.cod, color: '#60a5fa', whiteSpace: 'normal', maxWidth: 190 }} title={`La rotación cuenta solo lo vendido al precio actual. "Antes" = hasta 8 semanas antes del cambio, sin las primeras 4 semanas del producto${f.cambioPrecio.sinStockAlgunosDias ? '; sin contar los días sin stock' : ''}.`}>
+                    {$(f.cambioPrecio.precioAntes)} → {$(f.precio)} hace {f.cambioPrecio.dias} d · {f.cambioPrecio.comparable
+                      ? <>antes {u1(f.cambioPrecio.uSemAntes)}/sem ({f.cambioPrecio.diasAntes} d), ahora {u1(f.cambioPrecio.uSemDesde)}/sem ({f.cambioPrecio.diasDesde} d)</>
+                      : <>ahora {u1(f.cambioPrecio.uSemDesde)}/sem · <span style={{ color: '#f59e0b' }}>sin comparación: antes del cambio el producto era nuevo</span></>}
+                  </div>}</td>
                 <td style={S.td}>{$(f.precio)}</td>
                 <td style={{ ...S.td, color: f.margen == null ? 'var(--muted)' : f.margen < 0.4 ? '#f59e0b' : 'var(--text)' }}>{pct(f.margen)}</td>
                 <td style={S.td}>{u1(f.uSem)}</td>

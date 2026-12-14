@@ -6,6 +6,7 @@
 //   · "Le debo": alquiler Martín García, prepaga Alemán u otros.
 import { useEffect, useMemo, useState } from 'react'
 import { getArticulosAdmin } from '../api/sheets.js'
+import { LOCAL } from '../config/local.js'
 import { getMovimientos, registrarMovimiento, actualizarMovimiento, registrarPagoMovimiento, anularMovimiento, apiReportesPersonal,
   TIPO_ME_DEBE, TIPO_LE_DEBO, TIPO_PRODUCTO_LE_DEBO, TIPO_SALDO, CONTRAPARTE, ETIQUETAS_PERSONALES } from '../api/personal.js'
 import { parseMonto } from '../lib/montos.js'
@@ -102,7 +103,10 @@ export default function MisPagos({ usuario = 'Adrián' }) {
 
 
   const f = form
-  const art3d = f && f.clase === 'producto' ? articulos.filter(a => (f.todos || /3\s?d/i.test(a.nombre)) && (!f.buscar || norm(a.nombre + ' ' + a.id).includes(norm(f.buscar)))).slice(0, 80) : []
+  // Productos 3D de Adrián: los que dicen "3D" en el nombre, menos los que no son suyos, más los que no lo dicen (LOCAL.productos3d)
+  const P3D = LOCAL.productos3d || {}
+  const es3d = a => (P3D.incluir || []).includes(a.id) || (/3\s?d/i.test(a.nombre) && !(P3D.excluir || []).includes(a.id))
+  const art3d = f && f.clase === 'producto' ? articulos.filter(a => (f.todos || es3d(a)) && (!f.buscar || norm(a.nombre + ' ' + a.id).includes(norm(f.buscar)))).slice(0, 80) : []
   const totalForm = f ? (f.clase === 'producto' ? (Number(f.cantidad) || 0) * (parseMonto(f.costo) || 0) : parseMonto(f.monto) || 0) : 0
 
   return (

@@ -51,6 +51,12 @@ const LOCALES = {
     vencimientosPara: 'Adrián',
     // Más → "Mis pagos": la cuenta personal con su mamá, en hojas propias (MIS PAGOS…) de la planilla del local. Solo este usuario la ve
     pagosPersonalesPara: 'Adrián',
+    // Mis pagos → "Me debe" → Productos 3D: los que tienen "3D" en el nombre, salvo los de excluir, más los de incluir
+    productos3d: {
+      excluir: ['TB01043', 'TB01044', 'TB01089', 'TB01127', 'TB00847', 'TB01008', 'TB01034', 'TB01064', 'TB01072',
+        'TB00824', 'TB01063', 'TB01147', 'TB01148', 'TB01074', 'TB00613', 'TB00356', 'TB01065', 'TB01075'],
+      incluir: ['TB00631', 'TB00657'],   // parrillas con gallina (grande y mini)
+    },
     // Aviso a los admin de los productos por agotarse (amarillo/rojo de "Alcanza" en Rotación), ver src/lib/alertasStock.js
     alertasStock: true,
     // Si cambia el código de entrada de un usuario con código (USUARIOS · C), se cierra su sesión en todos los

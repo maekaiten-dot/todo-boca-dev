@@ -805,7 +805,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', margin: '2px 0 4px' }}>{g.grupo}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {g.etiquetas.map(e => (
-                          <button key={e} type="button" onClick={() => setForm(f => ({ ...f, etiqueta: e, etiquetaTocada: true }))}
+                          <button key={e} type="button" onClick={() => setForm(f => ({ ...f, etiqueta: e, etiquetaTocada: true,
+                            // La descripción se completa con la etiqueta si está vacía o si era la etiqueta anterior (no pisa lo que escribiste)
+                            ...(!String(f.descripcion || '').trim() || f.descripcion === f.etiqueta ? { descripcion: e } : {}) }))}
                             style={{ ...S.tipoBtn, flex: '0 0 auto', padding: '6px 10px', fontSize: 13, ...(form.etiqueta === e ? S.tipoBtnActive : {}) }}>{e}</button>
                         ))}
                       </div>

@@ -126,7 +126,16 @@ const LOCALES = {
     // Pagos → "+ A cobrar" → Servicios: lo que el local paga de servicios de las propiedades de Mamá
     // (Mitad de cuadra). Una casilla por propiedad y servicio; cada importe queda como un "A cobrar".
     serviciosMama: {
-      propiedades: ['Brandsen 756', 'Brandsen 758', 'Hernandarias', 'Monte Grande', 'Villafañe', 'Martín García', 'Local Esquina', 'Iriarte', 'Casa abuela Kahl'],
+      propiedades: ['Brandsen 758', 'Hernandarias', 'Monte Grande', 'Martín García', 'Iriarte', 'Casa abuela Kahl'],
+      servicios: ['AySA', 'Edesur', 'Metrogas', 'ABL'],
+    },
+    // Pagos → "+ Nuevo" → Gasto → "🧾 Cargar servicios": servicios que paga el negocio. Cada casilla con
+    // importe queda como un gasto pagado con la etiqueta de su fila.
+    serviciosGasto: {
+      filas: [
+        { nombre: 'Local Esquina', etiqueta: 'Servicios local' },
+        { nombre: 'Depto Abuela', etiqueta: 'Servicios depto abuela' },
+      ],
       servicios: ['AySA', 'Edesur', 'Metrogas', 'ABL'],
     },
   },
@@ -170,6 +179,7 @@ const LOCALES = {
     // Vendedores para elegir en la pantalla simple (perfiles Caja de USUARIOS, sin "Tablet")
     pedirVendedor: true,
     serviciosMama: null,
+    serviciosGasto: null,
   },
 }
 

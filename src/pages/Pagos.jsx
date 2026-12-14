@@ -1,6 +1,7 @@
 // src/pages/Pagos.jsx
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
+import { LOCAL } from '../config/local.js'
 import { anotarCorreccionPago, actualizarTallesDesdeModelo, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte } from '../api/sheets.js'
 import { nombreContraparte } from '../lib/reporteCuenta.js'
 import ReporteCuenta from '../components/ReporteCuenta.jsx'
@@ -64,6 +65,11 @@ const FORM_VACIO = {
 
 function hoy() {
   return new Date().toLocaleDateString('es-AR', { timeZone:'America/Argentina/Buenos_Aires' })
+}
+// "aaaa-mm" del mes anterior (los servicios se pagan a mes vencido)
+function mesAnteriorInput() {
+  const [d, m, a] = hoy().split('/').map(Number); void d
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`
 }
 
 // Convierte DD/MM/YYYY → YYYY-MM-DD para input type="date"
@@ -193,8 +199,35 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   }
 
   // otro: true → después de guardar deja el formulario listo para otro producto de la misma compra
+  // Servicios del negocio (LOCAL.serviciosGasto): una casilla por fila y servicio; cada importe es un gasto pagado
+  const SERV_G = LOCAL.serviciosGasto
+  const modoServ = form.tipo === 'GASTO' && !!form.modoServicios && !editando && !!SERV_G
+  const cargadosServG = form.modoServicios && SERV_G ? Object.entries(form.servG || {}).map(([k, v]) => ({ k, monto: parseMonto(v) })).filter(x => x.monto > 0) : []
+  async function guardarServicios() {
+    if (!cargadosServG.length) { showToast('Poné el importe de al menos un servicio', 'error'); return }
+    setSaving(true)
+    try {
+      const mes = form.mesServG || mesAnteriorInput()
+      const [a, m] = mes.split('-')
+      const mesTxt = `${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(m) - 1]} ${a}`
+      const fp = form.fechaPago || hoy()
+      for (const x of cargadosServG) {
+        const [fila, serv] = x.k.split('|')
+        const f = SERV_G.filas.find(y => y.nombre === fila)
+        await registrarPago({ ...FORM_VACIO, tipo: 'GASTO', empleado: form.empleado || empleado, descripcion: `${serv} · ${fila} · ${mesTxt}`, etiqueta: f.etiqueta, correspondeA: mes,
+          cantidad: '1', costoUnitario: String(x.monto), montoPagado: String(x.monto), pagado: true, fechaPago: fp, fechaIngreso: '' })
+      }
+      const tot = cargadosServG.reduce((s, x) => s + x.monto, 0)
+      showToast(`${cargadosServG.length} servicio${cargadosServG.length > 1 ? 's' : ''} cargado${cargadosServG.length > 1 ? 's' : ''} · $${Math.round(tot).toLocaleString('es-AR')}`, 'success', 5000)
+      setModalAbierto(false)
+      await cargar()
+    } catch (e) { console.error(e); showToast('No se pudo guardar. Revisá en la lista qué se cargó antes de reintentar.', 'error') }
+    finally { setSaving(false) }
+  }
+
   async function guardar(otro = false) {
     if (form.tipo === 'MERCADERÍA' && !form.articuloId) { showToast('Seleccioná un artículo', 'error'); return }
+    if (form.tipo === 'GASTO' && form.modoServicios && !editando) { await guardarServicios(); return }
     if (form.tipo === 'GASTO' && !form.descripcion.trim()) { showToast('Ingresá una descripción', 'error'); return }
     if (form.tipo === 'GASTO' && !form.etiqueta) { showToast('Elegí una etiqueta para el gasto', 'error'); return }
     // Corregir un gasto pide por qué (queda en EDICIONES y en el historial, con quién lo corrigió)
@@ -790,14 +823,50 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                 </div>
               )}
 
+              {/* Servicios del negocio (LOCAL.serviciosGasto): cuadro por fila y servicio */}
+              {form.tipo === 'GASTO' && !editando && SERV_G && (
+                <div style={S.fieldGroup}>
+                  <button type="button" style={{ ...S.compraOpcion, ...(modoServ ? S.compraOpcionActiva : {}) }} onClick={() => setForm(f => ({ ...f, modoServicios: !f.modoServicios, ...(!f.modoServicios && !f.fechaPago ? { fechaPago: hoy() } : {}) }))}>
+                    🧾 {modoServ ? 'Cargando servicios (AySA, Edesur, Metrogas, ABL) · tocá para cargar otro gasto' : 'Cargar servicios (AySA, Edesur, Metrogas, ABL)'}
+                  </button>
+                </div>
+              )}
+              {modoServ && (
+                <div style={S.fieldGroup}>
+                  <label style={S.label}>DE QUÉ MES SON</label>
+                  <input style={S.input} type="month" value={form.mesServG || mesAnteriorInput()} onChange={e => setForm(f => ({ ...f, mesServG: e.target.value }))} aria-label="Mes de los servicios" />
+                  <label style={{ ...S.label, marginTop: 8 }}>IMPORTES PAGADOS <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un gasto pagado)</span></label>
+                  <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'Barlow, sans-serif' }}>
+                      <thead><tr><th style={S.servGTh}></th>{SERV_G.servicios.map(sv => <th key={sv} style={S.servGTh}>{sv}</th>)}</tr></thead>
+                      <tbody>
+                        {SERV_G.filas.map(fl => (
+                          <tr key={fl.nombre}>
+                            <td style={{ ...S.servGTd, textAlign: 'left', color: 'var(--text)', whiteSpace: 'nowrap' }}>{fl.nombre}<div style={{ fontSize: 11, color: 'var(--muted)' }}>{fl.etiqueta}</div></td>
+                            {SERV_G.servicios.map(sv => {
+                              const k = `${fl.nombre}|${sv}`
+                              return <td key={sv} style={S.servGTd}><input style={{ ...S.input, textAlign: 'right', padding: '8px 6px', ...(parseMonto(form.servG?.[k]) > 0 ? { borderColor: '#2dd4bf' } : {}) }} inputMode="decimal" placeholder="–" aria-label={`${sv} ${fl.nombre}`}
+                                value={form.servG?.[k] || ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, servG: { ...(f.servG || {}), [k]: v } })) }} /></td>
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+                    {cargadosServG.length ? `${cargadosServG.length} servicio${cargadosServG.length > 1 ? 's' : ''} · total $${Math.round(cargadosServG.reduce((t, x) => t + x.monto, 0)).toLocaleString('es-AR')} · ` : ''}Se guardan como pagados en la fecha de pago de abajo.
+                  </div>
+                </div>
+              )}
+
               {/* Descripción (solo GASTO) */}
-              {form.tipo === 'GASTO' && (
+              {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
                   <label style={S.label}>DESCRIPCIÓN *</label>
                   <input style={S.input} value={form.descripcion} onChange={e => { const d = e.target.value; setForm(f => ({ ...f, descripcion: d, ...(f.etiquetaTocada ? {} : { etiqueta: sugerirEtiqueta(d) }) })) }} placeholder="Alquiler, panadería, etc." />
                 </div>
               )}
-              {form.tipo === 'GASTO' && (
+              {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
                   <label style={S.label}>ETIQUETA *</label>
                   {GRUPOS_GASTO.map(g => (
@@ -815,7 +884,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   ))}
                 </div>
               )}
-              {form.tipo === 'GASTO' && (
+              {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
                   <label style={S.label}>CORRESPONDE A (MES)</label>
                   <select style={S.input} value={form.correspondeA || sugerirMes(form.descripcion, form.fechaPago || hoy(), form.etiqueta)} onChange={e => setForm(f => ({ ...f, correspondeA: e.target.value }))}>
@@ -940,7 +1009,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               )}
 
               {/* Gasto de una compra (flete, envío…): suma al total de esa compra */}
-              {form.tipo === 'GASTO' && (
+              {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
                   <label style={S.label}>¿ES PARTE DE UNA COMPRA?</label>
                   <div style={S.compraOpciones}>
@@ -964,7 +1033,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               )}
 
               {/* Monto pagado y pagado */}
-              <div style={S.fieldRow}>
+              <div style={{ ...S.fieldRow, ...(modoServ ? { display: 'none' } : {}) }}>
                 <div style={S.fieldGroup}>
                   <label style={S.label}>MONTO PAGADO {form.tipo === 'GASTO' && <span style={{fontWeight:400}}>(lo que ya pagaste)</span>}</label>
                   <input style={S.input} type="text" inputMode="numeric" value={form.montoPagado} onChange={e => setForm(f => ({...f, montoPagado: e.target.value}))} />
@@ -985,7 +1054,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               </div>
 
               {/* Proveedor */}
-              <div style={S.fieldGroup}>
+              <div style={{ ...S.fieldGroup, ...(modoServ ? { display: 'none' } : {}) }}>
                 <label style={S.label}>PROVEEDOR</label>
                 <input style={S.input} value={form.proveedor} onChange={e => setForm(f => ({...f, proveedor: e.target.value}))} placeholder="Nombre del proveedor..." list="pagos-proveedores" autoComplete="off" />
                 <datalist id="pagos-proveedores">{todosProveedores.map(n => <option key={n} value={n} />)}</datalist>
@@ -1172,6 +1241,8 @@ const S = {
   editBtn: { background:'none', border:'1.5px solid var(--border)', borderRadius:6, fontSize:14, padding:'3px 7px', cursor:'pointer' },
   anularBtn: { background:'none', border:'1px solid rgba(239,68,68,0.4)', borderRadius:6, color:'rgba(239,68,68,0.8)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:11, padding:'3px 8px', cursor:'pointer', letterSpacing:0.5, textTransform:'uppercase' },
   emptyText: { fontFamily:'Barlow, sans-serif', color:'var(--muted)', textAlign:'center', padding:40, fontSize:16 },
+  servGTh: { padding: '6px', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', fontSize: 14 },
+  servGTd: { padding: '4px', borderBottom: '1px solid var(--border)', fontSize: 14 },
   overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.85)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:300, backdropFilter:'blur(6px)' },
   modal: { background:'var(--surface)', borderRadius:'20px 20px 0 0', width:'100%', maxWidth:580, maxHeight:'90vh', display:'flex', flexDirection:'column', overflow:'hidden' },
   modalHeader: { display:'flex', justifyContent:'space-between', alignItems:'center', padding:'20px 24px 14px', borderBottom:'1px solid var(--border)', flexShrink:0 },

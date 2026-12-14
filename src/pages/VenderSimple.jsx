@@ -4,8 +4,11 @@
 // escribir en el buscador, 4 medios de pago y un aviso grande de "venta guardada" con sonido.
 // Guarda con la misma registrarVenta() que la Esquina, así las ventas quedan igual en la planilla.
 import { useState, useEffect, useMemo } from 'react'
-import { registrarVenta, anularVenta, registrarLog, coincideCodigoProv } from '../api/sheets.js'
+import { registrarVenta, anularVenta, registrarLog, coincideCodigoProv, idCanonico } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
+import ElegirTalle from '../components/ElegirTalle.jsx'
+import { variantesPorPadre, esVariante, buscarPorCodigo } from '../lib/talles.js'
+import useLectorPistola, { sinCodigo } from '../lib/useLectorPistola.js'
 
 // Mismos valores que METODOS_PAGO de NuevaVenta
 export const METODOS_SIMPLE = [
@@ -103,10 +106,24 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
   }, [articulos])
   useEffect(() => { if (cat !== TODAS && !categorias.includes(cat)) setCat(TODAS) }, [categorias, cat])
 
+  // Prendas por talle: se toca el modelo y se elige el talle (con la etiqueta QR entra directo)
+  const tallesDe = useMemo(() => variantesPorPadre(articulos), [articulos])
+  const [eligiendoTalle, setEligiendoTalle] = useState(null)
+  const tocar = a => tallesDe[a.id]?.length ? setEligiendoTalle(a) : agregar(a)
+  // Lector de QR de mano (pistola)
+  useLectorPistola(codigo => {
+    setBusqueda(b => sinCodigo(b, codigo))
+    const a = buscarPorCodigo(articulos, codigo, idCanonico)
+    if (!a) { setError(`No se encontró el código ${codigo}`); registrarLog({ accion: 'SCAN_NO_ENCONTRADO', detalle: `No encontrado: ${codigo}`, empleado, resultado: 'ERROR' }); return }
+    registrarLog({ accion: 'SCAN_EXITOSO', detalle: `${a.nombre} (${a.id})`, empleado, resultado: 'OK' })
+    tocar(a)
+  }, !otroAbierto)
+
   const lista = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
     return articulos
       .filter(a => a.precioUnitario > 0)
+      .filter(a => !esVariante(a.id) || (q && String(a.id).toLowerCase() === q))
       .filter(a => q ? (a.nombre.toLowerCase().includes(q) || String(a.id).toLowerCase().includes(q) || coincideCodigoProv(a.id, q)) : (cat === TODAS || a.categoria === cat))
       .slice(0, 300)
   }, [articulos, cat, busqueda])
@@ -205,9 +222,9 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
       </div>
       <div style={angosto ? S.listaAngosta : S.lista}>
         {lista.map(a => {
-          const q = cantDe(a.id)
+          const q = tallesDe[a.id]?.length ? tallesDe[a.id].reduce((s, v) => s + cantDe(v.id), 0) : cantDe(a.id)
           return (
-            <button key={a.id} style={S.artRow} onClick={() => agregar(a)} aria-label={`Agregar ${a.nombre}`}>
+            <button key={a.id} style={S.artRow} onClick={() => tocar(a)} aria-label={`Agregar ${a.nombre}`}>
               <div style={{ position: 'relative' }}>
                 <FotoProducto src={a.foto} size={76} />
                 {q > 0 && <span style={S.globo}>{q}</span>}
@@ -295,6 +312,11 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
       {colProductos}
       {colVenta}
       {colTotal}
+
+      {eligiendoTalle && (
+        <ElegirTalle padre={eligiendoTalle} variantes={tallesDe[eligiendoTalle.id] || []} grande
+          onElegir={v => { agregar(v); setEligiendoTalle(null) }} onCerrar={() => setEligiendoTalle(null)} />
+      )}
 
       {guardada && (
         <div style={S.overlay}>

@@ -3,6 +3,7 @@
 // totales, medio de pago (uno o dos), posnet, notas y vendedor, o anularla entera. Siempre con motivo:
 // queda constancia de quién, por qué y qué cambió. Es el único lugar para corregir una venta cerrada.
 import { LOCAL } from '../config/local.js'
+import { variantesPorPadre } from '../lib/talles.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { parseMonto as num } from '../lib/montos.js'
 import { editarVenta, anularVentaConMotivo, MOTIVOS_EDICION, POSNETS, POSNET_AMBOS, posnetDeVenta, usaPosnet, metodosDe, SEP_METODOS, coincideCodigoProv } from '../api/sheets.js'
@@ -51,7 +52,9 @@ function BuscarArticulo({ articulos, onElegir, placeholder, autoFocus }) {
   )
 }
 
-export default function EditarVentaModal({ venta, articulos = [], usuarios = [], editor = '', onCerrar, onGuardado }) {
+export default function EditarVentaModal({ venta, articulos: articulosTodos = [], usuarios = [], editor = '', onCerrar, onGuardado }) {
+  // Prendas por talle: se elige el talle (el modelo solo no lleva stock)
+  const articulos = useMemo(() => { const conT = variantesPorPadre(articulosTodos); return articulosTodos.filter(a => !conT[a.id]?.length) }, [articulosTodos])
   const activos = venta.items.filter(i => !i.anulado)
   const ref = activos[0] || venta.items[0] || {}
   const [lineas, setLineas] = useState(() => activos.map(i => {

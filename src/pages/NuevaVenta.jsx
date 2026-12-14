@@ -1,8 +1,11 @@
 // src/pages/NuevaVenta.jsx
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { calcularPromosConfig, fijaPausada, promoVigente as promoConfigVigente, etiquetaPromo } from '../lib/promos.js'
 import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_XXXL, calcularPromoXXXL, getPromoXXXLEstado, POSNET_METODOS, posnetDeMetodo, posnetDeVenta, metodosDe, socioPermitido, calcularRedondeoSocio, usaPosnet as metodoUsaPosnet, SEP_METODOS } from '../api/sheets.js'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
+import ElegirTalle from '../components/ElegirTalle.jsx'
+import { variantesPorPadre, esVariante, buscarPorCodigo, conTalles } from '../lib/talles.js'
+import useLectorPistola, { sinCodigo } from '../lib/useLectorPistola.js'
 import { encolarVenta } from '../lib/colaVentas.js'
 import ElegirRegalo from '../components/ElegirRegalo.jsx'
 import DescuentoExcepcional from '../components/DescuentoExcepcional.jsx'
@@ -56,8 +59,8 @@ const LLAVEROS_PROMO = new Set([
   'TB00855','TB00856','TB00865','TB00871','TB00879','TB01008','TB01012','TB01021',
   'TB01034','TB01039','TB01042','TB01064','TB01072','TB01079','TB01080','TB01081',
 ])
-const REMERAS_PROMO = new Set(['TB00708','TB00714'])
-const CHOMBAS_PROMO = new Set(['TB00969','TB00970'])
+const REMERAS_PROMO = conTalles(new Set(['TB00708','TB00714']))
+const CHOMBAS_PROMO = conTalles(new Set(['TB00969','TB00970']))
 
 // ── Combo Alfajores (sin vencimiento): 6 unidades combinadas = $13.000 ──────
 const ALFAJORES_PROMO = new Set(['TB01118','TB01117','TB01098'])
@@ -340,7 +343,16 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   }, [usuariosProp, empleadoFijo])
 
   const normalizr = str => str.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  // Prendas por talle: en la lista va el modelo (al tocarlo se elige el talle); cada talle aparece solo
+  // si se busca su código exacto. Con la etiqueta QR entra directo el talle.
+  const tallesDe = useMemo(() => variantesPorPadre(articulos), [articulos])
+  const [eligiendoTalle, setEligiendoTalle] = useState(null)
+  function tocarArticulo(art) {
+    if (tallesDe[art.id]?.length) setEligiendoTalle(art)
+    else agregarAlCarrito(art)
+  }
   const articulosFiltrados = articulos.filter(a => {
+    if (esVariante(a.id)) return !!busqueda.trim() && normalizr(a.id) === normalizr(busqueda.trim())
     if (!busqueda.trim()) return true
     const q = normalizr(busqueda)
     // El código viejo de un artículo unificado encuentra el que quedó
@@ -648,8 +660,14 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   }
 
   function handleScan(codigo) {
-    const cod = idCanonico(codigo) // una etiqueta vieja de un artículo unificado carga el que quedó
-    const art = articulos.find(a => a.id === cod || a.id === codigo || a.id === codigo.trim())
+    // Una etiqueta vieja de un artículo unificado carga el que quedó; la de un talle, ese talle
+    const art = buscarPorCodigo(articulos, codigo, idCanonico)
+    if (art && tallesDe[art.id]?.length) {
+      // Etiqueta del modelo (sin talle) de una prenda que ya está separada por talle
+      setEligiendoTalle(art)
+      registrarLog({ accion:'SCAN_EXITOSO', detalle:`${art.nombre} (${art.id}) · elegir talle`, empleado, resultado:'OK' })
+      return { ok: true, nombre: `${art.nombre}: elegí el talle` }
+    }
     if (art) {
       agregarAlCarrito(art)
       registrarLog({ accion:'SCAN_EXITOSO', detalle:`${art.nombre} (${art.id})`, empleado, resultado:'OK' })
@@ -658,6 +676,13 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     registrarLog({ accion:'SCAN_NO_ENCONTRADO', detalle:`No encontrado: ${codigo}`, empleado, resultado:'ERROR' })
     return { ok: false, nombre: `No encontrado: ${codigo}` }
   }
+
+  // Lector de QR de mano (pistola): escribe el código como un teclado y aprieta Enter
+  useLectorPistola(codigo => {
+    setBusqueda(b => sinCodigo(b, codigo))
+    const r = handleScan(codigo)
+    showToast(r.ok ? `✓ ${r.nombre}` : r.nombre, r.ok ? 'success' : 'error')
+  }, !scannerAbierto)
 
   function showToast(msg, type) {
     setToast({ msg, type })
@@ -708,7 +733,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
               {botonesRapidos.map(art => {
                 const enCarrito = carrito.find(i => i.id === art.id)?.cantidad || 0
                 return (
-                  <button key={art.id} style={{...S.rapidoBtn, ...(enCarrito ? S.rapidoBtnActivo : {})}} onClick={() => agregarAlCarrito(art)} aria-label={`Agregar ${art.nombre}`}>
+                  <button key={art.id} style={{...S.rapidoBtn, ...(enCarrito ? S.rapidoBtnActivo : {})}} onClick={() => tocarArticulo(art)} aria-label={`Agregar ${art.nombre}`}>
                     {art.foto ? <img src={art.foto} alt="" style={S.rapidoFoto} onError={e => e.target.style.display='none'} /> : <div style={S.rapidoFotoPH}>📦</div>}
                     <span style={S.rapidoNombre}>{art.nombre}</span>
                     <span style={S.rapidoPrecio}>${art.precioUnitario.toLocaleString('es-AR')}</span>
@@ -721,10 +746,10 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
         )}
         <div style={isMobile ? S.scrollListMobile : S.scrollList}>
           {articulosFiltrados.map(art => {
-            const stock = stockMap[art.id]
+            const stock = tallesDe[art.id]?.length ? tallesDe[art.id].reduce((t, v) => t + (Number(stockMap[v.id]) || 0), 0) : stockMap[art.id]   // modelo por talle: suma de sus talles
             const promo = ((promoVigente || ALFAJORES_PROMO.has(art.id)) ? badgePromo(art.id, cantLlavCarrito) : null) || promoDeArticulo[art.id] || null
             return (
-              <button key={art.id} style={isMobile ? S.artRowMobile : S.artRow} onClick={() => agregarAlCarrito(art)}>
+              <button key={art.id} style={isMobile ? S.artRowMobile : S.artRow} onClick={() => tocarArticulo(art)}>
                 {art.foto
                   ? <img src={art.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e => e.target.style.display='none'} />
                   : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>
@@ -733,7 +758,10 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                   <div style={isMobile ? S.artNombreMobile : S.artNombre}>{art.nombre}</div>
                   <div style={{display:'flex', alignItems:'center', gap:6, flexWrap:'wrap'}}>
                     <div style={S.artSku}>{art.id}</div>
-                    {stock !== undefined && (
+                    {tallesDe[art.id]?.length > 0 && (
+                      <span style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:12, color:'#60a5fa', background:'rgba(96,165,250,0.12)', borderRadius:4, padding:'1px 6px' }}>talles {tallesDe[art.id].map(v => v.id.split('-').pop()).join(' · ')}</span>
+                    )}
+                    {stock !== undefined && !tallesDe[art.id]?.length && (
                       <span style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13,
                         color: stock <= 0 ? '#ef4444' : stock <= 3 ? '#f59e0b' : '#22c55e',
                         background: stock <= 0 ? 'rgba(239,68,68,0.1)' : stock <= 3 ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
@@ -1142,6 +1170,10 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       )}
 
       {scannerAbierto && <BarcodeScanner onDetected={handleScan} onClose={()=>setScannerAbierto(false)} />}
+      {eligiendoTalle && (
+        <ElegirTalle padre={eligiendoTalle} variantes={tallesDe[eligiendoTalle.id] || []} stockMap={stockMap}
+          onElegir={v => { agregarAlCarrito(v); setEligiendoTalle(null) }} onCerrar={() => setEligiendoTalle(null)} />
+      )}
     </div>
   )
 }

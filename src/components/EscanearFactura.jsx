@@ -8,6 +8,7 @@ import { parseMonto as parseArs } from '../lib/montos.js'
 import { getMemoriaFacturas, guardarMemoriaFacturas, registrarPagosLote, editarArticulo, coincideCodigoProv } from '../api/sheets.js'
 import { buscarArticulo, revisarTotal, normalizar, similitud, PROVEEDORES, leerQrArca, fechaDe, detectarProveedor } from '../lib/facturas.js'
 import ModalArticulo from './ModalArticulo.jsx'
+import { variantesPorPadre } from '../lib/talles.js'
 import BarcodeScanner from './BarcodeScanner.jsx'
 
 const fmt$ = n => (n == null || Number.isNaN(n)) ? '—' : '$' + (Math.round(n * 100) / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })
@@ -121,6 +122,10 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
     if (vista.incompletos) { setError('Hay renglones sin cantidad o sin precio'); return }
     const primeroSinArt = renglones.findIndex(r => r.incluir && !r.articuloId)
     if (primeroSinArt >= 0) { setCreando(primeroSinArt); return } // abre la ventana de artículo nuevo
+    // Prendas separadas por talle: el stock va por talle, así que no se pueden cargar al modelo desde la factura
+    const conTalles = variantesPorPadre(arts)
+    const prenda = renglones.find(r => r.incluir && conTalles[r.articuloId]?.length)
+    if (prenda) { setError(`${artDe(prenda.articuloId)?.nombre || prenda.articuloId} va por talle: sacala de la factura (destildala) y cargala con "+ Nuevo" en Pagos, donde se reparte por talle.`); return }
     if (vista.aRevisar && !forzar) { setConfirmarRevisar(true); return }
     setConfirmarRevisar(false); setError(''); setPaso('guardando')
     try {

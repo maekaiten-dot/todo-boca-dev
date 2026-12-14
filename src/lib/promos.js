@@ -1,4 +1,5 @@
 // src/lib/promos.js
+import { padreDe } from './talles.js'
 // Promos configurables desde la solapa Promos (hoja PROMOS). Se usan igual en el carrito
 // (NuevaVenta) y al guardar la venta (registrarVenta), así lo cobrado coincide con lo mostrado.
 //
@@ -21,7 +22,8 @@ export const PROMOS_FIJAS = [
   { id: 'FIJA-ALFAJORES', nombre: 'Alfajores: 6 combinados a $13.000', detalle: 'Alfajores Maradona, Boca GOAT y el tercero de la promo' },
 ]
 
-const clave = i => String(i.articulo || i.id || '').trim()
+// Un talle (TB01143-L) entra en las promos de su modelo
+const clave = i => padreDe(String(i.articulo || i.id || '').trim())
 const diaAR = (ms = Date.now()) => {
   const [d, m, a] = new Date(ms).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/').map(Number)
   return a * 10000 + m * 100 + d

@@ -2,12 +2,15 @@
 // Cuentas del aviso de novedades (sin pantalla ni planilla): qué cambió en los artículos contra lo que
 // alguien ya vio, cómo se juntan los avisos de varias personas y qué pagos cargó el otro Admin.
 import { firmaPago } from '../api/sheets.js'
+import { esVariante, padreDe } from './talles.js'
 
 export const datoVisto = a => ({ p: a.precioUnitario, n: a.nombre })
-const numId = id => Number(String(id).replace(/\D/g, '')) || 0
+const numId = id => Number(String(padreDe(id)).replace(/\D/g, '')) || 0
 
 // arts: artículos activos de hoy; v: lo que ya vio ({ activos, inactivos }); alias: códigos unificados
-export function calcularCambiosArticulos(arts, v, alias = {}) {
+export function calcularCambiosArticulos(todos, v, alias = {}) {
+  // Los talles (TB01143-L) no avisan por separado: avisa su modelo (nuevo, precio, baja)
+  const arts = todos.filter(a => !esVariante(a.id))
   const idsActivos = new Set(arts.map(a => a.id))
   // Un código que nunca vio: si es más nuevo que el último que conoce (los TB son correlativos) es un
   // producto nuevo; si es más viejo, es uno que estaba inactivo y volvió a activarse
@@ -19,7 +22,7 @@ export function calcularCambiosArticulos(arts, v, alias = {}) {
     nuevos: arts.filter(a => !v.activos[a.id] && esNuevo(a)).map(a => ({ id: a.id, nombre: a.nombre, foto: a.foto, precio: a.precioUnitario })),
     reactivados: arts.filter(a => !v.activos[a.id] && !esNuevo(a)).map(a => ({ id: a.id, nombre: a.nombre, foto: a.foto, precio: a.precioUnitario })),
     // Un artículo unificado en otro no es una baja: se sigue vendiendo con el otro código
-    bajas: Object.entries(v.activos).filter(([id]) => !idsActivos.has(id) && !alias[id]).map(([id, d]) => ({ id, nombre: d.n, precio: d.p })),
+    bajas: Object.entries(v.activos).filter(([id]) => !idsActivos.has(id) && !alias[id] && !esVariante(id)).map(([id, d]) => ({ id, nombre: d.n, precio: d.p })),
   }
 }
 

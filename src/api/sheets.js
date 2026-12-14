@@ -3,6 +3,7 @@ import { NOTA_REGALO } from '../lib/regalos.js'
 import { parseMonto } from '../lib/montos.js'
 import { calcularPromosConfig, fijaPausada } from '../lib/promos.js'
 import { LOCAL } from '../config/local.js'
+import { idVariante, nombreVariante, talleDe, esVariante, padreDe, conTalles } from '../lib/talles.js'
 // Promos fijas por código (imanes, alfajores, llaveros/remeras/chombas, 2x1 XXXL): solo en los locales que las usan
 const PROMOS_FIJAS = LOCAL.promosFijas !== false
 const SHEET_ID = import.meta.env.VITE_SHEET_ID
@@ -152,8 +153,8 @@ const LLAVEROS_PROMO = new Set([
   'TB00855','TB00856','TB00865','TB00871','TB00879','TB01008','TB01012','TB01021',
   'TB01034','TB01039','TB01042','TB01064','TB01072','TB01079','TB01080','TB01081',
 ])
-const REMERAS_PROMO = new Set(['TB00708','TB00714'])
-const CHOMBAS_PROMO = new Set(['TB00969','TB00970'])
+const REMERAS_PROMO = conTalles(new Set(['TB00708','TB00714']))
+const CHOMBAS_PROMO = conTalles(new Set(['TB00969','TB00970']))
 
 // ── Combo Alfajores (sin vencimiento): 6 unidades combinadas = $13.000 ──────
 const ALFAJORES_PROMO = new Set(['TB01118','TB01117','TB01098'])
@@ -561,10 +562,10 @@ export async function corregirPosnetVenta({ idVenta, posnetNuevo, motivo, detall
 // Llevando 2 remeras XXXL de esta lista, pagás 1 (cada remera del par sale 50% off).
 // Las unidades impares van a precio de lista. La promo termina sola al llegar a 16 unidades vendidas
 // o al terminar el 31/12/2026 (hora de Argentina), lo que pase primero.
-export const REMERAS_XXXL = new Set([
+export const REMERAS_XXXL = conTalles(new Set([
   'TB00708','TB00714','TB00840','TB00845','TB00882','TB00961','TB00963',
   'TB01010','TB01023','TB01047','TB01113','TB01114','TB01142',
-])
+]))
 export const PROMO_XXXL_TOPE = 16
 export const PROMO_XXXL_VENCE = new Date('2027-01-01T03:00:00.000Z') // 31/12/2026 23:59:59 ART
 
@@ -1245,7 +1246,7 @@ export async function armarReenvioAvisos(horas, articulos) {
   const arts = Object.fromEntries(articulos.filter(a => String(a.disponibilidad || 'ACTIVO').toUpperCase() === 'ACTIVO').map(a => [a.id, a]))
   const nuevos = [], precios = []
   for (const [id, filas] of Object.entries(porId)) {
-    const a = arts[id]; if (!a) continue
+    const a = arts[id]; if (!a || esVariante(id)) continue   // los talles avisan con su modelo
     const precioHoy = parsePrecio(a.precioUnitario)
     filas.forEach((f, i) => {
       if (!f.desde || ms(f.desde) < desde) return
@@ -1807,6 +1808,96 @@ export async function anularIngreso(rowNum, idIngreso, empleado = '') {
   await registrarLog({ accion:'INGRESO_ANULADO', detalle:`Ingreso ${idIngreso} anulado`, idReferencia:idIngreso, empleado, resultado:'OK' })
 }
 
+// ── Prendas por talle (ver src/lib/talles.js) ────────────────────────────────
+// Crea los talles de un modelo como artículos nuevos (TB01143-S, TB01143-M…), con el precio, el
+// costo, la foto y el tipo del modelo, y el mismo GRUPO (si el modelo no tenía, el grupo pasa a ser
+// su nombre: así en Rotación por grupo se ven juntos). Se escriben todos de una vez.
+export async function crearTalles(padre, talles, empleado = '') {
+  if (!padre?.rowNum || !padre.id || esVariante(padre.id)) throw new Error('Elegí el modelo (no un talle)')
+  const data = await sheetsGet('ARTICULOS!A:A')
+  const rows = data.values || []
+  const ids = new Set(rows.map(r => String(r[0] || '').trim()))
+  const prev = await sheetsGet(`ARTICULOS!A${padre.rowNum}`)
+  if (String((prev.values || [])[0]?.[0] || '').trim() !== padre.id) throw new Error('La planilla cambió: recargá Arts. y probá de nuevo')
+  const grupo = String(padre.grupo || '').trim() || String(padre.nombre || '').trim()
+  const arts = talles.map(t => ({
+    id: idVariante(padre.id, t), nombre: nombreVariante(padre.nombre, t), stockInicial: '0', info: '', disponibilidad: 'ACTIVO',
+    foto: padre.foto || '', precioUnitario: padre.precioUnitario, costoUnitario: padre.costoUnitario,
+    cantidadReponer: '0', stockCierre: '0', stockActual: '0', grupo,
+  })).filter(a => !ids.has(a.id))
+  if (!arts.length) return []
+  await asegurarColumnaGrupo()
+  if (!String(padre.grupo || '').trim()) await sheetsUpdate(`ARTICULOS!L${padre.rowNum}`, [[grupo]])
+  let ultima = 1
+  rows.forEach((r, i) => { if (String(r[0] || '').trim().startsWith('TB')) ultima = i + 1 })
+  const desde = ultima + 1, hasta = ultima + arts.length
+  await asegurarFilas('ARTICULOS', hasta + 1)
+  await sheetsUpdate(`ARTICULOS!A${desde}:L${hasta}`, arts.map(filaArticulo))
+  if (padre.tipoManual) { try { await sheetsUpdate(`ARTICULOS!O${desde}:O${hasta}`, arts.map(() => [padre.tipoManual])) } catch (e) { console.warn(e) } }
+  arts.forEach(a => marcarArticuloVisto(a))
+  await registrarLog({ accion: 'TALLES_CREADOS', detalle: `${padre.id} · ${arts.map(a => talleDe(a.id)).join(', ')}`, idReferencia: padre.id, empleado, resultado: 'OK' })
+  await historicoSeguro(async () => {
+    await asegurarFormatoHistorico()
+    const fila = await proximaFilaHist()
+    await asegurarFilas(HOJA_HIST, fila + arts.length + 1)
+    const f = fechaHoraHist()
+    await sheetsUpdate(`${HOJA_HIST}!A${fila}:H${fila + arts.length - 1}`, arts.map(a => [a.id, a.nombre, f, '', parsePrecio(a.precioUnitario), parsePrecio(a.costoUnitario), '', '']))
+  }, padre.id, empleado)
+  return arts
+}
+
+// Conteo por talle: un conteo de cada talle que se contó y, si el modelo todavía tenía stock propio
+// (de antes de separarlo), un conteo en 0 del modelo marcado "Pasado a talles": esas unidades ahora
+// están en los talles, no se perdieron (no se anota diferencia ni valor).
+// conteos: [{ art, cantidad }]
+export async function contarTalles(padre, conteos, empleado = '') {
+  const lista = conteos.filter(c => c.art && c.cantidad !== '' && c.cantidad != null && Number.isFinite(Number(c.cantidad)))
+  if (!lista.length) return { guardados: 0 }
+  await asegurarHojaMovimientos()
+  const datos = await getDatosStock()
+  const dt = getArgentinaDate()
+  const usados = [...datos.movimientos]
+  const nuevoId = () => { const id = nuevoIdMovimiento(dt, usados); usados.push({ id }); return id }
+  const filas = []
+  const stockDe = arts => calcularStockDesdeDatos(arts, datos)
+  for (const { art, cantidad } of lista) {
+    const contado = Math.max(0, Math.round(Number(cantidad)))
+    const inicial = !datos.movimientos.some(m => !m.anulado && m.tipo === 'CONTEO' && m.articuloId === art.id)
+    const esperado = inicial ? '' : stockDe([art])[art.id].stock
+    const dif = inicial ? '' : contado - esperado
+    const costo = parsePrecio(art.costoUnitario)
+    filas.push([nuevoId(), `'${dt.fecha}`, `'${dt.hora}`, 'CONTEO', art.id, art.nombre, contado, esperado, dif, costo, inicial ? '' : Math.round(dif * costo), '', empleado, 'FALSE', inicial ? 'Conteo inicial por talle' : 'Conteo por talle'])
+  }
+  const stPadre = stockDe([padre])[padre.id]?.stock || 0
+  if (stPadre !== 0) filas.push([nuevoId(), `'${dt.fecha}`, `'${dt.hora}`, 'CONTEO', padre.id, padre.nombre, 0, '', '', parsePrecio(padre.costoUnitario), '', '', empleado, 'FALSE', `Pasado a talles (tenía ${stPadre} u. sin talle)`])
+  await sheetsAppend(`${HOJA_MOV}!A1`, filas)
+  await registrarLog({ accion: 'STOCK_CONTEO_TALLES', detalle: `${padre.id} · ${lista.map(c => `${talleDe(c.art.id)}:${Math.round(Number(c.cantidad))}`).join(' ')}${stPadre ? ` · modelo ${stPadre} → 0` : ''}`, idReferencia: padre.id, empleado, resultado: 'OK' })
+  return { guardados: lista.length, padreEnCero: stPadre !== 0 ? stPadre : 0 }
+}
+
+// Al editar el modelo, sus talles copian el nombre (con su talle), la foto, el precio, el costo y el
+// grupo. El cambio de precio o costo de cada talle queda en el histórico, como cualquier artículo.
+export async function actualizarTallesDesdeModelo(padre, variantes, empleado = '') {
+  if (!variantes?.length) return 0
+  const cambios = []
+  for (const v of variantes) {
+    if (!v.rowNum) continue
+    const t = talleDe(v.id)
+    cambios.push({ range: `ARTICULOS!B${v.rowNum}`, values: [[nombreVariante(padre.nombre, t)]] })
+    cambios.push({ range: `ARTICULOS!F${v.rowNum}:H${v.rowNum}`, values: [[padre.foto || '', parseMonto(padre.precioUnitario), parseMonto(padre.costoUnitario)]] })
+    if (padre.grupo !== undefined) cambios.push({ range: `ARTICULOS!L${v.rowNum}`, values: [[String(padre.grupo || '').trim()]] })
+    // Si el modelo pasa a INACTIVO (o vuelve a ACTIVO), sus talles también
+    if (padre.disponibilidad && String(padre.disponibilidad).toUpperCase() !== String(v.disponibilidad || '').toUpperCase()) cambios.push({ range: `ARTICULOS!E${v.rowNum}`, values: [[String(padre.disponibilidad).toUpperCase()]] })
+  }
+  await sheetsBatchUpdate(cambios)
+  for (const v of variantes) {
+    marcarArticuloVisto({ ...v, nombre: nombreVariante(padre.nombre, talleDe(v.id)), precioUnitario: padre.precioUnitario })
+    await historicoSeguro(() => registrarCambioPrecioCosto({ id: v.id, nombre: nombreVariante(padre.nombre, talleDe(v.id)), precioAnterior: v.precioUnitario, costoAnterior: v.costoUnitario, precioNuevo: padre.precioUnitario, costoNuevo: padre.costoUnitario, quien: empleado }), v.id, empleado)
+  }
+  await registrarLog({ accion: 'TALLES_ACTUALIZADOS', detalle: `${padre.id} → ${variantes.length} talles · $${padre.precioUnitario}`, idReferencia: padre.id, empleado, resultado: 'OK' })
+  return variantes.length
+}
+
 // ── Stock: conteos, bajas y cálculo ──────────────────────────────────────────
 // El último CONTEO de cada artículo es su punto de partida (con fecha y hora). Desde ahí:
 //   stock = contado + ingresos posteriores − ventas posteriores − bajas posteriores
@@ -2014,7 +2105,9 @@ export function armarListaConteoDelDia(articulos, estadoStock, clases, ahoraMs =
     const dias = (inicioHoy - ultimoAntesDeHoy) / 86400000
     return dias / FRECUENCIA_CONTEO[clases[a.id] || 'C'] + (negativo ? 0.5 : 0)
   }
-  const todos = articulos.map(a => ({ a, p: prioridad(a) }))
+  // Un modelo separado por talle no se cuenta: se cuentan sus talles
+  const padres = new Set(articulos.filter(a => esVariante(a.id)).map(a => padreDe(a.id)))
+  const todos = articulos.filter(a => !padres.has(a.id)).map(a => ({ a, p: prioridad(a) }))
   todos.sort((x, y) => y.p - x.p || x.a.nombre.localeCompare(y.a.nombre))
   const base = Math.min(cantidad, todos.filter(x => x.p >= 1).length)
   return todos.slice(0, base + tandasExtra * cantidad).map((x, i) => ({ ...x.a, contadoHoy: (estadoStock[x.a.id]?.ultimoConteoMs || 0) >= inicioHoy, tandaExtra: i >= base }))
@@ -3325,6 +3418,7 @@ export async function registrarDecisionStock(item, decision, empleado = '') {
   if (sinStock) {
     const art = (await getArticulosAdmin()).find(a => a.id === item.id)
     if (art) await toggleDisponibilidad(art.rowNum, art.id, 'INACTIVO', empleado, art)
+    if (art) await toggleTallesDe(art.id, 'INACTIVO', empleado)
   }
   await registrarLog({ accion: 'AVISO_STOCK', detalle: `${item.id} · ${item.nombre} · ${decision} (${item.nivel}, alcanzaba ${Math.round(item.dias)} d)`, idReferencia: item.id, empleado, resultado: 'OK' })
 }
@@ -3335,6 +3429,12 @@ export async function cerrarDecisionesStock(lista) {
   await sheetsBatchUpdate(lista.map(({ d, motivo }) => ({ range: `'${HOJA_AVISOS_STOCK}'!K${d.fila}:L${d.fila}`, values: [['CERRADA', `'${dt.fecha} ${dt.hora.slice(0, 5)} · ${motivo}`]] })))
 }
 
+// Un modelo separado por talle que pasa a INACTIVO / ACTIVO arrastra a sus talles
+async function toggleTallesDe(padreId, valor, empleado, arts = null) {
+  const lista = (arts || await getArticulosAdmin()).filter(a => esVariante(a.id) && padreDe(a.id) === padreId && String(a.disponibilidad).toUpperCase() !== valor)
+  for (const v of lista) await toggleDisponibilidad(v.rowNum, v.id, valor, empleado, v)
+}
+
 // "No vamos a comprar más" y se quedó sin stock: pasa a INACTIVO (y se anota en M)
 export async function inactivarArticulosStock(decisiones) {
   if (!decisiones.length) return
@@ -3342,6 +3442,7 @@ export async function inactivarArticulosStock(decisiones) {
   for (const d of decisiones) {
     const art = arts.find(a => a.id === d.articuloId)
     if (art && String(art.disponibilidad).toUpperCase() !== 'INACTIVO') await toggleDisponibilidad(art.rowNum, art.id, 'INACTIVO', 'Automático (sin stock, no se compra más)', art)
+    if (art) await toggleTallesDe(art.id, 'INACTIVO', 'Automático (sin stock, no se compra más)', arts)
     await sheetsUpdate(`'${HOJA_AVISOS_STOCK}'!M${d.fila}`, [[`'${dt.fecha}`]])
   }
 }
@@ -3353,6 +3454,7 @@ export async function reactivarArticulosStock(decisiones, empleado = '') {
   for (const d of decisiones) {
     const art = arts.find(a => a.id === d.articuloId)
     if (art && String(art.disponibilidad).toUpperCase() !== 'ACTIVO') await toggleDisponibilidad(art.rowNum, art.id, 'ACTIVO', empleado || 'Automático (entró mercadería)', art)
+    if (art) await toggleTallesDe(art.id, 'ACTIVO', empleado || 'Automático (entró mercadería)', arts)
   }
 }
 

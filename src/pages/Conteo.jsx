@@ -5,6 +5,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import ModalArticulo from '../components/ModalArticulo.jsx'
+import { variantesPorPadre, esVariante } from '../lib/talles.js'
 import { getArticulosAdmin, coincideCodigoProv,
   getEstadoStock, registrarConteo, registrarBaja, anularMovimientoStock,
   armarListaConteoDelDia, MOTIVOS_BAJA, FRECUENCIA_CONTEO, ARTICULOS_POR_DIA,
@@ -99,8 +100,10 @@ function ItemConteo({ art, info, clase, onGuardar, guardando, recuento, resultad
   )
 }
 
-export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '', esAdmin = false, onActualizado, onArticuloEditado, stockMap = {} }) {
+export default function Conteo({ articulos: articulosTodos = [], usuarios = [], perfilNombre = '', esAdmin = false, onActualizado, onArticuloEditado, stockMap = {} }) {
   // Editar un artículo sin foto (mismo formulario que en la solapa Artículos)
+  // Prendas separadas por talle: se cuentan (y se dan de baja) por talle; el modelo no aparece
+  const articulos = useMemo(() => { const conT = variantesPorPadre(articulosTodos); return articulosTodos.filter(a => !conT[a.id]?.length) }, [articulosTodos])
   const [editArt, setEditArt] = useState(null)   // { form, art, todos }
   const [abriendoArt, setAbriendoArt] = useState('')
   async function abrirEditarArticulo(id) {
@@ -292,8 +295,9 @@ export default function Conteo({ articulos = [], usuarios = [], perfilNombre = '
   const exactitud = conteosCuenta.length ? Math.round(conteosCuenta.filter(m => m.diferencia === 0).length / conteosCuenta.length * 100) : null
 
   // Artículos sin foto (Admin): primero los que tienen stock, por nombre
-  const sinFoto = useMemo(() => articulos.filter(a => !String(a.foto || '').trim())
-    .sort((x, y) => ((estado[y.id]?.stock || 0) > 0) - ((estado[x.id]?.stock || 0) > 0) || String(x.nombre).localeCompare(String(y.nombre), 'es')), [articulos, datos])
+  // (los talles copian la foto del modelo: se lista el modelo, no cada talle)
+  const sinFoto = useMemo(() => articulosTodos.filter(a => !esVariante(a.id) && !String(a.foto || '').trim())
+    .sort((x, y) => ((estado[y.id]?.stock || 0) > 0) - ((estado[x.id]?.stock || 0) > 0) || String(x.nombre).localeCompare(String(y.nombre), 'es')), [articulosTodos, datos])
   const modos = [
     { id: 'hoy', label: `Hoy${datos ? ` (${pendientesHoy})` : ''}` },
     { id: 'sincontar', label: `Sin contar${datos ? ` (${sinContar.length})` : ''}` },

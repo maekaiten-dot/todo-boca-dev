@@ -1,13 +1,14 @@
 // src/pages/Pagos.jsx
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
-import { anotarCorreccionPago, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte } from '../api/sheets.js'
+import { anotarCorreccionPago, actualizarTallesDesdeModelo, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte } from '../api/sheets.js'
 import { nombreContraparte } from '../lib/reporteCuenta.js'
 import ReporteCuenta from '../components/ReporteCuenta.jsx'
 import FotoArticulo from '../components/FotoArticulo.jsx'
 import CobrarModal, { DEUDOR_POR_DEFECTO } from '../components/CobrarModal.jsx'
 import MotivoCorreccion, { faltaMotivo } from '../components/MotivoCorreccion.jsx'
 import CompraModal, { armarCompras, textoRenglones } from '../components/CompraModal.jsx'
+import { variantesPorPadre, talleDe } from '../lib/talles.js'
 import PagarModal from '../components/PagarModal.jsx'
 import PagosPorMes from '../components/PagosPorMes.jsx'
 import DeudasPorMes, { saldoPago } from '../components/DeudasPorMes.jsx'
@@ -182,7 +183,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   function seleccionarArticulo(art) {
     const anteriores = proveedoresDe(art.id)
     // Si todavía no se escribió el proveedor, se propone el último al que se le compró este producto
+    const conTalles = !editando && (variantesPorPadre(articulos)[art.id] || []).length > 0
     setForm(f => ({...f, articuloId: art.id, articuloNombre: art.nombre, articuloFoto: art.foto, costoUnitario: String(parseMonto(art.costoUnitario)),
+      cantTalles: {}, ...(conTalles ? { cantidad: '0' } : {}),
       proveedor: f.proveedor.trim() ? f.proveedor : (anteriores[0] || '')}))
     setArtBusqueda('')
   }
@@ -216,11 +219,16 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         if (costoArtNuevo != null) { nuevo.costoUnitario = String(costoArtNuevo); cambiosArt.push(`costo $${costoArtNuevo.toLocaleString('es-AR')}${modoCosto === 'promedio' ? ` (promedio de ${stockArt} en stock a $${Math.round(cuArt).toLocaleString('es-AR')} y ${cantForm} a $${cuForm.toLocaleString('es-AR')})` : ''}`) }
         if (precioNuevoOk) { nuevo.precioUnitario = String(precioNuevoNum); cambiosArt.push(`precio $${precioNuevoNum.toLocaleString('es-AR')}`) }
         await editarArticulo(artSel.rowNum, nuevo, form.empleado || empleado)
+        if (porTalle) await actualizarTallesDesdeModelo(nuevo, tallesSel, form.empleado || empleado)   // los talles copian costo y precio
       }
       // Código que usa el proveedor para este producto: se guarda en el renglón (columna V) y queda
       // asociado al artículo para buscarlo o escanearlo después. Vacío: el que ya se conocía.
       const codTipeado = esMerc ? String(form.codigoProveedor || '').trim() : ''
       const codigoProveedor = esMerc ? codTipeado || codigoDelProveedor(form.articuloId, form.proveedor) : ''
+      if (esMerc && porTalle && !editando) {
+        const cants = tallesSel.map(v => ({ v, n: Math.max(0, Math.round(Number(form.cantTalles?.[v.id]) || 0)) })).filter(x => x.n > 0)
+        if (!cants.length) { showToast('Poné cuántas entraron de cada talle', 'error'); setSaving(false); return }
+      }
       if (codTipeado && form.proveedor.trim()) await agregarCodigoProveedor({ proveedor: form.proveedor, codigo: codTipeado, articuloId: form.articuloId, descripcion: form.articuloNombre, quien: editor })
       const notaArt = cambiosArt.length ? ` · artículo actualizado (${cambiosArt.join(', ')})` : ''
       if (editando) {
@@ -243,6 +251,22 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         }
         showToast(`Pago actualizado${notaIngreso || ''}${notaArt}`, 'success', notaIngreso || notaArt ? 6000 : 3000)
       } else {
+        if (esMerc && porTalle) {
+          // Un renglón por talle, en la misma compra; lo ya pagado se reparte según la cantidad
+          const cants = tallesSel.map(v => ({ v, n: Math.max(0, Math.round(Number(form.cantTalles?.[v.id]) || 0)) })).filter(x => x.n > 0)
+          const total = cants.reduce((s, x) => s + x.n, 0), pagadoTot = parseMonto(form.montoPagado)
+          const compraT = compra || await generarIdCompra()
+          for (const { v, n } of cants) {
+            await registrarPago({ ...form, articuloId: v.id, articuloNombre: v.nombre, cantidad: String(n),
+              montoPagado: pagadoTot > 0 ? String(Math.round(pagadoTot * n / total * 100) / 100) : form.montoPagado,
+              codigoProveedor, pagado: pagadoFinal, ...datosGasto, compra: compraT, comprobante })
+          }
+          showToast(`Mercadería cargada por talle (${cants.map(x => `${talleDe(x.v.id)}: ${x.n}`).join(', ')}) · compra ${compraT}${notaArt}`, 'success', 6000)
+          if (otro) { setForm(f => ({ ...FORM_VACIO, tipo: 'MERCADERÍA', empleado: f.empleado, proveedor: f.proveedor, fechaIngreso: f.fechaIngreso, fechaPago: f.fechaPago, compraSel: compraT, comprobante: f.comprobante })); setArtBusqueda('') }
+          else setModalAbierto(false)
+          await cargar()
+          return
+        }
         await registrarPago({ ...form, codigoProveedor, pagado: pagadoFinal, ...datosGasto, compra, comprobante })
         showToast(`${otro ? `Guardado en ${compra}: cargá el siguiente producto` : `Pago registrado${compra ? ` · compra ${compra}` : ''}`}${notaArt}`, 'success', notaArt ? 6000 : 3000)
       }
@@ -415,7 +439,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const cambiaCosto = !!artSel && cuForm > 0 && Math.abs(cuForm - cuArt) >= 1
   // Costo promedio: lo que hay en stock a su costo actual + lo que entra a su costo nuevo, dividido el total.
   // (en una edición el stock ya incluye este ingreso, así que solo se ofrece al cargar un pago nuevo)
-  const stockArt = artSel ? Math.max(0, Number(stockMap[artSel.id]) || 0) : 0
+  // Prenda separada por talle: al cargar mercadería se reparte la cantidad entre los talles (un renglón por talle)
+  const tallesSel = artSel && !editando ? (variantesPorPadre(articulos)[artSel.id] || []) : []
+  const porTalle = tallesSel.length > 0
+  const stockArt = artSel ? Math.max(0, porTalle ? tallesSel.reduce((s, v) => s + (Number(stockMap[v.id]) || 0), 0) : Number(stockMap[artSel.id]) || 0) : 0
   const cantForm = Math.max(0, Number(form.cantidad) || 0)
   const cuPromedio = cambiaCosto && !editando && stockArt > 0 && cantForm > 0 ? Math.round((stockArt * cuArt + cantForm * cuForm) / (stockArt + cantForm)) : null
   // Qué hacer con el costo del artículo: 'promedio' (si se puede) · 'nuevo' · 'no'
@@ -822,6 +849,21 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Cantidad y costo (solo MERCADERÍA) */}
               {form.tipo === 'MERCADERÍA' && (
                 <div style={S.fieldRow}>
+                  {porTalle ? (
+                  <div style={S.fieldGroup}>
+                    <label style={S.label}>CANTIDAD POR TALLE · total {form.cantidad || 0}</label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {tallesSel.map(v => (
+                        <label key={v.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--text)' }}>
+                          {talleDe(v.id)}
+                          <input style={{ ...S.qtyInput, width: 54, border: '1.5px solid var(--border)', borderRadius: 8 }} type="text" inputMode="numeric" aria-label={`Talle ${talleDe(v.id)}`}
+                            value={form.cantTalles?.[v.id] || ''} placeholder="0"
+                            onChange={e => setForm(f => { const ct = { ...(f.cantTalles || {}), [v.id]: e.target.value.replace(/\D/g, '') }; return { ...f, cantTalles: ct, cantidad: String(Object.values(ct).reduce((s, x) => s + (Number(x) || 0), 0)) } })} />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  ) : (
                   <div style={S.fieldGroup}>
                     <label style={S.label}>CANTIDAD</label>
                     <div style={S.qtyWrap}>
@@ -830,6 +872,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       <button style={S.qtyBtn} onClick={() => setForm(f => ({...f, cantidad: String(Number(f.cantidad)+1)}))}>+</button>
                     </div>
                   </div>
+                  )}
                   <div style={S.fieldGroup}>
                     <label style={S.label}>COSTO UNITARIO</label>
                     <input style={S.input} type="text" inputMode="numeric" value={form.costoUnitario} onChange={e => setForm(f => ({...f, costoUnitario: e.target.value}))} />

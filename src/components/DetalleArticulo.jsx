@@ -7,13 +7,14 @@ import { parseMonto as numArs } from '../lib/montos.js'
 import { getHistoricoVentas, codigosDeArticulo, esCostoEstimado } from '../api/sheets.js'
 import { NOMBRE_TIPO, cortesDePrecio, tipoAutomatico } from '../lib/tiposProducto.js'
 import { LOCAL } from '../config/local.js'
+import { variantesPorPadre, esVariante, padreDe, talleDe } from '../lib/talles.js'
 
 const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const G = LOCAL.barraGrande ? 1.2 : 1   // Mitad de cuadra: letra más grande
 const px = n => Math.round(n * G)
 const MAX_GRUPO = 8   // modelos del grupo que se ven sin tocar "Ver los que faltan"
 
-export default function DetalleArticulo({ art, articulos = [], stockMap = {}, stockContado = {}, esAdmin = false, puedeEditar = false, onCerrar, onEditar, onDesglose }) {
+export default function DetalleArticulo({ art, articulos = [], stockMap = {}, stockContado = {}, esAdmin = false, puedeEditar = false, onCerrar, onEditar, onDesglose, onTalles }) {
   const [fotoMal, setFotoMal] = useState(false)
   const [verTodoGrupo, setVerTodoGrupo] = useState(false)
   // Tipo de producto automático (mismas cuentas que en Editar; las ventas ya están en memoria)
@@ -37,6 +38,8 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
   const unificados = articulos.filter(a => a.unificadoEn === art.id)
   const destino = art.unificadoEn ? articulos.find(a => a.id === art.unificadoEn) : null
   const codigos = esAdmin ? codigosDeArticulo(art.id) : []
+  const talles = useMemo(() => variantesPorPadre(articulos)[art.id] || [], [articulos, art.id])
+  const esTalle = esVariante(art.id)
   const colorStock = n => (n ?? 0) <= 0 ? '#ef4444' : n <= 3 ? '#f59e0b' : '#22c55e'
   const colorMargen = m => m < 0 ? '#ef4444' : m < 0.3 ? '#f59e0b' : '#22c55e'
 
@@ -78,6 +81,20 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
               nota={margen == null ? (precio > 0 ? 'falta el costo' : 'falta el precio') : `ganancia ${fmt$(precio - costo)} por unidad`} />}
           </div>
 
+          {talles.length > 0 && (
+            <Seccion titulo="STOCK POR TALLE">
+              <div style={S.talles}>
+                {talles.map(v => (
+                  <div key={v.id} style={S.talleCaja}>
+                    <div style={S.talleTxt}>{talleDe(v.id)}</div>
+                    <div style={{ ...S.filaStock, color: colorStock(stockMap[v.id]) }}>{stockMap[v.id] ?? '—'}</div>
+                  </div>
+                ))}
+              </div>
+            </Seccion>
+          )}
+          {esTalle && <div style={S.aviso}>Talle {talleDe(art.id)} del modelo <b>{padreDe(art.id)}</b>. El precio, el costo y la foto se cambian desde el modelo.</div>}
+
           {art.info && <Seccion titulo="INFO"><div style={S.texto}>{art.info}</div></Seccion>}
 
           {art.grupo && (
@@ -118,6 +135,7 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
 
         <div style={S.footer}>
           <button style={S.btnCerrar} onClick={onCerrar}>Cerrar</button>
+          {esAdmin && onTalles && !esTalle && !art.unificadoEn && <button style={S.btnTalles} onClick={() => onTalles(art)}>👕 Talles</button>}
           {puedeEditar && <button style={S.btnEditar} onClick={() => onEditar?.(art)}>✏️ Editar</button>}
         </div>
       </div>
@@ -175,5 +193,9 @@ const S = {
   filaStock: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(16) },
   footer: { display: 'flex', gap: 10, padding: '12px 20px 16px', borderTop: '1px solid var(--border)' },
   btnCerrar: { flex: 1, padding: px(12), background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
+  talles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6 },
+  talleCaja: { background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '6px 8px', textAlign: 'center' },
+  talleTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(18), color: 'var(--text)' },
+  btnTalles: { flex: 1, padding: px(12), background: 'none', border: '1.5px solid var(--accent)', borderRadius: 10, color: 'var(--accent-text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
   btnEditar: { flex: 2, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(17), cursor: 'pointer' },
 }

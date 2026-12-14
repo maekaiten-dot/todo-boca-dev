@@ -3,6 +3,7 @@
 // Se toman los DIAS días con más unidades vendidas de los últimos MESES meses (son los de partido)
 // y se cuentan las unidades de cada artículo en esos días. Solo artículos activos.
 import { esRegalo } from './regalos.js'
+import { padreDe } from './talles.js'
 const DIAS = 10
 const MESES = 4
 
@@ -18,7 +19,8 @@ export function calcularMasVendidos(ventas, articulos, n = 16, hoy = new Date())
     const d = diaDe(v.fecha); if (!d || d < desde) continue
     const x = (porDia[d] ||= { u: 0, arts: {} })
     x.u += v.cantidad
-    x.arts[v.articulo] = (x.arts[v.articulo] || 0) + v.cantidad
+    const id = padreDe(v.articulo)   // los talles suman a su modelo (al tocarlo se elige el talle)
+    x.arts[id] = (x.arts[id] || 0) + v.cantidad
   }
   const dias = Object.values(porDia).sort((a, b) => b.u - a.u).slice(0, DIAS)
   const tot = {}

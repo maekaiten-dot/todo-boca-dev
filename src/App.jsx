@@ -1,4 +1,5 @@
 // src/App.jsx
+import { aModelo } from './lib/talles.js'
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import NuevaVenta from './pages/NuevaVenta.jsx'
 import VentasDelDia from './pages/VentasDelDia.jsx'
@@ -542,10 +543,12 @@ export default function App() {
       const arts = articulosRef.current
       const [ventas, decisiones] = await Promise.all([getHistoricoVentas({ unificar: true }), getDecisionesStock()])
       const hayVigentes = decisiones.some(d => d.estado === 'VIGENTE')
-      const ultIngreso = hayVigentes ? ultimoIngresoPorArticulo(await getIngresos({ unificar: true })) : {}
-      const disp = await getDiasConStock(arts, map, hoyDiaAR()).catch(() => ({}))
-      const items = productosPorAgotarse({ ventas, articulos: arts, stockMap: map, disp })
-      const { avisos, cerrar, reactivar, inactivar } = cruzarDecisiones({ items, decisiones, ultIngreso, activos: new Set(arts.map(a => a.id)), stockMap: map })
+      const ingresosRaw = hayVigentes ? await getIngresos({ unificar: true }) : []
+      const dispRaw = await getDiasConStock(arts, map, hoyDiaAR()).catch(() => ({}))
+      const m = aModelo({ articulos: arts, ventas, stockMap: map, disp: dispRaw })   // prendas por talle: a nivel modelo
+      const items = productosPorAgotarse({ ventas: m.ventas, articulos: m.articulos, stockMap: m.stockMap, disp: m.disp })
+      const ultIngreso = hayVigentes ? ultimoIngresoPorArticulo(aModelo({ articulos: arts, ingresos: ingresosRaw }).ingresos) : {}
+      const { avisos, cerrar, reactivar, inactivar } = cruzarDecisiones({ items, decisiones, ultIngreso, activos: new Set(m.articulos.map(a => a.id)), stockMap: m.stockMap })
       setAvisosStock(avisos)
       if (cerrar.length) await cerrarDecisionesStock(cerrar)
       if (reactivar.length || inactivar.length) {

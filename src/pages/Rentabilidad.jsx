@@ -6,6 +6,7 @@ import { LOCAL } from '../config/local.js'
 import { resultadoDelPeriodo } from '../lib/resultado.js'
 import { hoyDia, diaDe } from '../lib/reposicion.js'
 import ResultadoPeriodo from '../components/ResultadoPeriodo.jsx'
+import { aModelo } from '../lib/talles.js'
 import { calcularRentabilidad, agruparRentabilidad, sumarRentabilidad, clasificarGmroi } from '../lib/rentabilidad.js'
 
 const $ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
@@ -36,7 +37,12 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
   }
   useEffect(() => { cargar() }, [])
 
-  const { items } = useMemo(() => datos ? calcularRentabilidad({ ...datos, articulos, stockMap, dias }) : { items: [] }, [datos, articulos, stockMap, dias])
+  // Prendas por talle: a nivel modelo (ventas, ingresos y stock de los talles cuentan al modelo)
+  const { items } = useMemo(() => {
+    if (!datos) return { items: [] }
+    const m = aModelo({ articulos, ventas: datos.ventas, ingresos: datos.ingresos, stockMap })
+    return calcularRentabilidad({ ...datos, ventas: m.ventas, ingresos: m.ingresos || datos.ingresos, articulos: m.articulos, stockMap: m.stockMap, dias })
+  }, [datos, articulos, stockMap, dias])
   const total = useMemo(() => sumarRentabilidad(items, dias), [items, dias])
   // Ganancia y caja del período (solo la Esquina: necesita gastos fijos y regalías cargados en Pagos)
   const resultado = useMemo(() => {

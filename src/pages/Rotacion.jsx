@@ -1,6 +1,8 @@
 // src/pages/Rotacion.jsx
 // Rotación de artículos: más vendidos en 30/60/90/365 días, ritmo semanal y
 // reposición sugerida según el stock calculado. Solo para Admin (lo controla App.jsx).
+import { aModelo, textoStockTalles } from '../lib/talles.js'
+import RotacionTalles from '../components/RotacionTalles.jsx'
 import { useState, useEffect, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
 import { getHistoricoVentas, getIngresos, getHistoricoPrecios, textoCodigosProv, getDiasConStock } from '../api/sheets.js'
@@ -233,9 +235,11 @@ function fechaDeDia(dia) {
   return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`
 }
 
-export default function Rotacion({ articulos = [], stockMap = {} }) {
-  const [ventas, setVentas] = useState([])
-  const [ingresos, setIngresos] = useState([])
+export default function Rotacion({ articulos: articulosTodos = [], stockMap: stockMapTodos = {} }) {
+  const [ventasRaw, setVentas] = useState([])
+  const [ingresosRaw, setIngresos] = useState([])
+  // Prendas por talle: ritmo, stock y reposición a nivel modelo (debajo del nombre, el stock por talle)
+  const { articulos, ventas, ingresos, stockMap } = useMemo(() => aModelo({ articulos: articulosTodos, ventas: ventasRaw, ingresos: ingresosRaw, stockMap: stockMapTodos }), [articulosTodos, ventasRaw, ingresosRaw, stockMapTodos])
   const [historicoPrecios, setHistoricoPrecios] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -334,13 +338,14 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
   }, [lista, articulos, stockVista, metrica, top, llegadaNuevos, hoy, porGrupo, agr])
 
   // Días con stock de cada artículo (para el ritmo); por grupo, un día cuenta si algún modelo tenía
-  const [disp, setDisp] = useState({})
+  const [dispRaw, setDisp] = useState({})
   useEffect(() => {
-    if (!articulos.length || !Object.keys(stockMap).length) return
-    getDiasConStock(articulos, stockMap, hoyArgentina()).then(setDisp).catch(e => console.warn('No se pudieron calcular los días con stock', e))
-  }, [articulos, stockMap])
+    if (!articulosTodos.length || !Object.keys(stockMapTodos).length) return
+    getDiasConStock(articulosTodos, stockMapTodos, hoyArgentina()).then(setDisp).catch(e => console.warn('No se pudieron calcular los días con stock', e))
+  }, [articulosTodos, stockMapTodos])
+  const disp = useMemo(() => aModelo({ articulos: articulosTodos, disp: dispRaw }).disp || {}, [articulosTodos, dispRaw])
   const dispGrupo = useMemo(() => Object.fromEntries(Object.values(agr.grupos).map(g => [g.clave, dispDeGrupo(g.modelos, disp)])), [agr, disp])
-  const filasModelo = useMemo(() => armarFilas(rotModelo.lista, stockMap, disp), [rotModelo, stockMap, disp])
+  const filasModelo = useMemo(() => armarFilas(rotModelo.lista, stockMap, disp).map(r => { const t = textoStockTalles(r.id, articulosTodos, stockMapTodos); return t ? { ...r, tallesTxt: t } : r }), [rotModelo, stockMap, disp, articulosTodos, stockMapTodos])
   const filas = useMemo(() => {
     if (!porGrupo) return filasModelo
     const porId = Object.fromEntries(filasModelo.map(r => [r.id, r]))
@@ -440,9 +445,9 @@ export default function Rotacion({ articulos = [], stockMap = {} }) {
       </div>
 
       <div style={S.controls}>
-        <Segmento opciones={[{ v: 'rotacion', label: 'Rotación y reposición' }, { v: 'tipos', label: 'Tipos y precios' }]} valor={seccion} onChange={setSeccion} />
+        <Segmento opciones={[{ v: 'rotacion', label: 'Rotación y reposición' }, { v: 'talles', label: '👕 Por talle' }, { v: 'tipos', label: 'Tipos y precios' }]} valor={seccion} onChange={setSeccion} />
       </div>
-      {seccion === 'tipos' ? <TiposPrecio articulos={articulos} ventas={ventas} ingresos={ingresos} historico={historicoPrecios} hoy={hoy} vista={vista} onVista={setVista} stockMap={stockMap} /> : <>
+      {seccion === 'talles' ? <RotacionTalles articulos={articulosTodos} ventas={ventasRaw} ingresos={ingresosRaw} stockMap={stockMapTodos} hoy={hoy} /> : seccion === 'tipos' ? <TiposPrecio articulos={articulos} ventas={ventas} ingresos={ingresos} historico={historicoPrecios} hoy={hoy} vista={vista} onVista={setVista} stockMap={stockMap} /> : <>
       <div style={S.controls}>
         <Segmento opciones={METRICAS.map(m => ({ v: m.id, label: m.label }))} valor={metrica} onChange={setMetrica} />
         <Segmento opciones={TOPS.map(n => ({ v: n, label: `Top ${n}` }))} valor={top} onChange={setTop} />
@@ -630,6 +635,7 @@ function NombreFila({ r, abierto, modelo, extra, expandible }) {
       {modelo && <span style={{ color: 'var(--muted)' }}>└ </span>}
       {r.esGrupo && '🔗 '}{r.nombre}
       <div style={S.codigo}>{r.esGrupo ? `${r.nModelos} ${r.nModelos === 1 ? 'modelo' : 'modelos'}` : r.id}{extra}</div>
+      {r.tallesTxt && <div style={{ ...S.codigo, color: 'var(--accent-text)' }}>👕 {r.tallesTxt}</div>}
     </td>
   )
 }

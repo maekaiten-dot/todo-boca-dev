@@ -1,6 +1,7 @@
 // src/pages/Reposicion.jsx
 // Lista de reposición (solo Admin): qué pedir para que alcance hasta la próxima revisión más lo que
 // tarda en llegar el pedido. Cada X días (CONFIG) la app avisa a los admin que toca revisarla.
+import { aModelo } from '../lib/talles.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, getConfig, setConfig } from '../api/sheets.js'
 import { calcularReposicion, REPOSICION_DEFAULT, CLAVES_REPOSICION, hoyDia, diaDe, fechaDeDia, tocaRevisar } from '../lib/reposicion.js'
@@ -43,7 +44,12 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
   }
   useEffect(() => { cargar() }, [])
 
-  const { items, dias } = useMemo(() => datos ? calcularReposicion({ ...datos, articulos, stockMap, ...valores }) : { items: [], dias: 0 }, [datos, articulos, stockMap, valores])
+  // Prendas por talle: se reponen a nivel modelo (ventas e ingresos de los talles cuentan al modelo)
+  const { items, dias } = useMemo(() => {
+    if (!datos) return { items: [], dias: 0 }
+    const m = aModelo({ articulos, ventas: datos.ventas, ingresos: datos.ingresos, stockMap })
+    return calcularReposicion({ ...datos, ventas: m.ventas, ingresos: m.ingresos, articulos: m.articulos, stockMap: m.stockMap, ...valores })
+  }, [datos, articulos, stockMap, valores])
   const negativos = items.filter(i => i.negativo)
   const total = items.reduce((s, i) => s + i.pedir * i.ultimoCosto, 0)
   const hoy = hoyDia()

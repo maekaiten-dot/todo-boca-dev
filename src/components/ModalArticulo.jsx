@@ -3,7 +3,8 @@
 // (que la abre con el nombre y el costo leídos de la factura ya completos).
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
-import { generarIdArticulo, agregarArticulo, editarArticulo, getHistoricoVentas } from '../api/sheets.js'
+import { generarIdArticulo, agregarArticulo, editarArticulo, getHistoricoVentas, actualizarTallesDesdeModelo } from '../api/sheets.js'
+import { variantesPorPadre } from '../lib/talles.js'
 import HerramientasArticulo from './HerramientasArticulo.jsx'
 import CodigosProveedor from './CodigosProveedor.jsx'
 import { TIPOS, NOMBRE_TIPO, cortesDePrecio, tipoAutomatico } from '../lib/tiposProducto.js'
@@ -98,7 +99,12 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
     const existente = grupos.find(([n]) => n.toLowerCase() === g.toLowerCase())
     const datos = { ...form, grupo: existente ? existente[0] : g }
     try {
-      if (editando) await editarArticulo(editando.rowNum, datos, empleado)
+      if (editando) {
+        await editarArticulo(editando.rowNum, datos, empleado)
+        // Un modelo separado por talle: sus talles copian precio, costo, foto, nombre y grupo
+        const talles = variantesPorPadre(articulos)[editando.id] || []
+        if (talles.length) await actualizarTallesDesdeModelo(datos, talles, empleado)
+      }
       else await agregarArticulo(datos, empleado)
       await onGuardado?.(datos)
     } catch (e) {

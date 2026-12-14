@@ -1,9 +1,11 @@
 // src/pages/Articulos.jsx
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
 import ModalArticulo from '../components/ModalArticulo.jsx'
 import DesgloseStock from '../components/DesgloseStock.jsx'
 import DetalleArticulo from '../components/DetalleArticulo.jsx'
+import TallesArticulo from '../components/TallesArticulo.jsx'
+import { aModelo } from '../lib/talles.js'
 import ReenviarAvisos from '../components/ReenviarAvisos.jsx'
 import { GRUPOS_INICIALES } from '../lib/gruposIniciales.js'
 import { cargarGruposIniciales, getArticulosAdmin, generarIdArticulo, agregarArticulo, editarArticulo, calcularStockTodos, esCostoEstimado, coincideCodigoProv } from '../api/sheets.js'
@@ -53,6 +55,9 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
   const [stockMap, setStockMap] = useState({}) // articuloId -> stockActualCalculado
   const [loadingStock, setLoadingStock] = useState(false)
   const [stockContado, setStockContado] = useState({}) // articuloId -> se contó alguna vez
+  const [tallesDe, setTallesDe] = useState(null)        // modelo abierto en "Talles"
+  // Un modelo separado por talle muestra como stock la suma de sus talles
+  const stockLista = useMemo(() => aModelo({ articulos, stockMap }).stockMap || stockMap, [articulos, stockMap])
   const fileInputCamara = useRef(null)
   const fileInputGaleria = useRef(null)
 
@@ -162,7 +167,7 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
     nombre: { label: 'Nombre', valor: a => a.nombre, texto: true },
     precio: { label: 'Precio', valor: a => numArs(a.precioUnitario) },
     costo: { label: 'Costo', valor: a => numArs(a.costoUnitario) },
-    stock: { label: 'Stock actual', valor: a => a.unificadoEn ? null : (stockMap[a.id] ?? null) },
+    stock: { label: 'Stock actual', valor: a => a.unificadoEn ? null : (stockLista[a.id] ?? null) },
     estado: { label: 'Estado', valor: a => a.disponibilidad?.toUpperCase() === 'ACTIVO' ? 'ACTIVO' : 'INACTIVO', texto: true },
   }
   const ordenar = lista => {
@@ -314,11 +319,11 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
                           fontFamily:'Barlow Condensed, sans-serif',
                           fontWeight:700,
                           fontSize:16,
-                          color: (stockMap[art.id] ?? 0) <= 0 ? '#ef4444' : (stockMap[art.id] ?? 0) <= 3 ? '#f59e0b' : '#22c55e'
+                          color: (stockLista[art.id] ?? 0) <= 0 ? '#ef4444' : (stockLista[art.id] ?? 0) <= 3 ? '#f59e0b' : '#22c55e'
                         }}>
-                          {esAdmin && stockMap[art.id] != null
-                            ? <button style={S.stockBtn} onClick={e => { e.stopPropagation(); setDesglose(art) }} title="¿De dónde sale este número?">{stockMap[art.id]} <span style={{fontSize:11, opacity:0.7}}>ⓘ</span></button>
-                            : stockMap[art.id] ?? '—'}
+                          {esAdmin && stockLista[art.id] != null
+                            ? <button style={S.stockBtn} onClick={e => { e.stopPropagation(); setDesglose(art) }} title="¿De dónde sale este número?">{stockLista[art.id]} <span style={{fontSize:11, opacity:0.7}}>ⓘ</span></button>
+                            : stockLista[art.id] ?? '—'}
                         </span>
                     }
                     {!loadingStock && stockContado[art.id] === false && <div style={{fontFamily:'Barlow, sans-serif', fontSize:11, color:'var(--muted)'}} title="Todavía no se contó: el número no es confiable">sin contar</div>}
@@ -345,7 +350,12 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
       {detalle && (
         <DetalleArticulo art={detalle} articulos={articulos} stockMap={stockMap} stockContado={stockContado}
           esAdmin={esAdmin} puedeEditar={puedeEditar} onCerrar={() => setDetalle(null)}
-          onEditar={a => { setDetalle(null); abrirEditar(a) }} onDesglose={a => setDesglose(a)} />
+          onEditar={a => { setDetalle(null); abrirEditar(a) }} onDesglose={a => setDesglose(a)}
+          onTalles={a => { setDetalle(null); setTallesDe(a) }} />
+      )}
+      {tallesDe && (
+        <TallesArticulo padre={articulos.find(a => a.id === tallesDe.id) || tallesDe} articulos={articulos} stockMap={stockMap} empleado={empleado}
+          onCerrar={() => setTallesDe(null)} onListo={async msg => { if (msg) showToast(msg, 'success', 6000); await cargar() }} />
       )}
       {desglose && <DesgloseStock art={desglose} onCerrar={() => setDesglose(null)} />}
 

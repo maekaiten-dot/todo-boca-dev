@@ -13,7 +13,8 @@ import { LOCAL } from '../config/local.js'
 const G = LOCAL.barraGrande ? 1.2 : 1
 const px = n => Math.round(n * G)
 
-export default function TallesArticulo({ padre, articulos = [], stockMap = {}, empleado = '', onCerrar, onListo }) {
+// sinConteo: abierto desde Pagos (cargando mercadería): no se puede contar acá, para que lo que llega no se cuente dos veces
+export default function TallesArticulo({ padre, articulos = [], stockMap = {}, empleado = '', onCerrar, onListo, sinConteo = false }) {
   const existentes = useMemo(() => variantesPorPadre(articulos)[padre.id] || [], [articulos, padre.id])
   const tallesExist = existentes.map(v => talleDe(v.id))
   const [elegidos, setElegidos] = useState(() => tallesExist)
@@ -105,7 +106,7 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
             <div style={S.tablaWrap}>
               <table style={S.tabla}>
                 <thead>
-                  <tr><th style={{ ...S.th, textAlign: 'left' }}>Talle</th><th style={S.th}>Stock</th><th style={S.th}>Contadas ahora</th><th style={S.th}>Etiquetas</th></tr>
+                  <tr><th style={{ ...S.th, textAlign: 'left' }}>Talle</th><th style={S.th}>Stock</th>{!sinConteo && <th style={S.th}>Contadas ahora</th>}<th style={S.th}>Etiquetas</th></tr>
                 </thead>
                 <tbody>
                   {talles.map(t => {
@@ -114,7 +115,7 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
                       <tr key={t}>
                         <td style={{ ...S.td, textAlign: 'left' }}><b style={S.talle}>{t}</b>{nuevo && <span style={S.nuevo}> nuevo</span>}</td>
                         <td style={S.td}>{nuevo ? '–' : st ?? '…'}</td>
-                        <td style={S.td}><input style={S.input} inputMode="numeric" value={contadas[t] ?? ''} onChange={e => setContadas(c => ({ ...c, [t]: e.target.value.replace(/\D/g, '') }))} placeholder="–" aria-label={`Contadas talle ${t}`} /></td>
+                        {!sinConteo && <td style={S.td}><input style={S.input} inputMode="numeric" value={contadas[t] ?? ''} onChange={e => setContadas(c => ({ ...c, [t]: e.target.value.replace(/\D/g, '') }))} placeholder="–" aria-label={`Contadas talle ${t}`} /></td>}
                         <td style={S.td}>{nuevo
                           ? <span style={S.muted}>al guardar</span>
                           : <input style={S.input} inputMode="numeric" value={etiquetas[t] ?? ''} onChange={e => setEtiquetas(c => ({ ...c, [t]: e.target.value.replace(/\D/g, '') }))} placeholder={String(cantEtiquetas(t))} aria-label={`Etiquetas talle ${t}`} />}</td>
@@ -132,7 +133,9 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
               {hayConteo && <> Contaste {sumaContadas} en total.</>}
             </div>
           )}
-          <div style={S.ayuda}>"Contadas ahora" es opcional: dejalo vacío en los talles que no contaste. Las etiquetas salen por defecto una por cada prenda contada (o por el stock).</div>
+          {sinConteo
+            ? <div style={S.ayuda}>Desde Pagos solo se crean los talles: la cantidad de cada uno se carga en el pago. Para contar el stock que ya había en el local, usá 👕 Talles en Arts. o el Conteo.</div>
+            : <div style={S.ayuda}>"Contadas ahora" es opcional: dejalo vacío en los talles que no contaste. Las etiquetas salen por defecto una por cada prenda contada (o por el stock).</div>}
 
           {error && <div style={S.error}>{error}</div>}
           {hecho && <div style={S.ok}>✓ {hecho}</div>}

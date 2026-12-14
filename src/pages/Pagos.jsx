@@ -709,7 +709,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
           onCerrar={() => setReporte(null)} onCambio={() => cargar({ silencioso: true })} />
       )}
       {separando && (
-        <TallesArticulo padre={separando} articulos={articulos} stockMap={stockMap} empleado={empleadoFijo || empleado}
+        <TallesArticulo padre={separando} articulos={articulos} stockMap={stockMap} empleado={empleadoFijo || empleado} sinConteo
           onCerrar={() => setSeparando(null)}
           onListo={async msg => { setSeparando(null); setForm(f => ({ ...f, cantidad: '0', cantTalles: {} })); if (msg) showToast(`${msg} · ahora cargá la cantidad de cada talle`, 'success', 6000); await cargar({ silencioso: true }) }} />
       )}

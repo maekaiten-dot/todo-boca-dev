@@ -34,6 +34,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
   const [ocupado, setOcupado] = useState('')
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
+  const [busca, setBusca] = useState('')   // filtra las líneas para elegir (no cambia lo ya elegido)
 
   const porId = useMemo(() => Object.fromEntries(pagos.map(p => [p.idPago, p])), [pagos])
   const artPorId = useMemo(() => Object.fromEntries(articulos.map(a => [a.id, a])), [articulos])
@@ -44,11 +45,16 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
   useEffect(() => { if (verId && reportes) { const r = reportes.find(x => x.id === verId); if (r) verReporte(r) } }, [verId, reportes])
 
   const disponibles = useMemo(() => pagos.filter(p => puedeEntrar(p) && claveContraparte(p.proveedor) === claveContraparte(contraparte)), [pagos, contraparte])
-  const lados = ['cobrar', 'pagar'].map(lado => ({ lado, lista: disponibles.filter(p => ladoDe(p) === lado).sort((a, b) => String(a.idPago).localeCompare(String(b.idPago))) }))
+  // Buscador: todas las palabras tienen que estar en el producto, código, fecha, número de pago o monto
+  const sinTildes = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const palabras = sinTildes(busca).split(/\s+/).filter(Boolean)
+  const coincide = p => { if (!palabras.length) return true; const l = linea(p); const txt = sinTildes([l.detalle, l.extra, l.grupo, l.fecha, p.idPago, p.articuloId, p.descripcion, Math.round(saldoPago(p))].join(' ')); return palabras.every(w => txt.includes(w)) }
+  const lados = ['cobrar', 'pagar'].map(lado => ({ lado, lista: disponibles.filter(p => ladoDe(p) === lado && coincide(p)).sort((a, b) => String(a.idPago).localeCompare(String(b.idPago))) }))
+  const ocultasElegidas = palabras.length ? disponibles.filter(p => sel.has(p.idPago) && !coincide(p)).length : 0
   const elegidas = disponibles.filter(p => sel.has(p.idPago)).map(p => linea(p))
   const t = totales(elegidas)
 
-  function cambiarContraparte(n) { setContraparte(n); setSel(new Set()) }
+  function cambiarContraparte(n) { setContraparte(n); setSel(new Set()); setBusca('') }
   const alternar = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const todasDe = lista => lista.length > 0 && lista.every(p => sel.has(p.idPago))
   const alternarTodas = lista => setSel(s => { const n = new Set(s); const todas = lista.every(p => n.has(p.idPago)); lista.forEach(p => todas ? n.delete(p.idPago) : n.add(p.idPago)); return n })
@@ -135,13 +141,18 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                   </button>
                 ))}
               </div>
+              <div style={S.buscaWrap}>
+                <input style={S.busca} value={busca} onChange={e => setBusca(e.target.value)} placeholder="🔍 Buscar producto, código, fecha o monto…" aria-label="Buscar en las líneas" />
+                {busca && <button style={S.buscaX} onClick={() => setBusca('')} aria-label="Borrar búsqueda">✕</button>}
+              </div>
+              {ocultasElegidas > 0 && <div style={S.vacioChico}>Hay {ocultasElegidas} línea{ocultasElegidas > 1 ? 's' : ''} elegida{ocultasElegidas > 1 ? 's' : ''} que no se ve{ocultasElegidas > 1 ? 'n' : ''} con esta búsqueda (siguen en el reporte).</div>}
               {lados.map(({ lado, lista }) => (
                 <div key={lado} style={{ marginTop: 18 }}>
                   <div style={{ ...S.ladoTitulo, color: lado === 'cobrar' ? '#2dd4bf' : '#f59e0b' }}>
                     <span>{lado === 'cobrar' ? `A COBRAR · suman a favor de ${nombreLocal()}` : `PAGOS · restan, a favor de ${contraparte}`}</span>
                     {lista.length > 0 && <button style={S.todas} onClick={() => alternarTodas(lista)}>{todasDe(lista) ? 'Sacar todas' : `Elegir todas (${lista.length})`}</button>}
                   </div>
-                  {!lista.length ? <div style={S.vacioChico}>Nada pendiente.</div> : lista.map(p => {
+                  {!lista.length ? <div style={S.vacioChico}>{palabras.length ? 'Nada con esta búsqueda.' : 'Nada pendiente.'}</div> : lista.map(p => {
                     const l = linea(p), on = sel.has(p.idPago)
                     return (
                       <label key={p.idPago} style={{ ...S.fila, ...(on ? S.filaOn : {}) }}>
@@ -300,6 +311,9 @@ function HojaReporte({ rep }) {
 
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
+  buscaWrap: { position: 'relative', marginTop: 14 },
+  busca: { width: '100%', boxSizing: 'border-box', padding: '10px 36px 10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, fontFamily: 'Barlow, sans-serif' },
+  buscaX: { position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer' },
   overlay: { position: 'fixed', inset: 0, background: 'var(--overlay, rgba(0,0,0,0.6))', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
   panel: { position: 'relative', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, width: '100%', maxWidth: 900, maxHeight: '94vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   cabecera: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--border)' },

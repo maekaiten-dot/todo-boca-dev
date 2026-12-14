@@ -6,7 +6,7 @@ import RotacionTalles from '../components/RotacionTalles.jsx'
 import { useState, useEffect, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
 import { getHistoricoVentas, getIngresos, getHistoricoPrecios, textoCodigosProv, getDiasConStock } from '../api/sheets.js'
-import { ritmoDiario, dispDeGrupo } from '../lib/diasConStock.js'
+import { ritmoDiario, dispDeGrupo, ritmoAnioSemana } from '../lib/diasConStock.js'
 import TiposPrecio from '../components/TiposPrecio.jsx'
 import { DIAS_AMARILLO, DIAS_ROJO } from '../lib/alertasStock.js'
 
@@ -214,7 +214,8 @@ function calcularRecupero(ventas, ingresos, articulos, hoy, agr = null) {
 function armarFilas(lista, stockMap, disp = {}) {
   return lista.map(a => {
     const d = disp[a.id]
-    const w30 = a.w[30].u / 30 * 7, w90 = a.w[90].u / 90 * 7, w365 = a.w[365].u / 365 * 7
+    // u/sem año: sobre los días con stock del último año (no baja por el tiempo que estuvo agotado ni por ser nuevo)
+    const w30 = a.w[30].u / 30 * 7, w90 = a.w[90].u / 90 * 7, w365 = ritmoAnioSemana(a.w[365].u, d)
     const ritmoDia = ritmoDiario(a.w[30].u, a.w[90].u, d)
     const corregido = ritmoDia > Math.max(w30, w90) / 7 + 1e-9
     const tieneStock = Object.prototype.hasOwnProperty.call(stockMap, a.id)

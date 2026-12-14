@@ -10,6 +10,7 @@ import MotivoCorreccion, { faltaMotivo } from '../components/MotivoCorreccion.js
 import CompraModal, { armarCompras, textoRenglones } from '../components/CompraModal.jsx'
 import { variantesPorPadre, talleDe } from '../lib/talles.js'
 import PagarModal from '../components/PagarModal.jsx'
+import TallesArticulo from '../components/TallesArticulo.jsx'
 import PagosPorMes from '../components/PagosPorMes.jsx'
 import DeudasPorMes, { saldoPago } from '../components/DeudasPorMes.jsx'
 import { GRUPOS_GASTO, sugerirEtiqueta, sugerirMes, mesesParaElegir, nombreMesGasto } from '../lib/etiquetasGastos.js'
@@ -99,6 +100,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const [scannerAbierto, setScannerAbierto] = useState(false)
   const [articulosMostrar, setArticulosMostrar] = useState(false)
   const [vista, setVista] = useState('renglones') // renglones | compras
+  const [separando, setSeparando] = useState(null)   // artículo a separar por talle desde el formulario
   const [pagando, setPagando] = useState(null)   // pago (gasto) a registrar como pagado total o parcial
   const [compraAbierta, setCompraAbierta] = useState(null) // clave de la compra
   const [cobrar, setCobrar] = useState(null)          // { modo: 'nuevo' } o { modo: 'cobro', renglon }
@@ -706,6 +708,11 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         <ReporteCuenta pagos={pagos} articulos={articulos} empleado={empleadoFijo || empleado} contraparteInicial={reporte.contraparte || ''} verId={reporte.verId || ''}
           onCerrar={() => setReporte(null)} onCambio={() => cargar({ silencioso: true })} />
       )}
+      {separando && (
+        <TallesArticulo padre={separando} articulos={articulos} stockMap={stockMap} empleado={empleadoFijo || empleado}
+          onCerrar={() => setSeparando(null)}
+          onListo={async msg => { setSeparando(null); setForm(f => ({ ...f, cantidad: '0', cantTalles: {} })); if (msg) showToast(`${msg} · ahora cargá la cantidad de cada talle`, 'success', 6000); await cargar({ silencioso: true }) }} />
+      )}
       {pagando && (
         <PagarModal pago={pagando} empleado={empleadoFijo || empleado} onCerrar={() => setPagando(null)}
           onCambio={async msg => { showToast(msg, 'success', 5000); setPagando(null); await cargar() }} />
@@ -866,6 +873,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   ) : (
                   <div style={S.fieldGroup}>
                     <label style={S.label}>CANTIDAD</label>
+                    {artSel && !editando && /camiset|remera|chomba|buzo|campera|short|pantal|musculosa|conjunto|talle/i.test(artSel.nombre || '') && (
+                      <button type="button" style={{ background: 'none', border: 'none', padding: 0, margin: '0 0 6px', color: 'var(--accent-text)', textDecoration: 'underline', cursor: 'pointer', fontSize: 13, textAlign: 'left' }}
+                        onClick={() => setSeparando(artSel)}>👕 ¿Va por talle? Separar por talle</button>
+                    )}
                     <div style={S.qtyWrap}>
                       <button style={S.qtyBtn} onClick={() => setForm(f => ({...f, cantidad: String(Math.max(1, Number(f.cantidad)-1))}))}>−</button>
                       <input style={S.qtyInput} type="text" inputMode="numeric" value={form.cantidad} onChange={e => setForm(f => ({...f, cantidad: e.target.value}))} />

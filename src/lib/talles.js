@@ -4,6 +4,8 @@
 // sin cambiar nada del resto de la app. El modelo (TB01143) queda como "padre": en Vender se lo toca y
 // se elige el talle; con el QR de la etiqueta entra directo el talle.
 
+import { unirDisp } from './diasConStock.js'
+
 export const SEP_TALLE = '-'
 const ORDEN_LETRAS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'XXXXL']
 const RE_TALLE = /^(XXS|XS|S|M|L|XL|XXL|XXXL|XXXXL|\d{1,2})$/
@@ -102,8 +104,7 @@ export function aModelo({ articulos = [], ventas, ingresos, stockMap, disp }) {
     for (const p of new Set(Object.values(padreDeVar))) {
       const ds = [p, ...vp[p].map(v => v.id)].map(id => disp[id]).filter(Boolean)
       if (!ds.length) continue
-      const con = new Array(90).fill(false).map((_, i) => ds.some(d => d.con[i]))
-      out.disp[p] = { d30: con.slice(60).filter(Boolean).length, d90: con.filter(Boolean).length, confiable: ds.every(d => d.confiable), con }
+      out.disp[p] = unirDisp(ds)
     }
   } else out.disp = disp
   return out

@@ -126,7 +126,7 @@ const LOCALES = {
     // Pagos → "+ A cobrar" → Servicios: lo que el local paga de servicios de las propiedades de Mamá
     // (Mitad de cuadra). Una casilla por propiedad y servicio; cada importe queda como un "A cobrar".
     serviciosMama: {
-      propiedades: ['Brandsen 758', 'Hernandarias', 'Monte Grande', 'Martín García', 'Iriarte', 'Casa abuela Kahl'],
+      propiedades: ['Brandsen 758', 'Hernandarias', 'Monte Grande', 'Iriarte', 'Casa abuela Kahl'],
       servicios: ['AySA', 'Edesur', 'Metrogas', 'ABL'],
     },
     // Pagos → "+ Nuevo" → Gasto → "🧾 Cargar servicios": servicios que paga el negocio. Cada casilla con

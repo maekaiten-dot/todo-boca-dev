@@ -98,7 +98,9 @@ const LOCALES = {
         { etiqueta: 'Alquiler local', dia: 10 }, { etiqueta: 'Servicios local', dia: 10 },
         { etiqueta: 'Internet local', dia: 10 }, { etiqueta: 'Contador', dia: 10 },
         { etiqueta: 'Impuesto 931 empleadores', dia: 10 }, { etiqueta: 'Obra social y sindicato', dia: 10 },
-        { etiqueta: 'Servicios depto abuela', dia: 10 }, { etiqueta: 'Monotributo', dia: 20 },
+        { etiqueta: 'Monotributo', dia: 20 },
+        // Edesur del depto de la abuela vence ~22–27 (la boleta del mes anterior)
+        { etiqueta: 'Servicios depto abuela', dia: 22 },
         { etiqueta: 'Regalías hermanos', dia: 25, desde: 20 },
         // Medio aguinaldo: solo en junio y diciembre, hasta el 18 (en Pagos se carga con fecha de julio / enero,
         // con el recibo: para el presupuesto cuenta en el mes de la cuota)

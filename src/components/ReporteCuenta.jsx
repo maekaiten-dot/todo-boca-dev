@@ -4,7 +4,8 @@
 // "Cerrar" deja los renglones saldados con el número del reporte (ver cerrarReporte en sheets.js).
 // También lista los reportes cerrados, para volver a verlos, exportarlos o reabrirlos.
 import { useEffect, useMemo, useState } from 'react'
-import { getReportes as getReportesLocal, cerrarReporte as cerrarLocal, reabrirReporte as reabrirLocal, FORMAS_SALDO } from '../api/sheets.js'
+import { getReportes as getReportesLocal, cerrarReporte as cerrarLocal, reabrirReporte as reabrirLocal, editarMontoACobrar, FORMAS_SALDO, TIPO_A_COBRAR } from '../api/sheets.js'
+import { parseMonto } from '../lib/montos.js'
 import { saldoPago } from './DeudasPorMes.jsx'
 import { contrapartes, puedeEntrar, ladoDe, lineaDe, claveContraparte as claveLocal, nombreContraparte as nombreLocalDe, nombreLocal as nombreLocalPropio, estiloNombre, totales, secciones, textoSaldo, textoForma, fmt$, pngDelReporte, pdfDelReporte, compartirODescargar, nombreArchivo } from '../lib/reporteCuenta.js'
 
@@ -17,10 +18,11 @@ const ERRORES = {
   YA_REABIERTO: 'Este reporte ya estaba reabierto.',
 }
 
-const API_LOCAL = { getReportes: getReportesLocal, cerrarReporte: cerrarLocal, reabrirReporte: reabrirLocal }
+// editarMonto: solo en la planilla del local (en Mis pagos no está, y no aparece el ✏️)
+const API_LOCAL = { getReportes: getReportesLocal, cerrarReporte: cerrarLocal, reabrirReporte: reabrirLocal, editarMonto: editarMontoACobrar }
 // api / local / claveDe / nombreDe: para usar el mismo reporte con otra planilla (Mis pagos de Adrián)
 export default function ReporteCuenta({ pagos, articulos = [], empleado = '', contraparteInicial = '', verId = '', onCerrar, onCambio, api = API_LOCAL, local = '', claveDe = claveLocal, nombreDe = nombreLocalDe }) {
-  const { getReportes, cerrarReporte, reabrirReporte } = api
+  const { getReportes, cerrarReporte, reabrirReporte, editarMonto } = api
   const claveContraparte = claveDe, nombreContraparte = nombreDe
   const nombreLocal = () => local || nombreLocalPropio()
   const [vista, setVista] = useState(verId ? 'cerrados' : 'elegir')
@@ -35,6 +37,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')   // filtra las líneas para elegir (no cambia lo ya elegido)
+  const [editando, setEditando] = useState(null) // { p, monto, motivo, detalle, error, guardando }
 
   const porId = useMemo(() => Object.fromEntries(pagos.map(p => [p.idPago, p])), [pagos])
   const artPorId = useMemo(() => Object.fromEntries(articulos.map(a => [a.id, a])), [articulos])
@@ -116,6 +119,25 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
 
   const nCerrados = (reportes || []).filter(r => r.estado === 'CERRADO').length
 
+  // ✏️ Cambiar el total de un "a cobrar" (servicio pagado vencido, con recargo): se guarda en el renglón de Pagos
+  const editable = p => p.tipo === TIPO_A_COBRAR && !p.articuloId
+  async function guardarMonto() {
+    const e = editando, nuevo = parseMonto(e.monto)
+    if (!(nuevo > 0)) { setEditando({ ...e, error: 'Escribí el monto nuevo.' }); return }
+    if (nuevo < (e.p.montoPagado || 0)) { setEditando({ ...e, error: `No puede ser menor a lo que ya se cobró (${fmt$(e.p.montoPagado)}).` }); return }
+    if (e.motivo === 'Otro' && !e.detalle.trim()) { setEditando({ ...e, error: 'Contá por qué cambia el monto.' }); return }
+    if (Math.abs(nuevo - (e.p.costoTotal || 0)) < 0.5) { setEditando(null); return }
+    setEditando({ ...e, guardando: true, error: '' })
+    try {
+      await editarMonto(e.p, nuevo, { motivo: e.motivo, detalle: e.detalle, editor: empleado })
+      await onCambio?.()
+      setEditando(null)
+    } catch (err) {
+      console.error(err)
+      setEditando({ ...e, guardando: false, error: err.message === 'CAMBIARON' ? 'Este renglón cambió en Pagos (lo pagaron, editaron o anularon). Cerrá y volvé a abrir el reporte.' : 'No se pudo guardar. Probá de nuevo.' })
+    }
+  }
+
   return (
     <div style={S.overlay} role="dialog" aria-label="Reporte de cuenta">
       <div style={S.panel}>
@@ -161,6 +183,10 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                         {l.producto && <Foto src={l.foto} tam={44} />}
                         <span style={S.filaDet}>{l.detalle}<span style={S.filaExtra}>{[l.grupo !== 'Mercadería' ? l.grupo : '', l.extra, p.idPago].filter(Boolean).join(' · ')}</span></span>
                         <span style={{ ...S.filaMonto, color: lado === 'cobrar' ? '#2dd4bf' : '#f59e0b' }}>{lado === 'pagar' ? '− ' : ''}{fmt$(saldoPago(p))}</span>
+                        {editarMonto && editable(p) && (
+                          <button style={S.lapiz} title="Cambiar el monto (recargo por pago vencido)" aria-label={`Cambiar el monto de ${l.detalle}`}
+                            onClick={e => { e.preventDefault(); e.stopPropagation(); setEditando({ p, monto: String(Math.round(p.costoTotal || 0)), motivo: 'Recargo por pago vencido', detalle: '', error: '' }) }}>✏️</button>
+                        )}
                       </label>
                     )
                   })}
@@ -232,6 +258,36 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                 <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                   <button style={{ ...S.btnSec, flex: 1 }} onClick={() => setConfirmar(null)} disabled={!!ocupado}>Cancelar</button>
                   <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={hacerCierre} disabled={!!ocupado}>{ocupado === 'cerrar' ? 'Cerrando…' : 'CERRAR REPORTE'}</button>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
+
+        {editando && (() => {
+          const e = editando, l = linea(e.p), nuevo = parseMonto(e.monto) || 0, dif = nuevo - (e.p.costoTotal || 0)
+          return (
+            <div style={S.overlay2} onClick={() => !e.guardando && setEditando(null)}>
+              <div style={S.dialogo} onClick={ev => ev.stopPropagation()} role="dialog" aria-label="Cambiar monto">
+                <div style={S.dialogoTitulo}>CAMBIAR MONTO</div>
+                <div style={S.dialogoTexto}><b>{l.detalle}</b><span style={S.filaExtra}>{e.p.idPago} · cargado por {fmt$(e.p.costoTotal)}</span></div>
+                <div style={S.etiqueta}>Monto nuevo</div>
+                <input style={S.inputMonto} inputMode="decimal" autoFocus value={e.monto} disabled={e.guardando}
+                  onChange={ev => setEditando({ ...e, monto: ev.target.value, error: '' })} onKeyDown={ev => ev.key === 'Enter' && guardarMonto()} aria-label="Monto nuevo" />
+                {Math.abs(dif) >= 0.5 && nuevo > 0 && <div style={{ ...S.filaExtra, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: dif > 0 ? '#f59e0b' : '#2dd4bf' }}>{dif > 0 ? `+ ${fmt$(dif)} de recargo` : `− ${fmt$(-dif)} menos`}</div>}
+                <div style={S.etiqueta}>¿Por qué?</div>
+                <div style={S.chips}>
+                  {['Recargo por pago vencido', 'Monto mal cargado', 'Otro'].map(m => (
+                    <button key={m} style={{ ...S.chip, ...(e.motivo === m ? S.chipOn : {}) }} onClick={() => setEditando({ ...e, motivo: m, error: '' })} aria-pressed={e.motivo === m} disabled={e.guardando}>{m}</button>
+                  ))}
+                </div>
+                <input style={{ ...S.busca, marginTop: 8 }} value={e.detalle} maxLength={140} disabled={e.guardando} onChange={ev => setEditando({ ...e, detalle: ev.target.value, error: '' })}
+                  placeholder={e.motivo === 'Otro' ? 'Contá qué pasó (obligatorio)' : 'Detalle (opcional, p. ej. "2° vencimiento")'} aria-label="Detalle" />
+                <div style={{ ...S.dialogoTexto, fontSize: 13, color: 'var(--muted)', marginTop: 10 }}>Se guarda en el renglón de Pagos ({e.p.idPago}), con la constancia de quién lo cambió y por qué.</div>
+                {e.error && <div style={S.error} role="alert">{e.error}</div>}
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <button style={{ ...S.btnSec, flex: 1 }} onClick={() => setEditando(null)} disabled={e.guardando}>Cancelar</button>
+                  <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={guardarMonto} disabled={e.guardando}>{e.guardando ? 'Guardando…' : 'GUARDAR'}</button>
                 </div>
               </div>
             </div>
@@ -337,6 +393,8 @@ const S = {
   filaDet: { flex: 1, minWidth: 0 },
   filaExtra: { display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
   filaMonto: { fontWeight: 700, whiteSpace: 'nowrap' },
+  lapiz: { flexShrink: 0, minWidth: 40, minHeight: 40, background: 'none', border: '1px solid var(--border)', borderRadius: 8, fontSize: 17, cursor: 'pointer', padding: 0 },
+  inputMonto: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--accent)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontWeight: 700, fontFamily: 'Barlow, sans-serif' },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)', fontFamily: BA },
   vacioChico: { padding: '6px 4px', color: 'var(--muted)', fontFamily: BA, fontSize: 14 },
   pie: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px', borderTop: '1px solid var(--border)', background: 'var(--surface2, var(--surface))' },

@@ -2233,7 +2233,7 @@ async function asegurarColumnasGasto() {
 }
 // Correcciones de gastos y de "a cobrar": por qué y quién (columna U "EDICIONES" de PAGOS, una línea
 // por corrección separadas por " | ", y en APP_LOG como PAGO_CORREGIDO)
-export const MOTIVOS_CORRECCION_PAGO = ['Monto mal cargado', 'Artículo o cantidad equivocada', 'Fecha equivocada', 'Etiqueta o mes equivocado', 'Descripción', 'Otro']
+export const MOTIVOS_CORRECCION_PAGO = ['Monto mal cargado', 'Recargo por pago vencido', 'Artículo o cantidad equivocada', 'Fecha equivocada', 'Etiqueta o mes equivocado', 'Descripción', 'Otro']
 let _columnaEdicionesOk = false
 let _columnaCodProvOk = false
 async function asegurarColumnaCodigoProveedor() {
@@ -2481,6 +2481,28 @@ export async function actualizarPago(rowNum, campos, empleado = '') {
   }
   await registrarLog({ accion:'PAGO_ACTUALIZADO', detalle:`${campos.idPago} actualizado${cambioIngreso}`, idReferencia:campos.idPago, empleado, resultado:'OK' })
   return cambioIngreso
+}
+
+// Reporte de cuenta: cambia el total de un "a cobrar" que no es mercadería (p. ej. un servicio que se pagó
+// vencido, con recargo). Antes de escribir revisa que el renglón siga igual; deja la constancia en EDICIONES.
+export async function editarMontoACobrar(p, nuevoTotal, { motivo, detalle = '', editor = '' }) {
+  const total = Math.round(Number(nuevoTotal) * 100) / 100
+  if (!(total > 0)) throw new Error('MONTO_INVALIDO')
+  if (p.tipo !== TIPO_A_COBRAR || p.articuloId) throw new Error('NO_EDITABLE')
+  if (total < (p.montoPagado || 0)) throw new Error('MENOR_A_PAGADO')
+  if (!motivo || (motivo === 'Otro' && !String(detalle).trim())) throw new Error('FALTA_MOTIVO')
+  const actual = ((await sheetsGet(`PAGOS!A${p.rowNum}:W${p.rowNum}`)).values || [])[0] || []
+  if (actual[0] !== p.idPago || String(actual[14]).toUpperCase() === 'TRUE' || String(actual[22] || '').trim() ||
+      Math.abs((parsePrecio(actual[8]) || (Number(actual[6]) || 0) * parsePrecio(actual[7])) - (p.costoTotal || 0)) > 0.5) throw new Error('CAMBIARON')
+  marcarPagosPropios([p.idPago])
+  await asegurarModificadoPagos()
+  const cant = Number(actual[6]) || 1
+  await sheetsBatchUpdate([
+    { range: `PAGOS!G${p.rowNum}:I${p.rowNum}`, values: [[cant, total / cant, total]] },
+    { range: `PAGOS!P${p.rowNum}`, values: [[ahoraModificado()]] },
+    modPor(p.rowNum, editor),
+  ])
+  await anotarCorreccionPago(p, { motivo, detalle, editor, cambios: `monto ${Math.round(p.costoTotal || 0)} → ${Math.round(total)}` })
 }
 
 // Anula un pago y también su ingreso, para que deje de sumar al stock

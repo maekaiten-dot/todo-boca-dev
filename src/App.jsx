@@ -1,5 +1,6 @@
 // src/App.jsx
 import { aModelo } from './lib/talles.js'
+import { etiquetaPresupuesto } from './lib/presupuesto.js'
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import NuevaVenta from './pages/NuevaVenta.jsx'
 import VentasDelDia from './pages/VentasDelDia.jsx'
@@ -904,7 +905,7 @@ export default function App() {
             )}
             {veoPresupuesto && presupuesto && presupuesto.estado !== 'verde' && (
               <button style={{ ...S.avisoPreciosPill, ...(presupuesto.estado === 'rojo' ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={verPresupuesto} aria-label="Presupuesto del mes">
-                {presupuesto.estado === 'rojo' ? '⛔ No alcanza la plata del mes' : presupuesto.avisos.some(a => /más mercadería/.test(a.texto)) && presupuesto.avisos.length === 1 ? '💸 Compras de mercadería altas' : '💸 Poca plata para mercadería'}
+                {etiquetaPresupuesto(presupuesto).etiqueta}
               </button>
             )}
             {veoAvisosStock && avisosStock.length > 0 && (

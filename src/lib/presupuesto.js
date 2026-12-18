@@ -138,12 +138,12 @@ export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }
 
   const avisos = []
   let estado = 'verde'
-  if (libreEstimado < 0) { estado = 'rojo'; avisos.push({ nivel: 'rojo', texto: 'No alcanza la plata del mes: aun con las ventas que faltan, los gastos superan lo que entra. Conviene frenar compras de mercadería.' }) }
-  else if (libreEstimado < paraReponer) { estado = 'amarillo'; avisos.push({ nivel: 'amarillo', texto: 'Poca plata para mercadería: alcanza para los gastos, pero no para reponer lo que se espera vender este mes.' }) }
-  else if (libreSeguro < 0) { estado = 'amarillo'; avisos.push({ nivel: 'amarillo', texto: 'Con lo ya vendido todavía no alcanza para los gastos del mes: depende de las ventas que faltan.' }) }
+  if (libreEstimado < 0) { estado = 'rojo'; avisos.push({ codigo: 'rojo', nivel: 'rojo', texto: 'No alcanza la plata del mes: aun con las ventas que faltan, los gastos superan lo que entra. Conviene frenar compras de mercadería.' }) }
+  else if (libreEstimado < paraReponer) { estado = 'amarillo'; avisos.push({ codigo: 'poca', nivel: 'amarillo', texto: 'Poca plata para mercadería: alcanza para los gastos, pero no para reponer lo que se espera vender este mes.' }) }
+  else if (libreSeguro < 0) { estado = 'amarillo'; avisos.push({ codigo: 'depende', nivel: 'amarillo', texto: 'Con lo ya vendido todavía no alcanza para los gastos del mes: depende de las ventas que faltan.' }) }
   if (comprasMes > mercaderiaNormal * 1.1 && mercaderiaNormal > 0) {
     if (estado === 'verde') estado = 'amarillo'
-    avisos.push({ nivel: 'amarillo', texto: `Este mes ya se compró más mercadería de la normal para la temporada (${Math.round(comprasMes / mercaderiaNormal * 100)}% de lo que se espera vender, a costo).` })
+    avisos.push({ codigo: 'compras', nivel: 'amarillo', texto: `Este mes ya se compró más mercadería de la normal para la temporada (${Math.round(comprasMes / mercaderiaNormal * 100)}% de lo que se espera vender, a costo).` })
   }
   return {
     mes, hoy, fin, entro, aEntrar, ventasFaltan, ventasFaltanNeto, fuenteFaltan, diasFaltan, crecimiento,
@@ -151,4 +151,18 @@ export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }
     comprasMes, mercaderiaNormal, fuenteNormal, costoVendidoMes, paraReponer,
     libreSeguro, libreEstimado, estado, avisos,
   }
+}
+
+// Etiquetas del presupuesto (aviso de arriba y explicación en Plata → Presupuesto). Orden = prioridad.
+export const ETIQUETAS_PRESUPUESTO = [
+  { codigo: 'rojo', nivel: 'rojo', etiqueta: '⛔ No alcanza la plata del mes' },
+  { codigo: 'poca', nivel: 'amarillo', etiqueta: '💸 Poca plata para mercadería' },
+  { codigo: 'depende', nivel: 'amarillo', etiqueta: '⏳ Depende de las ventas que faltan' },
+  { codigo: 'compras', nivel: 'amarillo', etiqueta: '📦 Compras de mercadería altas' },
+  { codigo: 'verde', nivel: 'verde', etiqueta: '✅ Hay plata para mercadería' },
+]
+// La etiqueta principal del mes (la más grave de los avisos)
+export function etiquetaPresupuesto(p) {
+  const cods = new Set((p?.avisos || []).map(a => a.codigo))
+  return ETIQUETAS_PRESUPUESTO.find(e => cods.has(e.codigo)) || ETIQUETAS_PRESUPUESTO[ETIQUETAS_PRESUPUESTO.length - 1]
 }

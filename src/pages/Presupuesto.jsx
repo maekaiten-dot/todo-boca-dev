@@ -7,7 +7,7 @@ import { getPagos, getAhorros, guardarAhorros } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
 import { recibeVencimientos } from '../lib/vencimientos.js'
 import { calcularPlata } from '../lib/plataPorPersona.js'
-import { calcularPresupuesto } from '../lib/presupuesto.js'
+import { calcularPresupuesto, etiquetaPresupuesto, ETIQUETAS_PRESUPUESTO } from '../lib/presupuesto.js'
 import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
 
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
@@ -114,7 +114,7 @@ export default function Presupuesto({ usuario = '' }) {
       {!p ? <div style={S.vacio}>{error ? '' : 'Calculando…'}</div> : <>
         <div style={{ ...S.estado, borderColor: COLORES[p.estado], background: `${COLORES[p.estado]}1f` }}>
           <div style={{ ...S.estadoTitulo, color: COLORES[p.estado] }}>
-            {p.estado === 'verde' ? '✅ Hay plata para seguir comprando mercadería' : p.estado === 'rojo' ? '⛔ No alcanza la plata del mes' : '⚠️ Atención con las compras'}
+            {p.estado === 'verde' ? '✅ Hay plata para seguir comprando mercadería' : etiquetaPresupuesto(p).etiqueta}
           </div>
           {p.avisos.map((a, i) => <div key={i} style={S.estadoTxt}>• {a.texto}</div>)}
           <div style={S.libres}>
@@ -123,6 +123,8 @@ export default function Presupuesto({ usuario = '' }) {
             <div><div style={S.libreMonto}>{$(p.paraReponer)}</div><div style={S.sub}>falta comprar para reponer lo que se espera vender</div></div>
           </div>
         </div>
+
+        <QueSignifica p={p} nombreMes={nombreMes} />
 
         <div style={S.cards}>
           <div style={S.card}>
@@ -227,6 +229,69 @@ export default function Presupuesto({ usuario = '' }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Explicación de cada aviso del presupuesto, con los números de este mes. El que está activo se marca.
+function QueSignifica({ p, nombreMes }) {
+  const [abierto, setAbierto] = useState(false)
+  const activos = new Set(p.avisos.map(a => a.codigo))
+  if (!activos.size) activos.add('verde')
+  const entra = p.entro + p.aEntrar + p.ventasFaltanNeto, sale = p.pagado + p.fijosPendientes
+  const pct = p.mercaderiaNormal ? Math.round(p.comprasMes / p.mercaderiaNormal * 100) : 0
+  const INFO = {
+    rojo: {
+      cuando: 'Lo que entra en el mes (lo que ya entró, lo vendido que acredita antes de fin de mes y las ventas que faltan) no alcanza para pagar lo que sale (lo ya pagado más los gastos fijos que faltan).',
+      ahora: `Entra ≈${$(entra)} y sale ≈${$(sale)}: ${p.libreEstimado < 0 ? `faltan ${$(-p.libreEstimado)}` : `sobran ${$(p.libreEstimado)}`}.`,
+      hacer: 'Frenar las compras de mercadería, postergar los pagos que se puedan y, si hace falta, cubrir con el pozo de liquidez.',
+    },
+    poca: {
+      cuando: 'Alcanza para todos los gastos del mes, pero lo que sobra es menos que la mercadería que haría falta comprar para reponer lo que se espera vender.',
+      ahora: `Libre para mercadería ≈${$(p.libreEstimado)}; para reponer lo que se espera vender faltan ${$(p.paraReponer)}.`,
+      hacer: 'Comprar solo lo que más se vende o lo que se está agotando, y dejar para más adelante lo que rota poco.',
+    },
+    depende: {
+      cuando: 'Contando solo lo que ya se vendió todavía no alcanza para los gastos del mes. Con las ventas que se esperan en los días que faltan sí alcanzaría.',
+      ahora: `Solo con lo ya vendido: ${$(p.libreSeguro)}. Con las ventas que faltan (${p.diasFaltan} días): ${$(p.libreEstimado)}.`,
+      hacer: 'Comprar con cuidado: esperar a que entren más ventas antes de hacer compras grandes. Suele pasar a principio de mes, cuando ya se pagaron alquiler, sueldos y regalías.',
+    },
+    compras: {
+      cuando: 'Lo que se compró de mercadería en el mes (a costo) ya pasa en más de 10 % lo normal para esta temporada, que es el costo de lo que se espera vender.',
+      ahora: `Comprado ${$(p.comprasMes)}; lo normal para ${nombreMes} es ≈${$(p.mercaderiaNormal)} (${pct} %).`,
+      hacer: 'Revisar si fue a propósito (por ejemplo, stock para la temporada alta). Si no, frenar compras hasta que esa mercadería se venda.',
+    },
+    verde: {
+      cuando: 'Alcanza para los gastos del mes y para reponer lo que se espera vender. No aparece ningún aviso arriba.',
+      ahora: `Libre para mercadería ≈${$(p.libreEstimado)}; para reponer faltan ${$(p.paraReponer)}.`,
+      hacer: 'Se puede seguir comprando con normalidad, priorizando lo que más rota.',
+    },
+  }
+  const COL = { rojo: '#ef4444', amarillo: '#facc15', verde: '#22c55e' }
+  return (
+    <div style={{ ...S.card, marginBottom: 14 }}>
+      <button onClick={() => setAbierto(!abierto)} aria-expanded={abierto}
+        style={{ ...S.btnSec, width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: 'none', padding: '4px 0', minHeight: 44 }}>
+        <span style={{ ...S.cardTit, marginBottom: 0 }}>¿QUÉ SIGNIFICA CADA AVISO?</span><span>{abierto ? '▲' : '▼'}</span>
+      </button>
+      {abierto && <>
+        <div style={S.mini}>Estos son los avisos posibles del presupuesto para mercadería. El que corresponde a este mes está marcado. Arriba, en la barra, se ve el más grave.</div>
+        {ETIQUETAS_PRESUPUESTO.map(e => {
+          const on = activos.has(e.codigo), i = INFO[e.codigo]
+          return (
+            <div key={e.codigo} style={{ marginTop: 10, padding: 12, borderRadius: 10, border: `${on ? 2 : 1}px solid ${on ? COL[e.nivel] : 'var(--border)'}`, background: on ? `${COL[e.nivel]}1a` : 'transparent' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ padding: '4px 12px', borderRadius: 20, fontFamily: BC, fontWeight: 800, fontSize: 16, background: e.nivel === 'rojo' ? '#ef4444' : e.nivel === 'verde' ? 'rgba(34,197,94,0.18)' : 'var(--accent)', color: e.nivel === 'rojo' ? '#fff' : e.nivel === 'verde' ? 'var(--text)' : '#000' }}>{e.etiqueta}</span>
+                {on && <span style={{ fontWeight: 800, color: COL[e.nivel] }}>← este mes</span>}
+              </div>
+              <div style={{ fontSize: 15, marginTop: 8 }}><b>Cuándo aparece:</b> {i.cuando}</div>
+              {on && <div style={{ fontSize: 15, marginTop: 4 }}><b>Ahora:</b> {i.ahora}</div>}
+              <div style={{ fontSize: 15, marginTop: 4 }}><b>Qué hacer:</b> {i.hacer}</div>
+            </div>
+          )
+        })}
+        <div style={S.mini}>Si hay más de un aviso a la vez, en la barra de arriba se muestra el más grave (en el orden de esta lista).</div>
+      </>}
     </div>
   )
 }

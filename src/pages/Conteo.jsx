@@ -2,6 +2,7 @@
 // Conteo de stock (todos los usuarios): lista del día, conteo completo de lo que nunca se contó,
 // contar cualquier artículo y registrar bajas. Los Admin además ven las diferencias.
 // El conteo es "a ciegas": la app no muestra cuánto espera. Si no coincide, pide contar de nuevo.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useMemo } from 'react'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import ModalArticulo from '../components/ModalArticulo.jsx'
@@ -63,7 +64,7 @@ function ItemConteo({ art, info, clase, onGuardar, guardando, recuento, resultad
   const hecho = (resultado?.guardado || art.contadoHoy) && reabierto !== (resultado || 'hoy')
   return (
     <div style={{ ...S.item, ...(recuento != null ? S.itemRecuento : {}), ...(hecho ? S.itemHecho : {}) }}>
-      <div style={S.itemFoto}>{art.foto ? <img src={art.foto} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: 22 }}>📦</span>}</div>
+      <div style={S.itemFoto}>{art.foto ? <img src={urlLiviana(art.foto, 300)} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: 22 }}>📦</span>}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={S.itemNombre}>{art.nombre} <Precio valor={art.precioUnitario} /></div>
         <div style={S.itemMeta}>
@@ -321,7 +322,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
 
   const fotoArt = (a, tam) => (
     <div style={{ ...S.itemFoto, width: tam, height: tam }}>
-      {a.foto ? <img src={a.foto} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: tam * 0.45 }}>📦</span>}
+      {a.foto ? <img src={urlLiviana(a.foto, 300)} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: tam * 0.45 }}>📦</span>}
     </div>
   )
 

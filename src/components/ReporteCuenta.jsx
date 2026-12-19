@@ -3,6 +3,7 @@
 // local, los pagos restan), se ve la hoja y se exporta en PDF o imagen. Exportar no guarda nada.
 // "Cerrar" deja los renglones saldados con el número del reporte (ver cerrarReporte en sheets.js).
 // También lista los reportes cerrados, para volver a verlos, exportarlos o reabrirlos.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getReportes as getReportesLocal, cerrarReporte as cerrarLocal, reabrirReporte as reabrirLocal, editarMontoACobrar, FORMAS_SALDO, TIPO_A_COBRAR } from '../api/sheets.js'
 import { parseMonto } from '../lib/montos.js'
@@ -323,7 +324,7 @@ function NombreLocal({ n }) {
 function Foto({ src, tam }) {
   const [mal, setMal] = useState(false)
   const caja = { width: tam, height: tam, flexShrink: 0, borderRadius: 4, background: '#f3f4f6', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontSize: 10, color: '#9ca3af', textAlign: 'center' }
-  return <span style={caja}>{src && !mal ? <img src={src} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} onError={() => setMal(true)} /> : 'sin foto'}</span>
+  return <span style={caja}>{src && !mal ? <img src={urlLiviana(src, 300)} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} onError={() => setMal(true)} /> : 'sin foto'}</span>
 }
 
 // La hoja tal como sale en el PDF (en pantalla, para revisarla antes de exportar o cerrar)

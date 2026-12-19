@@ -1,4 +1,5 @@
 // src/pages/Ingresos.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect } from 'react'
 import { getIngresos, getArticulosAdmin, fechaHoraAMsAR, coincideCodigoProv } from '../api/sheets.js'
 
@@ -120,7 +121,7 @@ export default function Ingresos() {
                     <td style={S.td}>{ing.fecha}</td>
                     <td style={{...S.td, ...S.tdNombre}}>
                       <div style={{display:'flex', alignItems:'center', gap:8}}>
-                        {art?.foto && <img src={art.foto} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
+                        {art?.foto && <img src={urlLiviana(art.foto, 300)} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
                         <span>
                           {ing.anulado && <span style={S.badgeAnulado}>ANULADO</span>}
                           {ing.articuloNombre || ing.articuloId}

@@ -1,4 +1,5 @@
 // src/pages/VentasDelDia.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { esRegalo } from '../lib/regalos.js'
 import { MarcaDtoExcepcional } from '../components/DescuentoExcepcional.jsx'
 import { useState, useEffect, Fragment } from 'react'
@@ -306,7 +307,7 @@ export default function VentasDelDia({ refreshKey, usuarios = [], perfilNombre =
                             <div style={S.articuloCell}>
                               <div style={S.fotoBox}>
                                 <span style={{fontSize:16}}>📦</span>
-                                {item.foto && <img src={item.foto} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
+                                {item.foto && <img src={urlLiviana(item.foto, 300)} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
                               </div>
                               <span style={{...(item.anulado ? {textDecoration:'line-through', opacity:0.5} : {})}}>{esRegalo(item) && '🎁 '}{item.nombre}{esRegalo(item) && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: 'var(--accent-text)' }}>REGALO</span>}</span>
                             </div>

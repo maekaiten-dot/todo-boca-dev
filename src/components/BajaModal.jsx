@@ -2,6 +2,7 @@
 // Registrar una baja de stock (lo que sale sin venderse) desde la solapa Hoy, a mano para el
 // mostrador: sobre todo bebida o comida que consume el personal. Es la misma baja que en
 // Conteo y stock → Baja (hoja MOVIMIENTOS STOCK).
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState } from 'react'
 import BarcodeScanner from './BarcodeScanner.jsx'
 import { registrarBaja, MOTIVOS_BAJA, idCanonico, coincideCodigoProv } from '../api/sheets.js'
@@ -43,7 +44,7 @@ export default function BajaModal({ articulos = [], usuarios = [], perfilNombre 
     } catch (e) { console.error(e); setError('No se pudo guardar la baja. Revisá la conexión.') }
     finally { setGuardando(false) }
   }
-  const foto = (a, t) => <div style={{ ...S.foto, width: t, height: t }}>{a.foto ? <img src={a.foto} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: t * 0.45 }}>📦</span>}</div>
+  const foto = (a, t) => <div style={{ ...S.foto, width: t, height: t }}>{a.foto ? <img src={urlLiviana(a.foto, 300)} alt="" style={S.img} loading="lazy" /> : <span style={{ fontSize: t * 0.45 }}>📦</span>}</div>
 
   return (
     <div style={S.overlay} onClick={onCerrar}>

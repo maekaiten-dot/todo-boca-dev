@@ -1,6 +1,7 @@
 // src/pages/Reposicion.jsx
 // Lista de reposición (solo Admin): qué pedir para que alcance hasta la próxima revisión más lo que
 // tarda en llegar el pedido. Cada X días (CONFIG) la app avisa a los admin que toca revisarla.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { aModelo } from '../lib/talles.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, getConfig, setConfig } from '../api/sheets.js'
@@ -134,7 +135,7 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
                   <tr key={i.id}>
                     <td style={{ ...S.td, textAlign: 'left' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {i.foto ? <img src={i.foto} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />}
+                        {i.foto ? <img src={urlLiviana(i.foto, 300)} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />}
                         <div><div style={S.nombre}>{i.nombre}</div><div style={S.codigo}>{i.id}{i.ultimoIngreso != null ? ` · último ingreso ${fechaDeDia(i.ultimoIngreso)}` : ''}</div></div>
                       </div>
                     </td>

@@ -3,6 +3,7 @@
 // 1) Foto o PDF → 2) la app lee el texto (sin IA) y arma los renglones → 3) se revisa: artículo de cada
 // renglón (con memoria por proveedor), cantidades, costos; los que no existen se crean con la ventana de
 // artículo nuevo → 4) se elige pagado / pendiente / pago parcial y se cargan todos los pagos juntos.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useRef, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
 import { getMemoriaFacturas, guardarMemoriaFacturas, registrarPagosLote, editarArticulo, coincideCodigoProv } from '../api/sheets.js'
@@ -274,7 +275,7 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
                     <div style={S.articulo}>
                       {art ? (
                         <>
-                          <span style={S.artChip}>{art.foto ? <img src={art.foto} alt="" style={S.artFoto} onError={e => e.currentTarget.style.display = 'none'} /> : '📦'} <b>{art.nombre}</b> <span style={S.codigo}>{art.id}</span></span>
+                          <span style={S.artChip}>{art.foto ? <img src={urlLiviana(art.foto, 300)} alt="" style={S.artFoto} onError={e => e.currentTarget.style.display = 'none'} /> : '📦'} <b>{art.nombre}</b> <span style={S.codigo}>{art.id}</span></span>
                           <span style={S.origenChip}>{r.origen === 'memoria' ? '🧠 de memoria' : r.origen === 'sugerido' ? '🔎 sugerido' : r.origen === 'creado' ? '🆕 creado' : '✋ elegido'}</span>
                           <button style={S.linkBtn} onClick={() => { setEligiendo(i); setBusqueda('') }}>Cambiar</button>
                         </>

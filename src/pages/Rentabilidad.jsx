@@ -1,5 +1,6 @@
 // src/pages/Rentabilidad.jsx
 // Margen real y GMROI por artículo o por grupo (solo Admin).
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, coincideCodigoProv, getPagos, getReportes } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
@@ -129,7 +130,7 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
                   <tr key={x.id} style={x.esGrupo ? { cursor: 'pointer' } : undefined} onClick={x.esGrupo ? () => setAbierto(a => a === x.id ? null : x.id) : undefined}>
                     <td style={{ ...S.td, textAlign: 'left' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {!x.esGrupo && (x.foto ? <img src={x.foto} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />)}
+                        {!x.esGrupo && (x.foto ? <img src={urlLiviana(x.foto, 300)} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />)}
                         <div>
                           <div style={S.nombre}>{x.esGrupo ? `${abierto === x.id ? '▾' : '▸'} ${x.nombre}` : x.nombre}</div>
                           <div style={S.codigo}>{x.esGrupo ? `${x.cantidad} artículos` : x.id}{x.costoEstimado > 0 ? ' · costo estimado' : ''}{x.vendidasSinCosto > 0 ? ' · sin costo ⚠' : ''}</div>

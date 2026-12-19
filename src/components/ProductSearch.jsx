@@ -1,4 +1,5 @@
 // src/components/ProductSearch.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useRef } from 'react'
 import { idCanonico, coincideCodigoProv } from '../api/sheets.js'
 
@@ -57,7 +58,7 @@ export default function ProductSearch({ articulos, onAdd, loading }) {
             <button key={art.id} style={styles.resultItem} onClick={() => handleSelect(art)}>
               <div style={styles.resultLeft}>
                 {art.foto
-                  ? <img src={art.foto} alt="" style={styles.thumb} />
+                  ? <img src={urlLiviana(art.foto, 300)} alt="" style={styles.thumb} />
                   : <div style={styles.thumbPlaceholder}>📦</div>
                 }
                 <div>

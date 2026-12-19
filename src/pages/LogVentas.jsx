@@ -1,4 +1,5 @@
 // src/pages/LogVentas.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useMemo, useEffect } from 'react'
 import { getHistoricoVentas, getVentasDesde, registrarLog, metodosDe, coincideCodigoProv, idCanonico } from '../api/sheets.js'
 import DetalleVentaModal from '../components/DetalleVentaModal.jsx'
@@ -211,7 +212,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
                               <div style={S.articuloCell}>
                                 <div style={S.fotoBox}>
                                   <span style={{fontSize:14}}>📦</span>
-                                  {item.foto && <img src={item.foto} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
+                                  {item.foto && <img src={urlLiviana(item.foto, 300)} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
                                 </div>
                                 <span style={{...(item.anulado ? {textDecoration:'line-through', opacity:0.5} : {})}}>{item.nombre}</span>
                               </div>

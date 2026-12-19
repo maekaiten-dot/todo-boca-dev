@@ -1,4 +1,5 @@
 // src/components/Cart.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState } from 'react'
 
 export default function Cart({ items, onUpdateQty, onRemove, onDescCarrito, descCarrito }) {
@@ -23,7 +24,7 @@ export default function Cart({ items, onUpdateQty, onRemove, onDescCarrito, desc
           <div key={`${item.id}-${idx}`} style={styles.item}>
             <div style={styles.itemInfo}>
               {item.foto
-                ? <img src={item.foto} alt="" style={styles.thumb} />
+                ? <img src={urlLiviana(item.foto, 300)} alt="" style={styles.thumb} />
                 : <div style={styles.thumbPlaceholder}>📦</div>
               }
               <div style={styles.itemDetails}>

@@ -1,5 +1,6 @@
 // src/components/ElegirRegalo.jsx
 // Vender → 🎁 Agregar regalo: se elige el producto (primero el que más se regala) y la cantidad.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useMemo, useState } from 'react'
 import { REGALO_HABITUAL } from '../lib/regalos.js'
 
@@ -30,7 +31,7 @@ export default function ElegirRegalo({ articulos = [], stockMap = {}, onElegir, 
             const on = elegido?.id === a.id, st = stock(a.id)
             return (
               <button key={a.id} style={{ ...S.fila, ...(on ? S.filaOn : {}) }} onClick={() => { setElegido(a); setCantidad(1) }} aria-pressed={on}>
-                {a.foto ? <img src={a.foto} alt="" style={S.foto} onError={e => { e.currentTarget.style.display = 'none' }} /> : <span style={S.fotoPH}>📦</span>}
+                {a.foto ? <img src={urlLiviana(a.foto, 300)} alt="" style={S.foto} onError={e => { e.currentTarget.style.display = 'none' }} /> : <span style={S.fotoPH}>📦</span>}
                 <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                   {a.nombre}{a.id === REGALO_HABITUAL && <span style={S.habitual}>★</span>}
                   <span style={S.sub}>{a.id}{typeof st === 'number' ? ` · stock ${st}` : ''}</span>

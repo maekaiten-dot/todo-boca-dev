@@ -1,4 +1,5 @@
 // src/pages/Articulos.jsx
+import { urlLiviana, comprimirImagen } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
 import ModalArticulo from '../components/ModalArticulo.jsx'
@@ -21,8 +22,10 @@ const FORM_VACIO = {
 }
 
 async function subirFotoCloudinary(file) {
+  // la foto se achica antes de subirla (ver src/lib/comprimirImagen.js); la URL que se guarda es la original
+  const liviana = await comprimirImagen(file)
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', liviana)
   formData.append('upload_preset', CLOUDINARY_PRESET)
   const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/image/upload`, {
     method: 'POST',
@@ -297,7 +300,7 @@ export default function Articulos({ empleado = '', esAdmin = false, soloLectura 
                   <td style={S.td}>
                     <div style={S.fotoBox}>
                       <span style={{fontSize:16}}>📦</span>
-                      {art.foto && <img src={art.foto} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
+                      {art.foto && <img src={urlLiviana(art.foto, 300)} alt="" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}
                     </div>
                   </td>
                   <td style={{...S.td, ...S.tdSku}}>{art.id}</td>

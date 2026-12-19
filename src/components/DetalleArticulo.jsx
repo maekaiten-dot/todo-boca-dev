@@ -2,6 +2,7 @@
 // Al tocar un artículo en Arts.: todo lo que se ve en "Editar artículo", pero solo para mirar.
 // Las empleadas ven foto, precio, stock, tipo, grupo e info; costo, margen, códigos de proveedor y el
 // desglose del stock son solo para Admin. Desde acá un Admin puede pasar a Editar.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
 import { getHistoricoVentas, codigosDeArticulo, esCostoEstimado } from '../api/sheets.js'
@@ -57,7 +58,7 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
         <div style={S.body}>
           <div style={S.fotoWrap}>
             {art.foto && !fotoMal
-              ? <img src={art.foto} alt={art.nombre} style={S.foto} onError={() => setFotoMal(true)} />
+              ? <img src={urlLiviana(art.foto, 800)} alt={art.nombre} style={S.foto} onError={() => setFotoMal(true)} />
               : <span style={{ fontSize: 56 }} aria-hidden="true">📦</span>}
           </div>
 

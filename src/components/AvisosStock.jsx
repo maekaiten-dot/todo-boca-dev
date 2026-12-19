@@ -1,6 +1,7 @@
 // src/components/AvisosStock.jsx
 // Lista de productos por agotarse (amarillo / rojo, como "Alcanza" en Rotación) para los admin.
 // Cada uno sigue apareciendo hasta que se elige qué pasa con él (ver src/lib/alertasStock.js).
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState } from 'react'
 import { DECISIONES, DIAS_AMARILLO, DIAS_ROJO } from '../lib/alertasStock.js'
 
@@ -36,7 +37,7 @@ export default function AvisosStock({ avisos, onDecidir, onCerrar }) {
         {avisos.map(it => (
           <div key={it.id} style={{ ...S.item, borderColor: COLOR[it.nivel] }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {it.foto ? <img src={it.foto} alt="" style={S.foto} /> : <div style={S.foto} />}
+              {it.foto ? <img src={urlLiviana(it.foto, 300)} alt="" style={S.foto} /> : <div style={S.foto} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={S.nombre}>{it.nombre}</div>
                 <div style={S.sub}>{it.id} · vende ~{n1(it.porSemana)} por semana</div>

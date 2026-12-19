@@ -7,6 +7,7 @@
 // A los Admin también les avisa los pagos que cargó el otro Admin (pagos).
 // Con "personas" (la tablet de la Esquina) hay un botón por empleada: cada una toca su nombre y el
 // aviso le sigue apareciendo a la que todavía no lo leyó.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 const fmt$ = n => '$' + Math.round(n).toLocaleString('es-AR')
 
 export const totalCambios = c => !c ? 0 : (c.precios?.length || 0) + (c.nuevos?.length || 0) + (c.reactivados?.length || 0) + (c.bajas?.length || 0) + (c.tutoriales?.length || 0) + (c.pagos?.length || 0)
@@ -34,7 +35,7 @@ function titulo(c) {
 }
 
 function Foto({ src }) {
-  return <div style={S.foto}>{src ? <img src={src} alt="" style={S.img} /> : <span style={{ fontSize: 26 }}>📦</span>}</div>
+  return <div style={S.foto}>{src ? <img src={urlLiviana(src, 300)} alt="" style={S.img} /> : <span style={{ fontSize: 26 }}>📦</span>}</div>
 }
 
 function Seccion({ titulo, color, items, render }) {

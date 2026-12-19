@@ -1,4 +1,5 @@
 // src/components/DetalleVentaModal.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState } from 'react'
 import { MarcaDtoExcepcional } from './DescuentoExcepcional.jsx'
 import { anularItemVenta, registrarLog, metodosDe, repartoPago } from '../api/sheets.js'
@@ -126,7 +127,7 @@ export default function DetalleVentaModal({ venta, onClose, onActualizar, esAdmi
                 {/* Foto siempre visible, overlay ✕ si anulado */}
                 <div style={S.thumbWrap}>
                   {item.foto
-                    ? <img src={item.foto} alt="" style={{...S.thumb, ...(item.anulado ? S.thumbAnulado : {})}} onError={e => e.target.style.display='none'} />
+                    ? <img src={urlLiviana(item.foto, 300)} alt="" style={{...S.thumb, ...(item.anulado ? S.thumbAnulado : {})}} onError={e => e.target.style.display='none'} />
                     : <div style={S.thumbPH}>📦</div>
                   }
                   {item.anulado && <div style={S.thumbOverlay}>✕</div>}

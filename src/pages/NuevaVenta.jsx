@@ -1,4 +1,5 @@
 // src/pages/NuevaVenta.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { calcularPromosConfig, fijaPausada, promoVigente as promoConfigVigente, etiquetaPromo } from '../lib/promos.js'
 import { idCanonico, coincideCodigoProv, registrarVenta, registrarLog, REMERAS_XXXL, calcularPromoXXXL, getPromoXXXLEstado, POSNET_METODOS, posnetDeMetodo, posnetDeVenta, metodosDe, socioPermitido, calcularRedondeoSocio, usaPosnet as metodoUsaPosnet, SEP_METODOS } from '../api/sheets.js'
@@ -734,7 +735,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                 const enCarrito = carrito.find(i => i.id === art.id)?.cantidad || 0
                 return (
                   <button key={art.id} style={{...S.rapidoBtn, ...(enCarrito ? S.rapidoBtnActivo : {})}} onClick={() => tocarArticulo(art)} aria-label={`Agregar ${art.nombre}`}>
-                    {art.foto ? <img src={art.foto} alt="" style={S.rapidoFoto} onError={e => e.target.style.display='none'} /> : <div style={S.rapidoFotoPH}>📦</div>}
+                    {art.foto ? <img src={urlLiviana(art.foto, 300)} alt="" style={S.rapidoFoto} onError={e => e.target.style.display='none'} /> : <div style={S.rapidoFotoPH}>📦</div>}
                     <span style={S.rapidoNombre}>{art.nombre}</span>
                     <span style={S.rapidoPrecio}>${art.precioUnitario.toLocaleString('es-AR')}</span>
                     {enCarrito > 0 && <span style={S.rapidoCant}>{enCarrito}</span>}
@@ -751,7 +752,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             return (
               <button key={art.id} style={isMobile ? S.artRowMobile : S.artRow} onClick={() => tocarArticulo(art)}>
                 {art.foto
-                  ? <img src={art.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e => e.target.style.display='none'} />
+                  ? <img src={urlLiviana(art.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e => e.target.style.display='none'} />
                   : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>
                 }
                 <div style={S.artInfo}>
@@ -818,7 +819,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
               {devueltos.map((item, idx) => (
                 <div key={'d' + item.id} style={{...(isMobile ? S.artRowMobile : S.cartItem), background:'rgba(239,68,68,0.07)'}}>
                   {item.foto
-                    ? <img src={item.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
+                    ? <img src={urlLiviana(item.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
                     : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>}
                   <div style={S.artInfo}>
                     <div style={isMobile ? S.artNombreMobile : S.artNombre}>{item.nombre}</div>
@@ -845,7 +846,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             return (
               <div key={item.id+idx} style={{...(isMobile ? S.artRowMobile : S.cartItem), flexWrap:'wrap'}}>
                 {item.foto
-                  ? <img src={item.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
+                  ? <img src={urlLiviana(item.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
                   : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>
                 }
                 <div style={S.artInfo}>
@@ -900,7 +901,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
           {regalos.map((r, idx) => (
             <div key={'g' + r.id} style={isMobile ? S.artRowMobile : S.cartItem} aria-label={`Regalo ${r.nombre}`}>
               {r.foto
-                ? <img src={r.foto} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
+                ? <img src={urlLiviana(r.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
                 : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>}
               <div style={S.artInfo}>
                 <div style={isMobile ? S.artNombreMobile : S.artNombre}>{r.nombre}</div>

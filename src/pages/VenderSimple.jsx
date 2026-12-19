@@ -3,6 +3,7 @@
 // (PRODUCTOS | ESTA VENTA | TOTAL VENTA) con letra y botones más grandes, categorías en lugar de
 // escribir en el buscador, 4 medios de pago y un aviso grande de "venta guardada" con sonido.
 // Guarda con la misma registrarVenta() que la Esquina, así las ventas quedan igual en la planilla.
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useMemo } from 'react'
 import { registrarVenta, anularVenta, registrarLog, coincideCodigoProv, idCanonico } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
@@ -65,7 +66,7 @@ export function FotoProducto({ src, size = 76 }) {
   return (
     <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {src && !rota
-        ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={() => setRota(true)} />
+        ? <img src={urlLiviana(src, 300)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={() => setRota(true)} />
         : <Icono tipo="caja" size={Math.round(size * 0.55)} />}
     </div>
   )

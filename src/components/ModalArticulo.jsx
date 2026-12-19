@@ -1,6 +1,7 @@
 // src/components/ModalArticulo.jsx
 // Ventana de artículo nuevo / editar artículo. La usan la pantalla Arts. y el escaneo de facturas
 // (que la abre con el nombre y el costo leídos de la factura ya completos).
+import { urlLiviana, comprimirImagen } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
 import { generarIdArticulo, agregarArticulo, editarArticulo, getHistoricoVentas, actualizarTallesDesdeModelo } from '../api/sheets.js'
@@ -20,8 +21,10 @@ export const FORM_ARTICULO_VACIO = {
 }
 
 async function subirFotoCloudinary(file) {
+  // la foto se achica antes de subirla (ver src/lib/comprimirImagen.js); la URL que se guarda es la original
+  const liviana = await comprimirImagen(file)
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', liviana)
   formData.append('upload_preset', CLOUDINARY_PRESET)
   const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/image/upload`, { method: 'POST', body: formData })
   if (!res.ok) throw new Error('Error al subir foto')
@@ -207,7 +210,7 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
                   {/* Preview */}
                   <div style={S.fotoPreviewWrap}>
                     {form.foto ? (
-                      <img src={form.foto} alt="" style={S.fotoPreviewImg} onError={e => e.currentTarget.style.display='none'} />
+                      <img src={urlLiviana(form.foto, 800)} alt="" style={S.fotoPreviewImg} onError={e => e.currentTarget.style.display='none'} />
                     ) : (
                       <div style={S.fotoPreviewVacio}>
                         {uploadingFoto ? <span style={{fontSize:13, color:'var(--muted)'}}>Subiendo...</span> : <span style={{fontSize:32}}>📷</span>}

@@ -1,4 +1,5 @@
 // src/pages/Pagos.jsx
+import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
 import { LOCAL } from '../config/local.js'
@@ -694,7 +695,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     </td>
                     <td style={{...S.td, ...S.tdNombre}}>
                       <div style={{display:'flex', alignItems:'center', gap:8}}>
-                        {art?.foto && <img src={art.foto} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
+                        {art?.foto && <img src={urlLiviana(art.foto, 300)} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
                         <span>{p.articuloNombre || p.descripcion}{p.ediciones && <span style={{ marginLeft: 6, fontSize: 12, color: 'var(--accent-text)', cursor: 'help' }} title={p.ediciones.split(' | ').join('\n')} aria-label={`Corregido: ${p.ediciones}`}>✎{p.ediciones.split(' | ').length}</span>}{p.tipo === 'GASTO' && p.etiqueta && <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>{p.etiqueta}{p.correspondeA ? ` · ${nombreMesGasto(p.correspondeA)}` : ''}</span>}</span>
                       </div>
                     </td>

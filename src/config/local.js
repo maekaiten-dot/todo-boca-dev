@@ -47,6 +47,15 @@ const LOCALES = {
     fichar: true,
     // Rentabilidad → "Resultado del período" (ganancia y caja) y margen final en el panel del equilibrio
     resultadoPeriodo: true,
+    // Estadísticas → "Meta del año": vender `crecimiento` más que el año anterior, descontando la inflación.
+    // `desde`: año en que arranca (antes se muestran las metas que vienen).
+    metaVentas: { crecimiento: 0.05, desde: 2027 },
+    // Estadísticas → "Costos sobre ventas" (solo Admin, nunca Supervisor): sueldos, cargas y gastos fijos
+    // de cada mes sobre la venta. `socios`: nombres en las etiquetas de los sueldos de los dueños.
+    costosSobreVentas: { socios: ['Adrián', 'Jorge'] },
+    // Rentabilidad → "Precios a revisar": margen mínimo al costo de la última compra, y cuánto puede subir
+    // la última compra sobre el costo guardado en el artículo antes de avisar.
+    preciosReposicion: { margenMin: 0.45, subaMin: 0.10 },
     // Recordatorio del 931 (día 10) y del monotributo (día 20) hasta que estén pagados en Pagos: solo a este usuario
     vencimientosPara: 'Adrián',
     // Más → "Mis pagos": la cuenta personal con su mamá, en hojas propias (MIS PAGOS…) de la planilla del local. Solo este usuario la ve
@@ -169,6 +178,10 @@ const LOCALES = {
     // Las fichadas son de la Esquina: por ahora no se muestran acá
     fichar: false,
     resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
+    // Listos para cuando se habiliten Estadísticas y Rentabilidad en este local (ver la Esquina)
+    metaVentas: { crecimiento: 0.05, desde: 2027 },
+    costosSobreVentas: null,   // todavía no carga sueldos ni gastos en Pagos
+    preciosReposicion: { margenMin: 0.45, subaMin: 0.10 },
     vencimientosPara: '',
     pagosPersonalesPara: '',
     alertasStock: false,

@@ -6,6 +6,8 @@ import { getHistoricoVentas, montoConMetodo, repartoPago, usaPosnet, posnetDePar
 import CorregirPosnetModal from '../components/CorregirPosnetModal.jsx'
 import MonotributoPosnet from '../components/MonotributoPosnet.jsx'
 import IndiceEficiencia from '../components/IndiceEficiencia.jsx'
+import MetaAnual from '../components/MetaAnual.jsx'
+import CostosSobreVentas from '../components/CostosSobreVentas.jsx'
 
 function esTarjetaOQR(metodo) {
   if (!metodo) return false
@@ -590,7 +592,8 @@ const D = {
   badgeAnulada: { fontSize:10, fontWeight:800, color:'#ef4444', background:'rgba(239,68,68,0.15)', borderRadius:4, padding:'1px 5px', marginRight:6, letterSpacing:1 },
 }
 
-export default function Estadisticas({ esAdmin = false, usuarios = [], perfilNombre = '' }) {
+// veFinanzas: solo los Admin (no el Supervisor): sueldos, gastos y regalías
+export default function Estadisticas({ esAdmin = false, veFinanzas = false, usuarios = [], perfilNombre = '' }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [datosGrafico, setDatosGrafico] = useState([])
@@ -731,7 +734,9 @@ export default function Estadisticas({ esAdmin = false, usuarios = [], perfilNom
         </div>
       </div>
 
+      {esAdmin && <MetaAnual ventas={ventasTodas} />}
       {esAdmin && <IndiceEficiencia ventas={ventasTodas} />}
+      {veFinanzas && <CostosSobreVentas ventas={ventasTodas} />}
 
       {/* Gráfico diario */}
       <div style={S.chartCard}>

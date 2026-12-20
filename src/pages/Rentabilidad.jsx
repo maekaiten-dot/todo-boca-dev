@@ -7,6 +7,7 @@ import { LOCAL } from '../config/local.js'
 import { resultadoDelPeriodo } from '../lib/resultado.js'
 import { hoyDia, diaDe } from '../lib/reposicion.js'
 import ResultadoPeriodo from '../components/ResultadoPeriodo.jsx'
+import IndicadoresStock from '../components/IndicadoresStock.jsx'
 import { aModelo } from '../lib/talles.js'
 import { calcularRentabilidad, agruparRentabilidad, sumarRentabilidad, clasificarGmroi } from '../lib/rentabilidad.js'
 
@@ -111,6 +112,8 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
             <b>Stock que rinde poco (GMROI menor a 1):</b> {$(revisar.reduce((s, x) => s + x.invActual, 0))} a costo en {revisar.length} artículos. Los de más plata parada: {revisar.slice(0, 5).map(x => `${x.nombre} (${$(x.invActual)})`).join(' · ')}.
           </div>
         )}
+
+        <IndicadoresStock articulos={articulos} stockMap={stockMap} ventas={datos.ventas} ingresos={datos.ingresos} />
 
         <div style={S.controles}>
           <div style={S.chips}>

@@ -6,8 +6,8 @@
 // El índice es el promedio ponderado de los componentes que tienen dato ese mes. Los montos en pesos
 // se pasan a precios de hoy con la inflación del INDEC, así la inflación no se confunde con mejora.
 //
-// Componentes pendientes (se muestran con lo que falta): gastos fijos sobre ventas, rendimiento del
-// stock (GMROI) y stock parado.
+// Componentes pendientes (se muestran con lo que falta): rendimiento del stock (GMROI) y stock parado.
+// Los gastos y el personal sobre ventas van en CostosSobreVentas.jsx (solo Admin).
 import { esRegalo } from '../lib/regalos.js'
 import { useState, useEffect, useMemo } from 'react'
 import { repartoPago, posnetDeParte } from '../api/sheets.js'
@@ -31,9 +31,10 @@ export const COMPONENTES = [
 
 // Costos de cobro por medio de pago, posnet y mes: ver src/lib/costosCobro.js
 export { comisionDe }
+// Gastos fijos y personal sobre ventas: tarjeta aparte "Costos sobre ventas" (solo Admin, tiene sueldos).
+// GMROI y stock parado se ven en Rentabilidad; al índice se suman cuando termine el primer conteo de stock.
 const PENDIENTES = [
-  { nombre: 'Gastos fijos sobre ventas', falta: 'terminar de cargar los gastos fijos (alquiler, sueldos, servicios)' },
-  { nombre: 'Rendimiento del stock (GMROI) y stock parado', falta: 'terminar el primer conteo de stock y completar los costos' },
+  { nombre: 'Rendimiento del stock (GMROI) y stock parado', falta: 'terminar el primer conteo de stock y completar los costos (mientras tanto se ven en Rentabilidad)' },
 ]
 // Mínimos para que un mes cuente en cada componente (antes de abril 2026 las ventas están cargadas
 // como resumen mensual: un solo "ticket" con cientos de unidades)

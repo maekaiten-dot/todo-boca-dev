@@ -6,6 +6,7 @@ import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useMemo } from 'react'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
 import ModalArticulo from '../components/ModalArticulo.jsx'
+import HistorialBajas from '../components/HistorialBajas.jsx'
 import { variantesPorPadre, esVariante } from '../lib/talles.js'
 import { getArticulosAdmin, coincideCodigoProv,
   getEstadoStock, registrarConteo, registrarBaja, anularMovimientoStock,
@@ -101,7 +102,8 @@ function ItemConteo({ art, info, clase, onGuardar, guardando, recuento, resultad
   )
 }
 
-export default function Conteo({ articulos: articulosTodos = [], usuarios = [], perfilNombre = '', esAdmin = false, onActualizado, onArticuloEditado, stockMap = {} }) {
+// esAdmin: Admin o Supervisor (diferencias y anotaciones). soloAdmin: solo los Admin (historial de bajas).
+export default function Conteo({ articulos: articulosTodos = [], usuarios = [], perfilNombre = '', esAdmin = false, soloAdmin = false, onActualizado, onArticuloEditado, stockMap = {} }) {
   // Editar un artículo sin foto (mismo formulario que en la solapa Artículos)
   // Prendas separadas por talle: se cuentan (y se dan de baja) por talle; el modelo no aparece
   const articulos = useMemo(() => { const conT = variantesPorPadre(articulosTodos); return articulosTodos.filter(a => !conT[a.id]?.length) }, [articulosTodos])
@@ -156,11 +158,12 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
   // si se eligió quién cuenta, esa persona también (por si un empleado usa un dispositivo de admin).
   const tipoDe = n => (usuarios.find(u => u.nombre === n)?.tipo || '').toLowerCase()
   const verAdmin = esAdmin && (!empleado || tipoDe(empleado) === 'admin')
+  const verBajas = verAdmin && soloAdmin
 
   useEffect(() => { if (perfilEsEmpleado) setEmpleado(perfilNombre) }, [perfilNombre, perfilEsEmpleado])
   useEffect(() => { if (articulos.length) cargar() }, [articulos.length])
   useEffect(() => { setPagina(1) }, [modo, busqueda])
-  useEffect(() => { if (!verAdmin && (modo === 'dif' || modo === 'avisos')) setModo('hoy') }, [verAdmin, modo])
+  useEffect(() => { if ((!verAdmin && (modo === 'dif' || modo === 'avisos')) || (!verBajas && modo === 'bajas')) setModo('hoy') }, [verAdmin, verBajas, modo])
 
   async function cargar() {
     setLoading(true); setError(null)
@@ -198,6 +201,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
   const estado = datos?.estado || {}
   const clases = datos?.clases || {}
   const precioDe = useMemo(() => Object.fromEntries(articulos.map(a => [a.id, a.precioUnitario])), [articulos])
+  const costoDe = useMemo(() => Object.fromEntries(articulosTodos.map(a => [a.id, Number(a.costoUnitario) || 0])), [articulosTodos])
   const listaHoy = useMemo(() => datos ? armarListaConteoDelDia(articulos, estado, clases, Date.now(), ARTICULOS_POR_DIA, tandasExtra) : [], [datos, articulos, tandasExtra])
   const quedanParaOtraTanda = listaHoy.length < articulos.length
   const sinContar = useMemo(() => articulos.filter(a => !estado[a.id]?.contado && !resultados[a.id]?.guardado).sort((x, y) => (!x.nombre - !y.nombre) || x.nombre.localeCompare(y.nombre)), [datos, articulos, resultados])
@@ -305,6 +309,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
     { id: 'buscar', label: 'Buscar' },
     { id: 'baja', label: 'Baja' },
     ...(verAdmin ? [{ id: 'dif', label: 'Diferencias' }, { id: 'avisos', label: `Anotaciones${avisos.filter(a => a.estado !== 'RESUELTO').length ? ` (${avisos.filter(a => a.estado !== 'RESUELTO').length})` : ''}` }, { id: 'sinfoto', label: `Sin foto (${sinFoto.length})` }] : []),
+    ...(verBajas ? [{ id: 'bajas', label: 'Historial de bajas' }] : []),
   ]
 
   // Sin búsqueda se ven todos los artículos (por nombre); escribiendo se filtran
@@ -510,6 +515,10 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                 onCerrar={() => setEditArt(null)}
                 onGuardado={async (_, mensaje) => { setEditArt(null); showToast(mensaje || 'Artículo actualizado'); await onArticuloEditado?.() }}
               />
+            )}
+
+            {modo === 'bajas' && verBajas && (
+              <HistorialBajas movimientos={datos?.movimientos || []} precioDe={precioDe} costoDe={costoDe} onAnular={anular} anulando={anulando} />
             )}
 
             {modo === 'dif' && verAdmin && (

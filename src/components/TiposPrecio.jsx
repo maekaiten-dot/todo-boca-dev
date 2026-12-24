@@ -200,7 +200,7 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
                 <td style={{ ...S.td, fontWeight: 700 }}>{f.ganSem == null ? '–' : $(f.ganSem)}</td>
                 <td style={S.td}>{pct(f.pctTurista)}</td>
                 <td style={S.td}>{pct(f.pctLocal)}</td>
-                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 170 }}>{f.accion}{f.aviso && <div style={S.aviso}>{f.aviso}</div>}</td>
+                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 170, ...(f.evaluacionCambio?.veredicto === 'volver' ? { color: '#ef4444', fontWeight: 700 } : {}) }}>{f.accion}{f.aviso && <div style={S.aviso}>{f.aviso}</div>}</td>
               </tr>
     )
   }

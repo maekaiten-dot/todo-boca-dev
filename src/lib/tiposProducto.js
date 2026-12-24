@@ -140,6 +140,27 @@ export function cambiosDePrecio(articulos, ventas, historico = []) {
 }
 
 // stockMap: { id: stock calculado } (opcional). Sin el dato, un artículo sin ventas recientes queda en rotación baja.
+
+const fmt$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
+// Compara la ganancia bruta por semana antes y después del último cambio de precio (con el costo actual
+// para los dos lados y los ritmos sobre días con stock). Solo si la comparación es pareja (≥ 14 días antes)
+// y pasaron las 4 semanas de espera. Veredictos:
+//   · volver: con el precio nuevo se gana 10 % menos o más por semana
+//   · techo: se gana parecido o más, pero se venden 20 % menos unidades o más (el precio está cerca del límite)
+//   · mejor: se gana 10 % más o más
+export function evaluarCambio(f) {
+  const cp = f.cambioPrecio
+  if (!cp || cp.reciente || !cp.comparable || !(cp.precioAntes > 0) || f.costo == null) return null
+  if (!(cp.uSemAntes > 0) || cp.diasDesde < 21) return null
+  const ganAntes = (cp.precioAntes - f.costo) * cp.uSemAntes
+  const ganDesde = (f.precio - f.costo) * cp.uSemDesde
+  if (!(ganAntes > 0)) return null
+  const ratio = ganDesde / ganAntes
+  const subio = f.precio > cp.precioAntes
+  const veredicto = ratio < 0.9 ? 'volver' : subio && cp.uSemDesde < cp.uSemAntes * 0.8 ? 'techo' : ratio >= 1.1 && subio ? 'mejor' : 'igual'
+  return { veredicto, ganAntes, ganDesde, ratio, subio, precioAntes: cp.precioAntes, uSemAntes: cp.uSemAntes, uSemDesde: cp.uSemDesde }
+}
+
 // disp: getDiasConStock (opcional): días con stock de los últimos 90 días, para los ritmos antes / después del cambio
 export function clasificarArticulos({ articulos, ventas, ingresos = [], historico = [], hoy, metodosDe = m => [m], stockMap = null, disp = null }) {
   const cambios = cambiosDePrecio(articulos, ventas, historico)
@@ -226,9 +247,20 @@ export function clasificarArticulos({ articulos, ventas, ingresos = [], historic
       continue
     }
     f.accion = ACCION[f.tipo][f.nivel]
+    // Resultado del último cambio de precio: si con el precio nuevo se gana menos por semana que con el
+    // anterior, eso manda sobre la rotación (un artículo puede seguir en "rotación alta" contra los de su
+    // tipo aunque la suba le haya bajado las ventas y la ganancia).
+    const ev = evaluarCambio(f)
+    if (ev) {
+      f.evaluacionCambio = ev
+      if (ev.veredicto === 'volver') { f.accion = `La última ${ev.subio ? 'suba' : 'baja'} bajó la ganancia: volver a ${fmt$(ev.precioAntes)}`; f.aviso = `Ganaba ${fmt$(ev.ganAntes)}/sem, ahora ${fmt$(ev.ganDesde)}/sem`; continue }
+      if (ev.veredicto === 'techo' && f.nivel === 'ALTA') { f.accion = 'Mantener: la última suba ya bajó las ventas'; f.aviso = `Gana parecido (${fmt$(ev.ganAntes)} → ${fmt$(ev.ganDesde)}/sem) vendiendo ${Math.round((1 - ev.uSemDesde / ev.uSemAntes) * 100)} % menos`; continue }
+      if (ev.veredicto === 'mejor') f.aviso = `La última suba funcionó: ${fmt$(ev.ganAntes)} → ${fmt$(ev.ganDesde)}/sem`
+    }
     if (f.sinVentasRecientes) { f.aviso = f.ultimaVenta != null ? `Sin ventas desde el ${fechaDeDia(f.ultimaVenta)}` : 'Nunca se vendió'; continue }
     if (f.margen != null && f.margen < 0.4 && f.nivel !== 'BAJA') f.aviso = 'Margen bajo: revisar costo o precio'
     else if (f.costo == null) f.aviso = 'Falta el costo'
+    else if (f.aviso) { /* ya tiene el resultado del último cambio */ }
     else if (f.nivel === 'ALTA' && f.pctTurista >= 0.3) f.aviso = 'Lo compran mucho turistas: aguanta mejor una suba'
   }
   return { cortes, filas }

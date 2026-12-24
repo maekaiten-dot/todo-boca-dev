@@ -3,7 +3,7 @@ import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
 import { LOCAL } from '../config/local.js'
-import { anotarCorreccionPago, actualizarTallesDesdeModelo, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte } from '../api/sheets.js'
+import { anotarCorreccionPago, actualizarTallesDesdeModelo, getPagos, registrarPago, actualizarPago, anularPago, getArticulosAdmin, idCanonico, coincideCodigoProv, codigoDelProveedor, agregarCodigoProveedor, guardarCodigoProveedorPago, generarIdCompra, claveCompra, editarArticulo, TIPO_A_COBRAR, TIPO_SALDO, anularACobrar, cuentaCon, claveContraparte, ultimosConteos, fechaHoraAMsAR } from '../api/sheets.js'
 import { nombreContraparte } from '../lib/reporteCuenta.js'
 import ReporteCuenta from '../components/ReporteCuenta.jsx'
 import FotoArticulo from '../components/FotoArticulo.jsx'
@@ -478,6 +478,18 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   // Prenda separada por talle: al cargar mercadería se reparte la cantidad entre los talles (un renglón por talle)
   const tallesSel = artSel && !editando ? (variantesPorPadre(articulos)[artSel.id] || []) : []
   const porTalle = tallesSel.length > 0
+  // Aviso: fecha de ingreso anterior al último conteo del artículo → ese ingreso no suma al stock (se supone
+  // que ya estaba contado). Pasa cuando se pone la fecha de la factura en vez del día que llegó.
+  const [conteosArt, setConteosArt] = useState(null)
+  useEffect(() => { if (modalAbierto && form.tipo === 'MERCADERÍA' && conteosArt == null) ultimosConteos().then(setConteosArt).catch(() => setConteosArt({})) }, [modalAbierto, form.tipo, conteosArt])
+  const diaAR = f => { const ms = fechaHoraAMsAR(f, '12:00'); return ms ? Math.floor((ms - 3 * 3600000) / 86400000) : null }
+  const conteoPosterior = (() => {
+    if (form.tipo !== 'MERCADERÍA' || !form.fechaIngreso || !conteosArt) return null
+    const dIng = diaAR(form.fechaIngreso); if (dIng == null) return null
+    const ids = porTalle ? tallesSel.map(v => v.id) : form.articuloId ? [idCanonico(form.articuloId)] : []
+    const cs = ids.map(id => conteosArt[id]).filter(c => c && diaAR(c.fecha) > dIng)
+    return cs.length ? cs.reduce((a, b) => (b.ms > a.ms ? b : a)) : null
+  })()
   const stockArt = artSel ? Math.max(0, porTalle ? tallesSel.reduce((s, v) => s + (Number(stockMap[v.id]) || 0), 0) : Number(stockMap[artSel.id]) || 0) : 0
   const cantForm = Math.max(0, Number(form.cantidad) || 0)
   const cuPromedio = cambiaCosto && !editando && stockArt > 0 && cantForm > 0 ? Math.round((stockArt * cuArt + cantForm * cuForm) / (stockArt + cantForm)) : null
@@ -909,6 +921,13 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     {form.fechaIngreso
                       ? <button type="button" style={S.hoyBtn} onClick={() => setForm(f => ({ ...f, fechaIngreso: '' }))}>✕ Dejar en blanco (todavía no llegó)</button>
                       : <div style={S.notaFecha}>En blanco: la mercadería todavía no llegó (no suma stock).</div>}
+                    {conteoPosterior && (
+                      <div style={S.avisoConteo} role="alert">
+                        ⚠ Este artículo se contó el <b>{conteoPosterior.fecha}</b>{conteoPosterior.empleado ? ` (${conteoPosterior.empleado} contó ${conteoPosterior.cantidad})` : ` (contaron ${conteoPosterior.cantidad})`}. Con fecha de ingreso <b>{form.fechaIngreso}</b>, este ingreso <b>no se va a sumar al stock</b>: se supone que ya estaba contado.
+                        {' '}Si la mercadería llegó después del conteo, poné el día que llegó.
+                        <button type="button" style={S.hoyBtn} onClick={() => setForm(f => ({ ...f, fechaIngreso: hoy() }))}>Llegó hoy: usar la fecha de hoy</button>
+                      </div>
+                    )}
                   </div>
                 )}
                 <div style={S.fieldGroup}>
@@ -1184,6 +1203,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
 }
 
 const S = {
+  avisoConteo: { marginTop: 6, background: 'rgba(245,158,11,0.12)', border: '1px solid #f59e0b', borderRadius: 10, padding: '8px 10px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', lineHeight: 1.45, maxWidth: 420 },
   cuenta: { margin: '0 20px 10px', padding: '10px 14px', background: 'var(--surface)', border: '1.5px solid #2dd4bf', borderRadius: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', flexShrink: 0 },
   cuentaTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, letterSpacing: 1, color: '#2dd4bf' },
   cuentaSub: { fontSize: 12, color: 'var(--muted)' },

@@ -1964,7 +1964,7 @@ async function getMovimientosRows() {
 
 // Lee todo lo necesario para calcular stock (ventas, ingresos y movimientos)
 export async function getDatosStock() {
-  const [dvFilas, di, movs] = await Promise.all([leerDetalle(), sheetsGet('INGRESOS!A2:K'), getMovimientosRows()])
+  const [dvFilas, di, movs] = await Promise.all([leerDetalle(), sheetsGet('INGRESOS!A2:L'), getMovimientosRows()])
   const ventas = dvFilas.filter(r => r[0] && r[6] && r[20] !== 'TRUE')
     .map(r => ({ id: r[6], cant: Number(r[9]) || 0, ms: fechaHoraAMsAR(r[2], r[3]), total: parsePrecio(r[18]) || parsePrecio(r[11]) }))
   const ingresos = (di.values || []).filter(r => r[0] && r[3] && r[10] !== 'TRUE')
@@ -2026,7 +2026,7 @@ function calcularStockCrudo(articulos, { ventas, ingresos, movimientos }) {
 // posteriores. Si tiene artículos unificados, suma lo de ellos como en el cálculo normal.
 export async function desgloseStock(art) {
   await asegurarAlias()
-  const [dvFilas, di, movs] = await Promise.all([leerDetalle(), sheetsGet('INGRESOS!A2:K'), getMovimientosRows()])
+  const [dvFilas, di, movs] = await Promise.all([leerDetalle(), sheetsGet('INGRESOS!A2:L'), getMovimientosRows()])
   const id = art.id
   const conteos = movs.filter(m => !m.anulado && m.tipo === 'CONTEO' && m.articuloId === id).sort((a, b) => a.ms - b.ms)
   const conteo = conteos[conteos.length - 1] || null
@@ -2038,9 +2038,19 @@ export async function desgloseStock(art) {
     const cant = Number(r[9]) || 0
     eventos.push({ tipo: cant < 0 ? 'DEVOLUCION' : 'VENTA', ms, fecha: String(r[2]).replace(/^'/, ''), hora: String(r[3]).replace(/^'/, ''), cant: -cant, ref: r[1], quien: r[14] || '' })
   })
+  // Ingresos con fecha anterior al conteo pero cargados (o corregidos) después: no se suman, porque se
+  // supone que ya estaban contados. Casi siempre es una fecha mal puesta (la de la factura en vez de la
+  // del día que llegó): se avisan para revisarlos.
+  const ignorados = []
   ;(di.values || []).forEach(r => {
     if (!r[0] || r[3] !== id || String(r[10]).toUpperCase() === 'TRUE') return
-    const ms = fechaHoraAMsAR(r[1], r[2]); if (!(ms > desde)) return
+    const ms = fechaHoraAMsAR(r[1], r[2])
+    if (!(ms > desde)) {
+      const mod = String(r[11] || '').replace(/^'/, '').trim(), [fm, hm] = mod.split(' ')
+      const msMod = mod ? fechaHoraAMsAR(fm, hm || '00:00') : 0
+      if (conteo && msMod > conteo.ms) ignorados.push({ fecha: String(r[1]).replace(/^'/, ''), cant: Number(r[5]) || 0, ref: r[0], proveedor: r[8] || '', cargado: mod })
+      return
+    }
     eventos.push({ tipo: 'INGRESO', ms, fecha: String(r[1]).replace(/^'/, ''), hora: String(r[2]).replace(/^'/, ''), cant: Number(r[5]) || 0, ref: r[0], quien: r[9] || '', detalle: r[8] || '' })
   })
   movs.forEach(m => {
@@ -2068,7 +2078,17 @@ export async function desgloseStock(art) {
     base: conteo ? { tipo: 'CONTEO', cant: conteo.cantidad, fecha: conteo.fecha, hora: conteo.hora, quien: conteo.empleado, notas: conteo.notas } : { tipo: 'INICIAL', cant: base },
     eventos, unificados, total: saldo,
     conteosAnteriores: conteos.length - (conteo ? 1 : 0),
+    ignorados,
   }
+}
+
+// Último conteo de cada artículo: { id: { ms, fecha, hora, cantidad, empleado } } (para avisar en Pagos si
+// una mercadería se carga con fecha de ingreso anterior al conteo: no sumaría al stock)
+export async function ultimosConteos() {
+  const movs = await getMovimientosRows()
+  const u = {}
+  for (const m of movs) if (!m.anulado && m.tipo === 'CONTEO' && (!u[m.articuloId] || m.ms > u[m.articuloId].ms)) u[m.articuloId] = { ms: m.ms, fecha: m.fecha, hora: m.hora, cantidad: m.cantidad, empleado: m.empleado }
+  return u
 }
 
 // Clase A/B/C por facturación de los últimos 90 días

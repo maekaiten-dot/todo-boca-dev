@@ -46,6 +46,12 @@ export default function DesgloseStock({ art, onCerrar }) {
               <span style={S.num}>{d.base.cant}</span><span style={S.saldo}>{d.base.cant}</span>
             </div>
             {d.base.tipo === 'CONTEO' && <div style={S.chico}>Lo anterior al conteo no cuenta: el conteo es el punto de partida{d.conteosAnteriores ? ` (hay ${d.conteosAnteriores} conteo${d.conteosAnteriores === 1 ? '' : 's'} anterior${d.conteosAnteriores === 1 ? '' : 'es'})` : ''}.</div>}
+            {d.ignorados?.map(g => (
+              <div key={g.ref} style={S.aviso}>
+                ⚠ <b>Ingreso de {g.cant} u. del {corta(g.fecha)}</b>{g.proveedor ? ` (${g.proveedor})` : ''} · {g.ref}: se cargó el {corta(g.cargado.split(' ')[0])}, después de este conteo, pero con fecha anterior, así que <b>no se suma</b>.
+                {' '}Si llegó después del conteo, corregí la fecha de ingreso en Pagos (el día que llegó). Si ya estaba en el local cuando se contó, contalo de nuevo.
+              </div>
+            ))}
             {filas.map((f, k) => (
               <div key={k}>
                 <div style={{ ...S.fila, ...(f.tipo === 'DIA' ? { cursor: 'pointer' } : {}) }} onClick={f.tipo === 'DIA' ? () => setAbiertos(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n }) : undefined} data-tipo={f.tipo}>
@@ -70,6 +76,7 @@ export default function DesgloseStock({ art, onCerrar }) {
 }
 
 const S = {
+  aviso: { background: 'rgba(245,158,11,0.12)', border: '1px solid #f59e0b', borderRadius: 10, padding: '10px 12px', margin: '6px 0', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.45 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.85)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 520, backdropFilter: 'blur(6px)' },
   modal: { background: 'var(--surface)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 620, maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '16px 20px 10px', borderBottom: '1px solid var(--border)' },

@@ -72,7 +72,7 @@ export default function FicharCelular() {
           ) : (
             <div style={S.card}>
               <div style={S.titulo}>Celular sin vincular</div>
-              <div style={S.muted}>Pedile al admin que te muestre el QR de vinculación desde TODO BOCA (Más → Fichadas) y escanealo con la cámara de este celular.</div>
+              <div style={S.muted}>Pedile al admin que te muestre el QR de vinculación desde TODO BOCA (Más → Equipo → Fichadas) y escanealo con la cámara de este celular.</div>
             </div>
           )
         )}

@@ -12,7 +12,7 @@ export default function FicharTablet({ onFichada }) {
 
   async function abrir() {
     const term = await leerLlave(CLAVE_TERMINAL)
-    if (!term) { setAviso('Esta tablet todavía no está habilitada para fichar. Un admin tiene que habilitarla en Más → Fichadas.'); return }
+    if (!term) { setAviso('Esta tablet todavía no está habilitada para fichar. Un admin tiene que habilitarla en Más → Equipo → Fichadas.'); return }
     ultimoQr.current = { qr: '', info: null }
     setAbierto(true)
   }

@@ -108,6 +108,39 @@ const TABS_MAS_ADMIN = [
   { id:'mp', label:'Mercado Pago', icon:'💙', desc:'Cobros del Point y QR, y control contra las ventas' },
 ]
 
+// Grupos del menú "Más": solo cambian cómo se llega. Cada solapa sigue siendo la misma pantalla, con sus
+// cuentas y sus permisos; arriba aparece una fila para pasar de una a otra dentro del grupo.
+// 'plata:…' son las vistas de la solapa Plata. Una solapa que no esté en ningún grupo sale suelta en el menú.
+const GRUPOS_MAS = [
+  { id:'g_ventas', label:'Ventas', icon:'📈', tabs:['stats', 'rent', 'promos'] },
+  { id:'g_merca', label:'Mercadería', icon:'🚚', tabs:['repo', 'rota', 'ing', 'conteo'] },
+  { id:'g_pagos', label:'Pagos', icon:'💳', tabs:['pagos', 'mp', 'mios', 'hist'] },
+  { id:'g_plata', label:'Plata', icon:'💰', tabs:['plata:persona', 'plata:presupuesto', 'plata:regalias', 'admin'] },
+  { id:'g_equipo', label:'Equipo', icon:'👥', tabs:['asis', 'fich', 'tutos'] },
+]
+const LABEL_CORTO = { conteo:'Conteo', hist:'Histórica' }   // en la fila de arriba, para que entren en el teléfono
+// Arma el menú con las solapas que ese usuario puede ver: [{ id, label, icon, items }] y las sueltas al final
+function agruparMas(tabs) {
+  const usadas = new Set()
+  const grupos = GRUPOS_MAS.map(g => {
+    const items = g.tabs.map(id => tabs.find(t => t.id === id)).filter(Boolean)
+    items.forEach(t => usadas.add(t.id))
+    return { ...g, items }
+  }).filter(g => g.items.length)
+  return [...grupos.map(g => g.items.length === 1 ? { ...g.items[0], items: g.items } : g), ...tabs.filter(t => !usadas.has(t.id)).map(t => ({ ...t, items: [t] }))]
+}
+
+// Fila de arriba para moverse dentro de un grupo
+function FilaGrupo({ items, activa, onElegir, aviso }) {
+  return (
+    <div style={S.filaGrupo} role="tablist">
+      {items.map(t => (
+        <button key={t.id} role="tab" aria-selected={activa === t.id} style={{ ...S.tabGrupo, ...(activa === t.id ? S.tabGrupoOn : {}) }} onClick={() => onElegir(t.id)}>{LABEL_CORTO[t.id] || t.label}{aviso?.[t.id] || ''}</button>
+      ))}
+    </div>
+  )
+}
+
 // Solapas según el local (src/config/local.js). Sin configuración: las de siempre.
 const TODAS_LAS_TABS = [...TABS_POR_TIPO.Admin, ...TABS_POR_TIPO.Caja, ...TABS_MAS_ADMIN]
   .filter((t, i, arr) => arr.findIndex(x => x.id === t.id) === i)
@@ -121,7 +154,7 @@ function tabsMasDelLocal(esAdmin) {
   return (LOCAL.solapas ? tabsPorIds(LOCAL.solapas.mas) : TABS_MAS_ADMIN).filter(t => t.id !== 'mp' || LOCAL.planillaMP)
 }
 
-function MenuMas({ tabs, tabActual, onElegir, onCerrar }) {
+function MenuMas({ grupos, tabActual, onElegir, onCerrar }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onCerrar() }
     window.addEventListener('keydown', onKey)
@@ -130,14 +163,18 @@ function MenuMas({ tabs, tabActual, onElegir, onCerrar }) {
   return (
     <div style={M.overlay} onClick={onCerrar}>
       <div style={M.sheet} onClick={e => e.stopPropagation()} role="dialog" aria-label="Más secciones">
-        <div style={M.handle} />
-        <div style={M.title}>Más secciones</div>
+        <div style={M.cab}>
+          <div style={M.title}>Más secciones</div>
+          <button style={M.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
+        </div>
         <div style={M.grid}>
-          {tabs.map(t => (
-            <button key={t.id} style={{ ...M.item, ...(tabActual === t.id ? M.itemActivo : {}) }} onClick={() => onElegir(t.id)}>
-              <span style={M.icon}>{t.icon}</span>
-              <span style={M.label}>{t.label}</span>
-              <span style={M.desc}>{t.desc}</span>
+          {grupos.map(g => (
+            <button key={g.id} style={{ ...M.item, ...(g.items.some(t => t.id === tabActual) ? M.itemActivo : {}) }} onClick={() => onElegir(g)}>
+              <span style={M.icon}>{g.icon}</span>
+              <span style={{ minWidth:0 }}>
+                <span style={M.label}>{g.label}</span>
+                <span style={M.desc}>{g.items.length > 1 ? g.items.map(t => t.label).join(' · ') : g.desc}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -149,15 +186,16 @@ function MenuMas({ tabs, tabActual, onElegir, onCerrar }) {
 const M = {
   overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.6)', zIndex:400, display:'flex', alignItems:'flex-end', justifyContent:'center' },
   // maxHeight + scroll: si no entran todas las secciones (pantallas bajas o zoom), se puede bajar dentro del menú
-  sheet: { width:'100%', maxWidth:900, maxHeight:'88dvh', overflowY:'auto', overscrollBehavior:'contain', background:'var(--surface)', borderTop:'2px solid var(--accent)', borderRadius:'18px 18px 0 0', padding:'10px 16px calc(16px + env(safe-area-inset-bottom, 0px))', display:'flex', flexDirection:'column', gap:12, boxSizing:'border-box' },
-  handle: { width:40, height:4, borderRadius:2, background:'var(--border)', alignSelf:'center' },
+  sheet: { width:'100%', maxWidth:900, maxHeight:'80dvh', overflowY:'auto', overscrollBehavior:'contain', background:'var(--surface)', borderTop:'2px solid var(--accent)', borderRadius:'18px 18px 0 0', padding:'10px 16px calc(16px + env(safe-area-inset-bottom, 0px))', display:'flex', flexDirection:'column', gap:12, boxSizing:'border-box' },
+  cab: { display:'flex', alignItems:'center', justifyContent:'space-between', position:'sticky', top:-10, margin:'-10px 0 0', padding:'8px 0', background:'var(--surface)', zIndex:1 },
+  cerrar: { width:44, height:44, borderRadius:10, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontSize:18, cursor:'pointer' },
   title: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:18, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase' },
-  grid: { display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10 },
-  item: { display:'flex', flexDirection:'column', alignItems:'flex-start', gap:2, padding:'14px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:12, cursor:'pointer', textAlign:'left' },
+  grid: { display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))', gap:8 },
+  item: { display:'flex', alignItems:'center', gap:12, minHeight:58, padding:'8px 14px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:12, cursor:'pointer', textAlign:'left' },
   itemActivo: { borderColor:'var(--accent)' },
-  icon: { fontSize:22, marginBottom:4 },
-  label: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:18, color:'var(--text)', letterSpacing:0.5 },
-  desc: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', lineHeight:1.3 },
+  icon: { fontSize:24, flexShrink:0 },
+  label: { display:'block', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:19, color:'var(--text)', letterSpacing:0.5 },
+  desc: { display:'block', fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', lineHeight:1.3 },
 }
 
 function PinModal({ onConfirm, onCancel, usuario }) {
@@ -240,6 +278,7 @@ export default function App() {
   const [pinPendiente, setPinPendiente] = useState(null)
   const [tabsVisitadas, setTabsVisitadas] = useState(new Set(['venta']))
   const [menuMasAbierto, setMenuMasAbierto] = useState(false)
+  const ultimaDelGrupo = useRef({})   // grupo del menú "Más" → última solapa usada
 
   const [perfilGuardado, setPerfilGuardado] = useState(() => {
     try { return JSON.parse(localStorage.getItem('tb_perfil_v2')) || null }
@@ -813,11 +852,22 @@ export default function App() {
   const veoPlata = esAdmin && !!LOCAL.plataPorPersona
   const veoRegalias = esAdmin && !!LOCAL.regalias   // solo Admin: tiene sueldos y gastos
   const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
-    ...(veoPlata || veoPresupuesto ? [{ id: 'plata', label: 'Plata', icon: '💰', desc: 'Por persona, presupuesto, ahorros y regalías' }] : []),
+    ...(veoPlata ? [{ id: 'plata:persona', label: 'Por persona', icon: '💰', desc: 'Cuánto le entra a cada uno por día' }] : []),
+    ...(veoPresupuesto ? [{ id: 'plata:presupuesto', label: 'Presupuesto', icon: '💸', desc: 'Presupuesto del mes y ahorros' }] : []),
+    ...(veoRegalias ? [{ id: 'plata:regalias', label: 'Regalías', icon: '🤝', desc: 'Regalías del mes y fijo de Mitad de cuadra' }] : []),
     ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : []),
     ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : []),
     ...(LOCAL.codigosCifrados && requiereCodigo(perfilGuardado?.tipo) ? [{ id: '__codigo', label: 'Cambiar mi código', icon: '🔑', desc: 'El código para entrar a la app' }] : [])]
-  const tabMasActiva = tabsMas.find(t => t.id === tab)
+  const gruposMas = agruparMas(tabsMas)
+  const idMas = tab === 'plata' ? `plata:${vistaPlata}` : tab   // solapa del menú abierta ahora
+  const grupoActivo = gruposMas.find(g => g.items.some(t => t.id === idMas))
+  const elegirMas = id => {
+    const g = gruposMas.find(x => x.items.some(t => t.id === id))
+    if (g) ultimaDelGrupo.current[g.id] = id
+    if (id.startsWith('plata:')) { elegirVistaPlata(id.slice(6)); handleTabChange('plata') } else handleTabChange(id)
+  }
+  // Al elegir un grupo se abre la última solapa que se usó de ese grupo (o la primera)
+  const elegirGrupo = g => { const u = ultimaDelGrupo.current[g.id]; elegirMas(g.items.some(t => t.id === u) ? u : g.items[0].id) }
   const empleadoActual = perfilGuardado?.nombre || ''
   const usuariosLogin = usuarios.filter(u => u.tipo?.toLowerCase() === 'admin' || (LOCAL.supervisor && u.tipo?.toLowerCase() === 'supervisor') || u.nombre === 'Tablet')
 
@@ -929,6 +979,10 @@ export default function App() {
         <BarraModoPartido activo={modo.activo} quien={modo.quien} cola={cola} esAdmin={veAdmin} perfilNombre={empleadoActual} />
 
         <div style={S.content}>
+          {grupoActivo && grupoActivo.items.length > 1 && (
+            <FilaGrupo items={grupoActivo.items} activa={idMas} onElegir={elegirMas}
+              aviso={{ 'plata:presupuesto': !presupuesto || presupuesto.estado === 'verde' ? '' : presupuesto.estado === 'rojo' ? ' ⛔' : ' ⚠️' }} />
+          )}
           <div style={tabStyle('venta')}>
             {LOCAL.venderSimple ? (
               <VenderSimple articulos={articulos} loadingArticulos={loadingArticulos} usuarios={usuarios} stockMap={stockMap} perfilNombre={empleadoActual} esAdmin={veAdmin}
@@ -978,20 +1032,11 @@ export default function App() {
           {veAdmin && tabsVisitadas.has('ing') && (
             <div style={tabStyle('ing')}><Suspense fallback={<CargandoSolapa />}><Ingresos /></Suspense></div>
           )}
-          {(veoPlata || veoPresupuesto) && tabsVisitadas.has('plata') && (
+          {(veoPlata || veoPresupuesto || veoRegalias) && tabsVisitadas.has('plata') && (
             <div style={tabStyle('plata')}>
-              {veoPlata && veoPresupuesto && (
-                <div style={S.subTabs} role="tablist">
-                  {[['persona', '💰 Por persona'], ['presupuesto', '💸 Presupuesto y ahorros'], ...(veoRegalias ? [['regalias', '🤝 Regalías']] : [])].map(([v, l]) => (
-                    <button key={v} role="tab" aria-selected={vistaPlata === v} style={{ ...S.subTab, ...(vistaPlata === v ? S.subTabOn : {}) }} onClick={() => elegirVistaPlata(v)}>
-                      {l}{v === 'presupuesto' && presupuesto && presupuesto.estado !== 'verde' ? (presupuesto.estado === 'rojo' ? ' ⛔' : ' ⚠️') : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {veoPlata && vistasPlata.has('persona') && <div style={{ display: (vistaPlata === 'persona' || !veoPresupuesto) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>}
+              {veoPlata && vistasPlata.has('persona') && <div style={{ display: vistaPlata === 'persona' ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>}
               {veoRegalias && vistasPlata.has('regalias') && <div style={{ display: vistaPlata === 'regalias' ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Regalias usuario={empleadoActual} /></Suspense></div>}
-              {veoPresupuesto && (vistasPlata.has('presupuesto') || !veoPlata) && <div style={{ display: (vistaPlata === 'presupuesto' || !veoPlata) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Presupuesto usuario={empleadoActual} /></Suspense></div>}
+              {veoPresupuesto && vistasPlata.has('presupuesto') && <div style={{ display: vistaPlata === 'presupuesto' ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Presupuesto usuario={empleadoActual} /></Suspense></div>}
             </div>
           )}
           {veoCargaHist && tabsVisitadas.has('hist') && (
@@ -1023,16 +1068,16 @@ export default function App() {
             </button>
           ))}
           {tabsMas.length > 0 && (
-            <button style={{ ...S.navBtn, ...(tabMasActiva || menuMasAbierto ? S.navBtnActive : {}) }} onClick={() => setMenuMasAbierto(v => !v)} aria-expanded={menuMasAbierto}>
-              {tabMasActiva && <div style={S.navBar} />}
-              <span style={S.navIcon}>{tabMasActiva ? tabMasActiva.icon : '☰'}</span>
-              <span style={S.navLabel}>{tabMasActiva ? tabMasActiva.label : 'Más'}</span>
+            <button style={{ ...S.navBtn, ...(grupoActivo || menuMasAbierto ? S.navBtnActive : {}) }} onClick={() => setMenuMasAbierto(v => !v)} aria-expanded={menuMasAbierto}>
+              {grupoActivo && <div style={S.navBar} />}
+              <span style={S.navIcon}>{grupoActivo ? grupoActivo.icon : '☰'}</span>
+              <span style={S.navLabel}>{grupoActivo ? grupoActivo.label : 'Más'}</span>
             </button>
           )}
         </nav>
       </div>
       {cambiandoCodigo && <CambiarCodigo nombre={perfilGuardado?.nombre || ''} onListo={codigoCambiado} onCerrar={() => setCambiandoCodigo(false)} />}
-      {menuMasAbierto && <MenuMas tabs={tabsMas} tabActual={tab} onElegir={handleTabChange} onCerrar={() => setMenuMasAbierto(false)} />}
+      {menuMasAbierto && <MenuMas grupos={gruposMas} tabActual={idMas} onElegir={elegirGrupo} onCerrar={() => setMenuMasAbierto(false)} />}
     </>
   )
 }
@@ -1063,9 +1108,10 @@ const S = {
   vencSub: { fontSize:13, color:'var(--muted)', marginTop:4 },
   vencBtn: { flex:2, padding:'10px 14px', borderRadius:8, border:'none', background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer' },
   vencBtnSec: { flex:1, padding:'10px 14px', borderRadius:8, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
-  subTabs: { display: 'flex', gap: 8, padding: '10px 16px 0', flexWrap: 'wrap' },
-  subTab: { padding: '8px 16px', borderRadius: 999, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  subTabOn: { borderColor: 'var(--accent)', background: 'var(--accent)', color: '#000' },
+  // Con varias líneas si no entran: que nunca quede una solapa escondida a un costado
+  filaGrupo: { display:'flex', flexWrap:'wrap', gap:6, padding:'8px 12px', flexShrink:0, borderBottom:'1px solid var(--border)' },
+  tabGrupo: { flex:'1 0 auto', maxWidth:220, minHeight:40, padding:'0 10px', borderRadius:999, borderWidth:1.5, borderStyle:'solid', borderColor:'var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
+  tabGrupoOn: { borderColor:'var(--accent)', background:'var(--accent)', color:'#000' },
   avisoPreciosPill: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'#000', background:'var(--accent)', border:'none', borderRadius:20, padding:'4px 12px', cursor:'pointer', whiteSpace:'nowrap' },
   perfilPill: { background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:20, padding:'3px 12px' },
   perfilLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' },

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, coincideCodigoProv, getPagos, getReportes } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
 import { resultadoDelPeriodo } from '../lib/resultado.js'
+import { tramosDelPeriodo } from '../lib/regalias.js'
 import { hoyDia, diaDe } from '../lib/reposicion.js'
 import ResultadoPeriodo from '../components/ResultadoPeriodo.jsx'
 import IndicadoresStock from '../components/IndicadoresStock.jsx'
@@ -50,8 +51,16 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
   const resultado = useMemo(() => {
     if (!LOCAL.resultadoPeriodo || !datos?.pagos) return null
     const hasta = hoyDia()
-    return resultadoDelPeriodo({ total, pagos: datos.pagos, reportes: datos.reportes, desde: hasta - dias + 1, hasta, pagosDesde: diaDe(LOCAL.pagosCompletosDesde) })
-  }, [datos, total, dias])
+    // Las regalías cambiaron de regla: la venta y el margen de cada tramo por separado
+    const regla = LOCAL.regalias
+    const m = regla && aModelo({ articulos, ventas: datos.ventas, ingresos: datos.ingresos })
+    const tramos = regla && tramosDelPeriodo(hasta - dias + 1, hasta, regla.desde).map(t => {
+      const n = t.hasta - t.desde + 1
+      const s = sumarRentabilidad(calcularRentabilidad({ ventas: m.ventas, ingresos: m.ingresos, articulos: m.articulos, dias: n, hoy: t.hasta }).items, n)
+      return { ...t, venta: s.venta, margen: s.margen }
+    })
+    return resultadoDelPeriodo({ regla, tramos, total, pagos: datos.pagos, reportes: datos.reportes, desde: hasta - dias + 1, hasta, pagosDesde: diaDe(LOCAL.pagosCompletosDesde) })
+  }, [datos, articulos, total, dias])
   const filas = useMemo(() => {
     const base = vista === 'grupo' ? agruparRentabilidad(items, dias) : items
     const q = buscar.trim().toLowerCase()

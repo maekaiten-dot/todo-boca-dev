@@ -11,7 +11,7 @@
 //   servicios.pagar     { id, monto, fechaPago, pagadoPor }   (el monto real puede ser distinto al de la boleta)
 //   servicios.anular    { id }
 //   cierre.preparar     { mes: 'aaaa-mm', diaPago }    → todos los números del cierre (no guarda nada)
-//   cierre.confirmar    { mes, diaPago, blue, serviciosIds, nota }
+//   cierre.confirmar    { mes, diaPago, blue, serviciosIds, nota, resultado }   (resultado: solo con la regla nueva de regalías)
 //   tarjeta                                            → { consumos, tarjetas }
 //   tarjeta.agregar     { tarjeta, titular, fecha, detalle, moneda: 'ARS'|'USD', monto, cuotas, mesResumen, nota }
 //                       (en cuotas crea una fila por cuota, cada una en su mes de resumen)
@@ -34,6 +34,7 @@ import {
 } from './_lib/admin.js'
 import {
   TIPOS_HORA, parseFecha, fechaAR, mesSiguiente, nombreMes, calcularSueldo, ventasDelMes, blueMaximo, calcularRegalias,
+  calcularRegaliasResultado, REGLA_REGALIAS,
 } from './_lib/cierre.js'
 
 function leerBody(req) {
@@ -123,7 +124,7 @@ async function prepararCierre({ mes, diaPago }) {
   }
 }
 
-async function confirmarCierre({ mes, diaPago, blue, serviciosIds = [], nota = '' }, quien) {
+async function confirmarCierre({ mes, diaPago, blue, serviciosIds = [], nota = '', resultado }, quien) {
   const p = await prepararCierre({ mes, diaPago })
   if (p.cierreExistente) fallar(`El cierre de ${p.nombre} ya está hecho (${p.cierreExistente.fechaCierre}).`)
   const sinTarifa = p.sueldos.filter(s => s.faltaTarifa).map(s => s.persona)
@@ -134,20 +135,24 @@ async function confirmarCierre({ mes, diaPago, blue, serviciosIds = [], nota = '
   if (!(tc > 0)) fallar('Falta el dólar blue del alquiler.')
   const alquilerPesos = Math.round(p.alquilerUsd * tc)
   const sueldoDe = n => p.sueldos.find(s => s.persona === n).total
-  const reg = calcularRegalias({ ventas: p.ventas.total, alquilerPesos, sueldos: SOCIOS.map(sueldoDe), porcentaje: p.porcentaje })
+  const reglaNueva = mes >= REGLA_REGALIAS.desde
+  if (reglaNueva && !(typeof resultado === 'number' && Number.isFinite(resultado))) fallar('Falta el resultado del mes para calcular las regalías. Actualizá la app y probá de nuevo.')
+  const reg = reglaNueva ? calcularRegaliasResultado(resultado)
+    : calcularRegalias({ ventas: p.ventas.total, alquilerPesos, sueldos: SOCIOS.map(sueldoDe), porcentaje: p.porcentaje })
+  const cobranRegalias = reg.porHermano > 0 || !reglaNueva ? HERMANOS : []   // con pérdida no se anotan pagos en $0
   const elegidos = p.serviciosPendientes.filter(s => serviciosIds.includes(s.id))
   const totalServicios = elegidos.reduce((s, x) => s + x.monto, 0)
   const neto = alquilerPesos - totalServicios
   const { fecha, hora } = ahoraAR()
   const origen = `CIERRE ${mes}`
   const existentes = (await getCuenta()).map(m => m.id)
-  const n = 2 + HERMANOS.length + 1 + elegidos.length
+  const n = 2 + cobranRegalias.length + 1 + elegidos.length
   const ids = nuevoId('CC', existentes, n)
   const fila = (cuenta, debe, aFavor, concepto, detalle, monto, moneda = 'ARS', tipoCambio = '', montoPesos = monto, notaFila = '') =>
     [ids.shift(), fecha, cuenta, debe, aFavor, concepto, 'LOCAL', detalle, monto, moneda, tipoCambio, montoPesos, 'PENDIENTE', '', origen, notaFila, 'FALSE']
   const filas = [
     ...SOCIOS.map(s => fila(`${LOCAL} ↔ ${s}`, LOCAL, s, 'SUELDO', `Sueldo ${p.nombre}`, sueldoDe(s))),
-    ...HERMANOS.map(h => fila(`${LOCAL} ↔ ${h}`, LOCAL, h, 'REGALIAS', `Regalías ${p.nombre} (${p.porcentaje}%)`, reg.porHermano)),
+    ...cobranRegalias.map(h => fila(`${LOCAL} ↔ ${h}`, LOCAL, h, 'REGALIAS', `Regalías ${p.nombre} (${String(reg.porcentaje).replace('.', ',')}%${reglaNueva ? ' del resultado' : ''})`, reg.porHermano)),
     fila(`${LOCAL} ↔ ${MAMA}`, LOCAL, MAMA, 'ALQUILER LOCAL', `Alquiler ${p.nombre} (pagado en ${p.nombrePago})`, p.alquilerUsd, 'USD', tc, alquilerPesos,
       `Blue máx. del 1 al ${p.diaPago}/${Number(p.mesPago.slice(5))}. Neto a transferir: $${neto.toLocaleString('es-AR')}`),
     ...elegidos.map(s => fila(`${LOCAL} ↔ ${MAMA}`, MAMA, LOCAL, 'SERVICIOS', `${s.servicio} ${s.propiedad} (descontado del alquiler)`, s.monto)),
@@ -156,7 +161,7 @@ async function confirmarCierre({ mes, diaPago, blue, serviciosIds = [], nota = '
   for (const s of elegidos) await admin.sheetsUpdate(`SERVICIOS!L${s.fila}`, [[origen]])
   await admin.sheetsAppend('CIERRES!A1', [[
     mes, `${fecha} ${hora}`, p.ventas.total, `${p.diaPago}/${Number(p.mesPago.slice(5))}/${p.mesPago.slice(0, 4)}`, tc, p.alquilerUsd, alquilerPesos,
-    sueldoDe('Adrián'), sueldoDe('Jorge'), reg.base, p.porcentaje, reg.porHermano, totalServicios, neto, 0, quien || '', String(nota || '').slice(0, 300),
+    sueldoDe('Adrián'), sueldoDe('Jorge'), reg.base, reg.porcentaje, reg.porHermano, totalServicios, neto, 0, quien || '', String(nota || '').slice(0, 300),
   ]])
   return { ok: true, mes, regalias: reg, alquilerPesos, neto, movimientos: filas.length }
 }

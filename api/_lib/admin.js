@@ -286,7 +286,7 @@ export async function getCuenta() {
 export async function getCierres() {
   return (await admin.sheetsGet('CIERRES!A2:Q')).map((r, i) => ({
     fila: i + 2, mes: r[0], fechaCierre: r[1] || '', ventas: parsePrecio(r[2]), diaPago: r[3] || '', blue: parsePrecio(r[4]), alquilerUsd: parsePrecio(r[5]),
-    alquilerPesos: parsePrecio(r[6]), sueldoAdrian: parsePrecio(r[7]), sueldoJorge: parsePrecio(r[8]), base: parsePrecio(r[9]), porcentaje: Number(r[10]) || 0,
+    alquilerPesos: parsePrecio(r[6]), sueldoAdrian: parsePrecio(r[7]), sueldoJorge: parsePrecio(r[8]), base: parsePrecio(r[9]), porcentaje: Number(String(r[10] ?? '').replace(',', '.')) || 0,
     porHermano: parsePrecio(r[11]), serviciosMama: parsePrecio(r[12]), netoMama: parsePrecio(r[13]), reintegroTarjeta: parsePrecio(r[14]), cerradoPor: r[15] || '', nota: r[16] || '',
   })).filter(c => c.mes)
 }

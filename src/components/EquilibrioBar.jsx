@@ -38,9 +38,10 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
     const margenPct = sumarRentabilidad(items, 90).margenPct
     const sufijo = `/${h.m}/${h.a}`
     const vendidoMes = datos.ventas.filter(v => !v.anulado && String(v.fecha || '').replace(/^'/, '').endsWith(sufijo)).reduce((s, v) => s + montoFila(v), 0)
-    const eq = calcularEquilibrio({ fijos: fijos.total, margenPct, anio: h.a, mes: h.m, dia: h.d, vendidoHoy: totalDia, vendidoMes, deducibles: fijos.deducibles })
-    const final = eq && LOCAL.resultadoPeriodo ? margenFinalMes({ vendidoMes, dia: h.d, diasMes: eq.diasMes, margenPct, fijos: fijos.total, deducibles: fijos.deducibles }) : null
-    return { fijos, margenPct, vendidoMes, eq, h, final }
+    const regla = LOCAL.regalias && mesActual >= LOCAL.regalias.desde ? LOCAL.regalias : null   // regalías: % del resultado
+    const eq = calcularEquilibrio({ ...(regla ? { regaliasPct: 0 } : {}), fijos: fijos.total, margenPct, anio: h.a, mes: h.m, dia: h.d, vendidoHoy: totalDia, vendidoMes, deducibles: fijos.deducibles })
+    const final = eq && LOCAL.resultadoPeriodo ? margenFinalMes({ regla, vendidoMes, dia: h.d, diasMes: eq.diasMes, margenPct, fijos: fijos.total, deducibles: fijos.deducibles }) : null
+    return { fijos, margenPct, vendidoMes, eq, h, final, regla }
   }, [datos, articulos, totalDia])
 
   if (error) return null
@@ -79,7 +80,9 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
               <span style={{ color: d.actual ? '#22c55e' : '#ef4444' }}>{fmt$(d.monto)}</span>
             </div>
           ))}
-          <div style={S.fila}><span>Regalías hermanos al llegar al equilibrio <span style={S.mes}>(16% de ventas − alquiler − sueldos de Adrián y Jorge)</span></span><b>{fmt$(eq.regalias)}</b></div>
+          {r.regla
+            ? <div style={S.fila}><span>Regalías hermanos al llegar al equilibrio <span style={S.mes}>(son el {r.regla.pct}% del resultado: arrancan recién cuando se pasa el equilibrio)</span></span><b>{fmt$(0)}</b></div>
+            : <div style={S.fila}><span>Regalías hermanos al llegar al equilibrio <span style={S.mes}>(16% de ventas − alquiler − sueldos de Adrián y Jorge)</span></span><b>{fmt$(eq.regalias)}</b></div>}
           {r.final && (
             <div style={S.fila}>
               <span>Margen final estimado del mes <span style={S.mes}>(si sigue vendiendo como en {r.h.d === 1 ? 'el primer día' : `los primeros ${r.h.d} días`}: {fmt$(r.final.venta)} en el mes · después de gastos fijos y regalías)</span></span>
@@ -87,7 +90,7 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
             </div>
           )}
           {fijos.sinAlquiler && <div style={S.aviso}>⚠ No hay alquiler cargado en Pagos (etiqueta "Alquiler local"): el equilibrio da más bajo de lo real.</div>}
-          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos y las regalías (sin regalías serían {fmt$(eq.sinRegalias)}). Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado: <span style={{ color: '#22c55e' }}>en verde</span> si ya está el de este mes (para los de mes vencido, el del mes anterior), <span style={{ color: '#ef4444' }}>en rojo</span> si es una estimación con un mes más viejo. En junio y diciembre se suman los medios aguinaldos.</div>
+          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos{r.regla ? '.' : ` y las regalías (sin regalías serían ${fmt$(eq.sinRegalias)}).`} Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado: <span style={{ color: '#22c55e' }}>en verde</span> si ya está el de este mes (para los de mes vencido, el del mes anterior), <span style={{ color: '#ef4444' }}>en rojo</span> si es una estimación con un mes más viejo. En junio y diciembre se suman los medios aguinaldos.</div>
         </div>
       )}
     </div>

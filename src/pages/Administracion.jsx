@@ -3,7 +3,8 @@
 // horas y tarifas, y pagos pendientes. Entra con PIN propio; todo pasa por /api/admin.
 import { useState, useEffect, useMemo } from 'react'
 import { getSesion, cerrarSesion, ingresar, pedirAdmin, ErrorSesion } from '../api/admin.js'
-import { calcularSueldo, parseFecha, ultimoDiaMes, nombreMes } from '../../api/_lib/cierre.js'
+import { calcularSueldo, parseFecha, ultimoDiaMes, nombreMes, REGLA_REGALIAS, calcularRegaliasResultado } from '../../api/_lib/cierre.js'
+import { leerDatosRegalias, calcularMes } from '../lib/datosRegalias.js'
 
 const QUIENES = ['Adrián', 'Jorge']
 const fmt$ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
@@ -184,12 +185,15 @@ function Cierre({ toast, irA }) {
   const [nota, setNota] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  // Regla nueva (desde noviembre 2026): el resultado del mes sale de la misma cuenta que Plata → Regalías
+  const reglaNueva = mes >= REGLA_REGALIAS.desde
+  const [reg, setReg] = useState(null)
 
   async function preparar(m = mes, dia = diaPago) {
     setCargando(true); setError(null); setConfirmando(false)
     try {
-      const r = await pedirAdmin('cierre.preparar', { mes: m, diaPago: dia })
-      setP(r); setDiaPago(r.diaPago)
+      const [r, rg] = await Promise.all([pedirAdmin('cierre.preparar', { mes: m, diaPago: dia }), m >= REGLA_REGALIAS.desde ? leerDatosRegalias().then(d => calcularMes(d, m)) : null])
+      setReg(rg); setP(r); setDiaPago(r.diaPago)
       setBlue(r.blue.max ? String(r.blue.max.venta) : '')
       setElegidos(new Set(r.serviciosPendientes.map(s => s.id)))
     } catch (e) { setError(e.message); setP(null) }
@@ -202,16 +206,17 @@ function Cierre({ toast, irA }) {
     if (!p) return null
     const alquilerPesos = Math.round(p.alquilerUsd * tc)
     const sueldos = p.sueldos.reduce((s, x) => s + x.total, 0)
-    const base = p.ventas.total - alquilerPesos - sueldos
-    const porHermano = Math.round(base * p.porcentaje / 100)
+    const nueva = reg ? calcularRegaliasResultado(reg.resultado) : null
+    const base = nueva ? nueva.base : p.ventas.total - alquilerPesos - sueldos
+    const porHermano = nueva ? nueva.porHermano : Math.round(base * p.porcentaje / 100)
     const servicios = p.serviciosPendientes.filter(s => elegidos.has(s.id)).reduce((s, x) => s + x.monto, 0)
     return { alquilerPesos, sueldos, base, porHermano, servicios, neto: alquilerPesos - servicios }
-  }, [p, tc, elegidos])
+  }, [p, tc, elegidos, reg])
 
   async function confirmar() {
     setGuardando(true)
     try {
-      await pedirAdmin('cierre.confirmar', { mes, diaPago, blue: tc, serviciosIds: [...elegidos], nota })
+      await pedirAdmin('cierre.confirmar', { mes, diaPago, blue: tc, serviciosIds: [...elegidos], nota, ...(reg ? { resultado: reg.resultado } : {}) })
       toast(`Cierre de ${p.nombre} guardado`); preparar(mes, diaPago)
     } catch (e) { toast(e.message, 'error') }
     finally { setGuardando(false); setConfirmando(false) }
@@ -221,6 +226,7 @@ function Cierre({ toast, irA }) {
     ...p.sueldos.filter(s => s.registros === 0).map(s => `No hay horas de ${s.persona} cargadas en ${p.nombre}.`),
     ...p.sueldos.filter(s => s.faltaTarifa).map(s => `Falta la tarifa de ${s.persona}.`),
     ...(!tc ? ['Falta el dólar blue.'] : []),
+    ...(reg?.faltan.length ? [`Falta cargar en Pagos: ${reg.faltan.join(', ')} (o marcar en Plata → Regalías que ese mes no hubo).`] : []),
   ] : []
 
   return (
@@ -236,7 +242,7 @@ function Cierre({ toast, irA }) {
           <Fila izq="Alquiler" sub={`(US$ ${p.cierreExistente.alquilerUsd} × ${fmt$(p.cierreExistente.blue)}, pagado el ${p.cierreExistente.diaPago})`} der={`−${fmt$(p.cierreExistente.alquilerPesos)}`} />
           <Fila izq="Sueldo Adrián" der={`−${fmt$(p.cierreExistente.sueldoAdrian)}`} />
           <Fila izq="Sueldo Jorge" der={`−${fmt$(p.cierreExistente.sueldoJorge)}`} />
-          <Fila izq="Base de regalías" der={fmt$(p.cierreExistente.base)} fuerte />
+          <Fila izq={p.cierreExistente.mes >= REGLA_REGALIAS.desde ? 'Resultado del mes' : 'Base de regalías'} der={fmt$(p.cierreExistente.base)} fuerte />
           <Fila izq={`Regalías por hermano (${p.cierreExistente.porcentaje}%)`} der={fmt$(p.cierreExistente.porHermano)} fuerte />
           <Fila izq="Servicios de Mamá descontados" der={fmt$(p.cierreExistente.serviciosMama)} />
           <Fila izq="Neto a transferir a Mamá" der={fmt$(p.cierreExistente.netoMama)} fuerte />
@@ -286,11 +292,20 @@ function Cierre({ toast, irA }) {
 
           <div style={S.card}>
             <div style={S.cardTitulo}>4 · Regalías</div>
-            <Fila izq="Ventas" der={fmt$(p.ventas.total)} />
-            <Fila izq="− Alquiler" der={fmt$(calc.alquilerPesos)} />
-            <Fila izq="− Sueldos" der={fmt$(calc.sueldos)} />
-            <Fila izq="Base" der={fmt$(calc.base)} fuerte />
-            <Fila izq={`${p.porcentaje}% para cada hermano (Adrián, Jorge, Kathy, Euge)`} der={fmt$(calc.porHermano)} fuerte />
+            {reglaNueva && reg ? (<>
+              <Fila izq="Ventas" der={fmt$(reg.venta)} />
+              <Fila izq="− Mercadería vendida (a costo)" der={fmt$(reg.costo)} />
+              <Fila izq="− Costo de cobro" der={fmt$(reg.cobro)} />
+              <Fila izq="− Todos los gastos del mes (de Pagos)" der={fmt$(reg.totalGastos)} />
+              <Fila izq="Resultado del mes" der={fmt$(calc.base)} fuerte />
+              <div style={S.ayuda}>El {REGLA_REGALIAS.pct}% del resultado, entre los {REGLA_REGALIAS.hermanos}. El detalle está en Más → Plata → Regalías.</div>
+            </>) : (<>
+              <Fila izq="Ventas" der={fmt$(p.ventas.total)} />
+              <Fila izq="− Alquiler" der={fmt$(calc.alquilerPesos)} />
+              <Fila izq="− Sueldos" der={fmt$(calc.sueldos)} />
+              <Fila izq="Base" der={fmt$(calc.base)} fuerte />
+            </>)}
+            <Fila izq={`${reg ? String(REGLA_REGALIAS.pct / REGLA_REGALIAS.hermanos).replace('.', ',') : p.porcentaje}% para cada hermano (Adrián, Jorge, Kathy, Euge)`} der={fmt$(calc.porHermano)} fuerte />
           </div>
 
           <div style={S.card}>

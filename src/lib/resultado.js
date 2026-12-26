@@ -8,7 +8,8 @@
 //     queda marcado como estimado. Los meses que el período toca en parte cuentan en proporción.
 //   · Otros gastos (bolsas, arreglos, horas extra, fletes…): los que corresponden a los meses del período,
 //     en la misma proporción.
-//   · Regalías: 16% × (venta − alquiler − sueldos de Adrián y Jorge), como en el punto de equilibrio.
+//   · Regalías: hasta octubre 2026, 16% × (venta − alquiler − sueldos de Adrián y Jorge). Desde noviembre 2026,
+//     30% del resultado de cada mes si es positivo (regalias.js); el período se parte en tramos (`tramos`).
 //
 // CAJA = venta − costo de cobro − mercadería pagada − gastos pagados − regalías pagadas
 //        ± cobros y pagos de cuentas con otros (a cobrar, saldos y diferencias de reportes de cuenta)
@@ -21,6 +22,7 @@
 import { ETIQUETAS_FIJAS, DEDUCIBLES_REGALIAS, REGALIAS_PCT } from './equilibrio.js'
 import { sugerirEtiqueta, sugerirMes } from './etiquetasGastos.js'
 import { diaDe } from './reposicion.js'
+import { regaliasDeTramos } from './regalias.js'
 
 const TIPO_A_COBRAR = 'A COBRAR', TIPO_SALDO = 'SALDO CUENTA', REGALIAS = 'Regalías hermanos'
 const MESES_CARRY = 6
@@ -116,9 +118,11 @@ export function cajaDelPeriodo(pagos, reportes, desde, hasta) {
 
 // total: lo de sumarRentabilidad (venta, costo, cobro, margen) del mismo período
 // pagosDesde: primer día (número de día) desde el que Pagos tiene todo cargado; antes, la caja no está completa
-export function resultadoDelPeriodo({ total, pagos, reportes, desde, hasta, pagosDesde = null, regaliasPct = REGALIAS_PCT }) {
+export function resultadoDelPeriodo({ total, pagos, reportes, desde, hasta, pagosDesde = null, regaliasPct = REGALIAS_PCT, tramos = null, regla = null }) {
   const g = gastosDelPeriodo(pagos, desde, hasta)
-  const regaliasCalc = regaliasPct * Math.max(0, total.venta - g.deducibles)
+  const regaliasCalc = regla && tramos
+    ? regaliasDeTramos(tramos.map(t => ({ ...t, gastos: gastosDelPeriodo(pagos, t.desde, t.hasta) })), regla, regaliasPct)
+    : regaliasPct * Math.max(0, total.venta - g.deducibles)
   const ganancia = total.margen - g.totalFijos - g.totalOtros - regaliasCalc
   const c = cajaDelPeriodo(pagos, reportes, desde, hasta)
   const cobrado = total.venta - total.cobro
@@ -126,6 +130,7 @@ export function resultadoDelPeriodo({ total, pagos, reportes, desde, hasta, pago
   // Mercadería vendida a costo, tal como la descuenta el margen (incluye lo vendido sin costo cargado como 0)
   const costoVendido = cobrado - total.margen
   return {
+    reglas: regla && tramos ? { vieja: tramos.some(t => !t.nueva), nueva: tramos.some(t => t.nueva) } : { vieja: true, nueva: false },
     venta: total.venta, cobro: total.cobro, margen: total.margen, costoVendido,
     gastos: g, regaliasCalc, ganancia, gananciaPct: total.venta > 0 ? ganancia / total.venta : null,
     cobrado, pagado: c, caja, cajaCompleta: pagosDesde == null || desde >= pagosDesde,
@@ -139,10 +144,12 @@ export function resultadoDelPeriodo({ total, pagos, reportes, desde, hasta, pago
   }
 }
 
+// regla: la nueva (% del resultado), si ya rige en el mes
 // Margen final estimado del mes en curso, al ritmo de venta que lleva (para el panel del equilibrio)
-export function margenFinalMes({ vendidoMes, dia, diasMes, margenPct, fijos, deducibles, regaliasPct = REGALIAS_PCT }) {
+export function margenFinalMes({ vendidoMes, dia, diasMes, margenPct, fijos, deducibles, regaliasPct = REGALIAS_PCT, regla = null }) {
   if (!(dia > 0) || !(vendidoMes > 0) || !(margenPct > 0)) return null
   const venta = vendidoMes / dia * diasMes
-  const neto = margenPct * venta - fijos - regaliasPct * Math.max(0, venta - deducibles)
+  const antes = margenPct * venta - fijos
+  const neto = antes - (regla ? regla.pct / 100 * Math.max(0, antes) : regaliasPct * Math.max(0, venta - deducibles))
   return { venta, neto, pct: neto / venta }
 }

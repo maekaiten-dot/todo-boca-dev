@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { nombreMesGasto } from '../lib/etiquetasGastos.js'
 import { REGALIAS_PCT } from '../lib/equilibrio.js'
+import { LOCAL } from '../config/local.js'
 
 const $ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const pct = v => v == null ? '–' : `${(v * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`
@@ -44,7 +45,7 @@ export default function ResultadoPeriodo({ r, titulo, pagosDesde = '' }) {
           {verFijos && g.detalleFijos.map(x => <Fila key={x.etiqueta} t={`${x.etiqueta}${x.estimado ? ' (estimado)' : ''}`} v={$(x.monto)} sub />)}
           <Fila t={<>− Otros gastos {g.detalleOtros.length > 0 && <button style={S.ver} onClick={() => setVerOtros(v => !v)} aria-expanded={verOtros}>{verOtros ? 'ocultar' : 'ver'}</button>}</>} v={$(g.totalOtros)} suave />
           {verOtros && g.detalleOtros.map(x => <Fila key={x.etiqueta} t={x.etiqueta} v={$(x.monto)} sub />)}
-          <Fila t={<>− Regalías hermanos <span style={S.chico}>({Math.round(REGALIAS_PCT * 100)}% de venta − alquiler − sueldos de Adrián y Jorge)</span></>} v={$(r.regaliasCalc)} suave />
+          <Fila t={<>− Regalías hermanos <span style={S.chico}>({[r.reglas.nueva && `${LOCAL.regalias.pct}% del resultado de cada mes${r.reglas.vieja ? ` desde ${nombreMesGasto(LOCAL.regalias.desde)}` : ''}`, r.reglas.vieja && `${r.reglas.nueva ? 'antes, ' : ''}${Math.round(REGALIAS_PCT * 100)}% de venta − alquiler − sueldos de Adrián y Jorge`].filter(Boolean).join('; ')})</span></>} v={$(r.regaliasCalc)} suave />
           <div style={S.total}><span>= Margen final</span><span style={{ color: colorRes(r.ganancia) }}>{$(r.ganancia)} · {pct(r.gananciaPct)}</span></div>
         </div>
         <div style={S.col}>

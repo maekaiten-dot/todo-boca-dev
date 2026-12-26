@@ -9,6 +9,8 @@ import { recibeVencimientos } from '../lib/vencimientos.js'
 import { calcularPlata } from '../lib/plataPorPersona.js'
 import { calcularPresupuesto, etiquetaPresupuesto, ETIQUETAS_PRESUPUESTO } from '../lib/presupuesto.js'
 import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
+import { leerDatosRegalias, calcularMes } from '../lib/datosRegalias.js'
+import { REGALIAS, sumarMes } from '../lib/regalias.js'
 
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const num = (n, dec = 2) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: dec })
@@ -27,7 +29,13 @@ export async function leerPresupuesto(hoy = hoyISO()) {
     conReintentos(() => getPagos()),
   ])
   const plataMes = calcularPlata({ ...d, cfg, desde: `${hoy.slice(0, 7)}-01`, hasta: finDeMes(hoy), hoy })
-  return { presupuesto: calcularPresupuesto({ ventas: d.ventas, pagos, plataMes, fijos: LOCAL.presupuesto.fijos, hoy }), avisos: d.avisos }
+  // Regalías que se pagan este mes (las del mes anterior), calculadas con la regla nueva
+  const calculados = {}, mesReg = sumarMes(hoy.slice(0, 7), -1)
+  if (LOCAL.regalias && mesReg >= LOCAL.regalias.desde) {
+    try { calculados[REGALIAS] = calcularMes(await conReintentos(() => leerDatosRegalias(pagos)), mesReg).total }
+    catch (e) { console.warn('No se pudieron calcular las regalías: se usa lo último pagado', e) }
+  }
+  return { presupuesto: calcularPresupuesto({ ventas: d.ventas, pagos, plataMes, fijos: LOCAL.presupuesto.fijos, hoy, calculados }), avisos: d.avisos }
 }
 
 // Cotizaciones de hoy (para pasar el ahorro a pesos). Si no hay conexión, se usan las guardadas.

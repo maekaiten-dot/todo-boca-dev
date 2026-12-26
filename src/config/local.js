@@ -6,6 +6,8 @@
 // Para sumarle una solapa a un local, agregala en su lista de `solapas` (los ids son los de
 // TABS_POR_TIPO / TABS_MAS_ADMIN en App.jsx). Las pantallas son las mismas para los dos locales.
 
+import { REGLA_REGALIAS } from '../../api/_lib/cierre.js'
+
 const TEMAS = {
   oscuro: {
     bg: '#021030', surface: '#031a4a', surface2: '#042060', border: '#0d3080',
@@ -53,6 +55,9 @@ const LOCALES = {
     // Estadísticas → "Costos sobre ventas" (solo Admin, nunca Supervisor): sueldos, cargas y gastos fijos
     // de cada mes sobre la venta. `socios`: nombres en las etiquetas de los sueldos de los dueños.
     costosSobreVentas: { socios: ['Adrián', 'Jorge'] },
+    // Más → Plata → "Regalías" (solo Admin): % del resultado del mes para los hermanos y el fijo de Mitad de
+    // cuadra por inflación. Los números de la regla están en api/_lib/cierre.js (los usa también el servidor).
+    regalias: { ...REGLA_REGALIAS, socios: ['Adrián', 'Jorge'] },
     // Rentabilidad → "Precios a revisar": margen mínimo al costo de la última compra, y cuánto puede subir
     // la última compra sobre el costo guardado en el artículo antes de avisar.
     preciosReposicion: { margenMin: 0.45, subaMin: 0.10 },
@@ -180,6 +185,7 @@ const LOCALES = {
     resultadoPeriodo: false,   // no tiene cargados gastos fijos ni regalías
     // Listos para cuando se habiliten Estadísticas y Rentabilidad en este local (ver la Esquina)
     metaVentas: { crecimiento: 0.05, desde: 2027 },
+    regalias: null,   // las cuentas de las regalías se ven en la Esquina
     costosSobreVentas: null,   // todavía no carga sueldos ni gastos en Pagos
     preciosReposicion: { margenMin: 0.45, subaMin: 0.10 },
     vencimientosPara: '',

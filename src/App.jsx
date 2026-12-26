@@ -33,6 +33,7 @@ const CARGAS = {
   CargaHistorica: () => import('./pages/CargaHistorica.jsx'),
   PlataPorPersona: () => import('./pages/PlataPorPersona.jsx'),
   Presupuesto: () => import('./pages/Presupuesto.jsx'),
+  Regalias: () => import('./pages/Regalias.jsx'),
   Rotacion: () => import('./pages/Rotacion.jsx'),
   GastosCaja: () => import('./pages/GastosCaja.jsx'),
   Tutoriales: () => import('./pages/Tutoriales.jsx'),
@@ -54,6 +55,7 @@ const MisPagos = lazy(CARGAS.MisPagos)
 const CargaHistorica = lazy(CARGAS.CargaHistorica)
 const PlataPorPersona = lazy(CARGAS.PlataPorPersona)
 const Presupuesto = lazy(CARGAS.Presupuesto)
+const Regalias = lazy(CARGAS.Regalias)
 const Rotacion = lazy(CARGAS.Rotacion)
 const GastosCaja = lazy(CARGAS.GastosCaja)
 const Tutoriales = lazy(CARGAS.Tutoriales)
@@ -809,8 +811,9 @@ export default function App() {
   const veoMisPagos = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.pagosPersonalesPara)
   const veoCargaHist = esAdmin && recibeVencimientos(perfilGuardado?.nombre, LOCAL.cargaHistoricaPara)
   const veoPlata = esAdmin && !!LOCAL.plataPorPersona
+  const veoRegalias = esAdmin && !!LOCAL.regalias   // solo Admin: tiene sueldos y gastos
   const tabsMas = [...tabsMasDelLocal(veAdmin).filter(t => t.id !== 'repo' || hayReposicion),
-    ...(veoPlata || veoPresupuesto ? [{ id: 'plata', label: 'Plata', icon: '💰', desc: 'Por persona, presupuesto del mes y ahorros' }] : []),
+    ...(veoPlata || veoPresupuesto ? [{ id: 'plata', label: 'Plata', icon: '💰', desc: 'Por persona, presupuesto, ahorros y regalías' }] : []),
     ...(veoMisPagos ? [{ id: 'mios', label: 'Mis pagos', icon: '👤', desc: 'Cuenta personal con mamá (solo vos)' }] : []),
     ...(veoCargaHist ? [{ id: 'hist', label: 'Carga histórica', icon: '📚', desc: 'Gastos fijos de meses anteriores que faltan cargar' }] : []),
     ...(LOCAL.codigosCifrados && requiereCodigo(perfilGuardado?.tipo) ? [{ id: '__codigo', label: 'Cambiar mi código', icon: '🔑', desc: 'El código para entrar a la app' }] : [])]
@@ -979,7 +982,7 @@ export default function App() {
             <div style={tabStyle('plata')}>
               {veoPlata && veoPresupuesto && (
                 <div style={S.subTabs} role="tablist">
-                  {[['persona', '💰 Por persona'], ['presupuesto', '💸 Presupuesto y ahorros']].map(([v, l]) => (
+                  {[['persona', '💰 Por persona'], ['presupuesto', '💸 Presupuesto y ahorros'], ...(veoRegalias ? [['regalias', '🤝 Regalías']] : [])].map(([v, l]) => (
                     <button key={v} role="tab" aria-selected={vistaPlata === v} style={{ ...S.subTab, ...(vistaPlata === v ? S.subTabOn : {}) }} onClick={() => elegirVistaPlata(v)}>
                       {l}{v === 'presupuesto' && presupuesto && presupuesto.estado !== 'verde' ? (presupuesto.estado === 'rojo' ? ' ⛔' : ' ⚠️') : ''}
                     </button>
@@ -987,6 +990,7 @@ export default function App() {
                 </div>
               )}
               {veoPlata && vistasPlata.has('persona') && <div style={{ display: (vistaPlata === 'persona' || !veoPresupuesto) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><PlataPorPersona usuario={empleadoActual} /></Suspense></div>}
+              {veoRegalias && vistasPlata.has('regalias') && <div style={{ display: vistaPlata === 'regalias' ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Regalias usuario={empleadoActual} /></Suspense></div>}
               {veoPresupuesto && (vistasPlata.has('presupuesto') || !veoPlata) && <div style={{ display: (vistaPlata === 'presupuesto' || !veoPlata) ? 'flex' : 'none', flexDirection: 'column', flex: 1, overflow: 'hidden' }}><Suspense fallback={<CargandoSolapa />}><Presupuesto usuario={empleadoActual} /></Suspense></div>}
             </div>
           )}

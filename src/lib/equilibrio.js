@@ -9,6 +9,8 @@
 //    (ventas del mes − alquiler − sueldo de Adrián − sueldo de Jorge). Con V = ventas, F = gastos fijos,
 //    m = margen, r = 16% y D = alquiler + esos dos sueldos (último mes cargado de cada uno):
 //      V·m − F − r·(V − D) = 0  →  V = (F − r·D) / (m − r)      (si V no supera D, no hay regalías: V = F / m)
+//    Desde noviembre 2026 las regalías son un % del resultado (regalias.js): en el equilibrio el resultado es 0 y
+//    no hay regalías, así que se llama con regaliasPct = 0 y V = F / m.
 //  · Equilibrio del día = el del mes / días del mes (el local abre todos los días).
 import { sugerirEtiqueta, sugerirMes, ETIQUETAS_MES_VENCIDO, ETIQUETAS_AGUINALDO } from './etiquetasGastos.js'
 
@@ -19,7 +21,7 @@ export const ETIQUETAS_FIJAS = [
   'Alquiler local', 'Servicios local', 'Internet local', 'Servicios depto abuela',
   'Monotributo', 'Contador',
 ]
-export const REGALIAS_PCT = 0.16   // 4% × 4 hermanos
+export const REGALIAS_PCT = 0.16   // regla vieja, hasta octubre 2026: 4% × 4 hermanos
 export const DEDUCIBLES_REGALIAS = ['Alquiler local', 'Sueldo Adrián', 'Sueldo Jorge']
 const MESES_VIGENCIA = 6   // un gasto fijo cargado hace más de 6 meses ya no cuenta
 

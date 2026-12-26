@@ -6,10 +6,21 @@
 //    HOME OFFICE: 12 h por mes a tarifa común para Adrián; si ese mes hay una fila HOME OFFICE
 //    cargada, se usa esa en lugar de las 12 automáticas.
 //  · Jorge pasa sus horas por quincena, ya contadas dobles las de partido y feriado → se cargan como COMUN.
-//  · Regalías del mes X = (ventas de X − alquiler − sueldo Adrián − sueldo Jorge) × 4% para CADA hermano.
+//  · Regalías desde las de noviembre 2026 (REGLA_REGALIAS): 30% del resultado del mes, entre los 4 hermanos.
+//    El resultado lo calcula la app (src/lib/regalias.js) y se manda al confirmar el cierre.
+//  · Regalías de los meses anteriores = (ventas de X − alquiler − sueldo Adrián − sueldo Jorge) × 4% para CADA hermano.
 //    Ventas = PRECIO TOTAL FINAL (lo cobrado) de DETALLE DE VENTAS, sin anuladas.
 //  · Alquiler del mes X: se paga a mes vencido entre el 1 y el 10 de X+1. Pesos = USD × el blue (venta)
 //    más alto entre el día 1 y el día de pago de X+1.
+
+// Regla de regalías vigente. Los meses son los de las regalías, no los del pago (se pagan al mes siguiente).
+//  · desde, pct, hermanos: pct% del resultado del mes, en partes iguales. Antes de `desde`, la regla vieja.
+//  · fijoMitad: lo que paga Mitad de cuadra por mes a cada uno de `hermanos` hermanos. Arranca en `monto` y se
+//    ajusta todos los meses por IPC; se paga redondeado a `redondeo`.
+export const REGLA_REGALIAS = {
+  desde: '2026-11', pct: 30, hermanos: 4,
+  fijoMitad: { desde: '2026-11', monto: 300000, hermanos: 2, redondeo: 1000 },
+}
 
 export const TIPOS_HORA = { COMUN: 1, PARTIDO: 2, FERIADO: 2, 'HOME OFFICE': 1 }
 
@@ -97,4 +108,8 @@ export function calcularRegalias({ ventas, alquilerPesos, sueldos, porcentaje })
   const base = ventas - alquilerPesos - sueldos.reduce((s, x) => s + x, 0)
   const porHermano = Math.round(base * porcentaje / 100)
   return { base: Math.round(base), porcentaje, porHermano }
+}
+// Regla nueva: el porcentaje es sobre el resultado del mes; con pérdida no hay regalías
+export function calcularRegaliasResultado(resultado, regla = REGLA_REGALIAS) {
+  return { base: Math.round(resultado), porcentaje: regla.pct / regla.hermanos, porHermano: Math.round(Math.max(0, resultado) * regla.pct / 100 / regla.hermanos) }
 }

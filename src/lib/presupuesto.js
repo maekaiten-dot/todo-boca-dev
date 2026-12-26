@@ -56,7 +56,8 @@ const mesDeSalida = p => esAguinaldo(p) ? cuotaAguinaldo(p) : isoDeFecha(p.fecha
 
 // fijos: [{ etiqueta, dia, desde? }] (LOCAL.presupuesto.fijos)
 // plataMes: resultado de calcularPlata para el mes en curso (desde el 1 hasta fin de mes)
-export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }) {
+// calculados: { etiqueta → monto } de los gastos que se pueden calcular (regalías): se usa ese monto y no el último pagado
+export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy, calculados = {} }) {
   const mes = hoy.slice(0, 7), ini = `${mes}-01`, fin = finDeMes(hoy)
   const enMes = iso => iso >= ini && iso <= fin
   const pd = porDia(ventas)
@@ -117,12 +118,13 @@ export function calcularPresupuesto({ ventas, pagos, plataMes, fijos = [], hoy }
     const cargadoSinPagar = vivos.filter(p => !esMercaderia(p) && etiquetaDe(p) === f.etiqueta && pagadoDe(p) === 0 && (esAguinaldo(p) ? cuotaAguinaldo(p) === mes : enMes(isoDeFecha(p.fechaIngreso) || '0')))
       .reduce((s, p) => s + (p.costoTotal || 0), 0)
     // Aguinaldo sin uno anterior: la mitad del último sueldo
-    const estimado = cargadoSinPagar || ultimoMonto(f.etiqueta) || (ETIQUETAS_AGUINALDO.has(f.etiqueta) ? ultimoMonto(f.etiqueta.replace('Aguinaldo', 'Sueldo')) / 2 : 0)
+    const calculado = calculados[f.etiqueta]
+    const estimado = cargadoSinPagar || (calculado ?? (ultimoMonto(f.etiqueta) || (ETIQUETAS_AGUINALDO.has(f.etiqueta) ? ultimoMonto(f.etiqueta.replace('Aguinaldo', 'Sueldo')) / 2 : 0)))
     const vence = `${mes}-${String(Math.min(f.dia, +fin.slice(8, 10))).padStart(2, '0')}`
     // A qué mes corresponde lo que se paga este mes (solo para mostrar: la cuenta va por fecha de pago)
     const [a, m] = mes.split('-').map(Number)
     const corresponde = ETIQUETAS_AGUINALDO.has(f.etiqueta) ? mes : ETIQUETAS_MES_VENCIDO.has(f.etiqueta) ? (m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`) : mes
-    return { ...f, vence, corresponde, pagado, pendiente: pagado > 0 ? 0 : estimado, sinDato: pagado === 0 && !estimado, vencido: pagado === 0 && diaHoy > f.dia, cargado: cargadoSinPagar > 0 }
+    return { ...f, vence, corresponde, pagado, pendiente: pagado > 0 ? 0 : estimado, sinDato: pagado === 0 && !estimado && calculado == null, vencido: pagado === 0 && diaHoy > f.dia, cargado: cargadoSinPagar > 0 }
   })
   const fijosPendientes = listaFijos.reduce((s, f) => s + f.pendiente, 0)
 

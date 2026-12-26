@@ -35,7 +35,7 @@ export async function leerPresupuesto(hoy = hoyISO()) {
     try { calculados[REGALIAS] = calcularMes(await conReintentos(() => leerDatosRegalias(pagos)), mesReg).total }
     catch (e) { console.warn('No se pudieron calcular las regalías: se usa lo último pagado', e) }
   }
-  return { presupuesto: calcularPresupuesto({ ventas: d.ventas, pagos, plataMes, fijos: LOCAL.presupuesto.fijos, hoy, calculados }), avisos: d.avisos }
+  return { presupuesto: calcularPresupuesto({ ventas: d.ventas, pagos, plataMes, fijos: LOCAL.presupuesto.fijos, hoy, calculados, cfgPlata: cfg, gastosCaja: d.gastosCaja }), avisos: d.avisos }
 }
 
 // Cotizaciones de hoy (para pasar el ahorro a pesos). Si no hay conexión, se usan las guardadas.
@@ -125,6 +125,7 @@ export default function Presupuesto({ usuario = '' }) {
             {p.estado === 'verde' ? '✅ Hay plata para seguir comprando mercadería' : etiquetaPresupuesto(p).etiqueta}
           </div>
           {p.avisos.map((a, i) => <div key={i} style={S.estadoTxt}>• {a.texto}</div>)}
+          {p.atrasado > 0 && <div style={S.estadoTxt}>• Este mes se pagaron {$(p.atrasado)} de meses anteriores ({textoAtrasados(p.atrasados)}). Sin eso, lo libre sería ≈{$(p.libreSinAtrasados)}.</div>}
           <div style={S.libres}>
             <div><div style={S.libreMonto}>{$(p.libreEstimado)}</div><div style={S.sub}>libre para mercadería en el mes, contando las ventas que faltan</div></div>
             <div><div style={S.libreMonto}>{$(p.libreSeguro)}</div><div style={S.sub}>libre solo con lo ya vendido</div></div>
@@ -138,18 +139,21 @@ export default function Presupuesto({ usuario = '' }) {
           <div style={S.card}>
             <div style={S.cardTit}>ENTRA EN {nombreMes.toUpperCase()}</div>
             <Linea t="Ya entró (hasta hoy)" v={p.entro} />
+            {p.cobradoPlata > 0 && <Linea t="Nos devolvieron en plata (A cobrar)" v={p.cobradoPlata} />}
             <Linea t="Ya vendido, acredita antes de fin de mes" v={p.aEntrar} />
             <Linea t={`≈ Ventas que faltan (${p.diasFaltan} días, según ${p.fuenteFaltan || '—'}${p.crecimiento ? `, crecimiento ${Math.round((p.crecimiento - 1) * 100)}%` : ''})`} v={p.ventasFaltanNeto} />
-            <Linea t="Total" v={p.entro + p.aEntrar + p.ventasFaltanNeto} fuerte />
-            <div style={S.mini}>Sin Pix (lo descuenta el proveedor). Las ventas que faltan ya van sin comisiones (≈4%).</div>
+            <Linea t="Total" v={p.entro + p.cobradoPlata + p.aEntrar + p.ventasFaltanNeto} fuerte />
+            <div style={S.mini}>Sin Pix (lo descuenta el proveedor). Las ventas que faltan ya van sin comisiones (≈4%){p.ventasDespues > 0 ? ` y sin ≈${$(p.ventasDespues)} que se cobrarían con el posnet blanco y acreditan el mes que viene` : ''}.</div>
           </div>
           <div style={S.card}>
             <div style={S.cardTit}>SALE EN {nombreMes.toUpperCase()}</div>
             <Linea t="Mercadería pagada" v={p.pagadoMercaderia} />
             <Linea t="Gastos pagados (fijos, sueldos, regalías y otros)" v={p.pagadoGastos} />
+            {p.serviciosAdelantados > 0 && <Linea t="Servicios de Mamá que adelanta el local" v={p.serviciosAdelantados} />}
+            {p.compensado > 0 && <Linea t="− Compensado en reportes (no salió de la caja)" v={-p.compensado} />}
             <Linea t="Gastos fijos que faltan pagar" v={p.fijosPendientes} />
             <Linea t="Total" v={p.pagado + p.fijosPendientes} fuerte />
-            <div style={S.mini}>Lo pagado se toma por fecha de pago en la solapa Pagos.</div>
+            <div style={S.mini}>Lo pagado se toma por fecha de pago en la solapa Pagos.{p.atrasado > 0 && ` Incluye ${$(p.atrasado)} de meses anteriores.`}{p.reintegroTarjeta > 0 && ` El reintegro de la tarjeta a Adrián (${$(p.reintegroTarjeta)}) no se suma: esas compras ya están cargadas.`}</div>
           </div>
           <div style={S.card}>
             <div style={S.cardTit}>MERCADERÍA DEL MES</div>
@@ -158,6 +162,10 @@ export default function Presupuesto({ usuario = '' }) {
             <div style={S.barra}><div style={{ ...S.barraIn, width: `${Math.min(100, p.mercaderiaNormal ? p.comprasMes / p.mercaderiaNormal * 100 : 0)}%`, background: p.comprasMes > p.mercaderiaNormal * 1.1 ? COLORES.amarillo : COLORES.verde }} /></div>
             <Linea t="Costo de lo vendido hasta hoy" v={p.costoVendidoMes} />
             <div style={S.mini}>"Normal" = {p.fuenteNormal}. Tiene en cuenta la temporada: en diciembre, enero, febrero y julio es más alto.</div>
+            {p.deudaMercaderia.length > 0 && <>
+              <Linea t="Mercadería que se debe" v={p.deudaMercaderia.reduce((s, x) => s + x.monto, 0)} fuerte />
+              <div style={S.mini}>{p.deudaMercaderia.slice(0, 4).map(x => `${x.proveedor} ${$(x.monto)}`).join(' · ')}{p.deudaMercaderia.length > 4 ? ` y ${p.deudaMercaderia.length - 4} más` : ''}. Es solo informativo: no se resta de este mes, se cuenta cuando se paga.</div>
+            </>}
           </div>
         </div>
 
@@ -166,15 +174,15 @@ export default function Presupuesto({ usuario = '' }) {
           <table style={S.tabla}>
             <thead><tr><th style={{ ...S.th, textAlign: 'left' }}>Gasto</th><th style={S.th}>Corresponde a</th><th style={S.th}>Vence</th><th style={S.th}>Estado</th><th style={S.th}>Monto</th></tr></thead>
             <tbody>
-              {[...p.fijos].sort((a, b) => (a.pagado > 0) - (b.pagado > 0) || a.dia - b.dia).map(f => (
+              {[...p.fijos].sort((a, b) => (a.pagado > 0 && !a.parcial) - (b.pagado > 0 && !b.parcial) || a.dia - b.dia).map(f => (
                 <tr key={f.etiqueta}>
                   <td style={{ ...S.td, textAlign: 'left' }}>{f.etiqueta}</td>
                   <td style={{ ...S.td, color: 'var(--muted)' }}>{MESES[+f.corresponde.slice(5) - 1]}{f.corresponde !== p.mes ? ' (mes vencido)' : ''}</td>
                   <td style={S.td}>{f.desde ? `del ${f.desde} al ${f.dia}` : `hasta el ${f.dia}`}</td>
-                  <td style={{ ...S.td, color: f.pagado ? COLORES.verde : f.vencido ? COLORES.rojo : 'var(--text)', fontWeight: 700 }}>
-                    {f.pagado ? '✓ Pagado' : f.vencido ? '⚠ Vencido' : f.cargado ? 'Cargado, sin pagar' : 'Pendiente'}
+                  <td style={{ ...S.td, color: f.parcial ? COLORES.amarillo : f.pagado ? COLORES.verde : f.vencido ? COLORES.rojo : 'var(--text)', fontWeight: 700 }}>
+                    {f.parcial ? '⚠ Pagado en parte' : f.pagado ? '✓ Pagado' : f.vencido ? '⚠ Vencido' : f.cargado ? 'Cargado, sin pagar' : 'Pendiente'}
                   </td>
-                  <td style={S.td}>{f.pagado ? $(f.pagado) : f.sinDato ? <span style={S.mini}>sin pagos anteriores</span> : `≈${$(f.pendiente)}`}</td>
+                  <td style={S.td}>{f.parcial ? <>{$(f.pagado)}<div style={S.mini}>falta {$(f.pendiente)}</div></> : f.pagado ? $(f.pagado) : f.sinDato ? <span style={S.mini}>sin pagos anteriores</span> : `≈${$(f.pendiente)}`}</td>
                 </tr>
               ))}
             </tbody>
@@ -241,16 +249,23 @@ export default function Presupuesto({ usuario = '' }) {
   )
 }
 
+// "Alquiler local de agosto, septiembre y octubre"
+function textoAtrasados(lista) {
+  const g = {}
+  for (const x of lista) (g[x.etiqueta] ||= []).push(MESES[+x.corresponde.slice(5) - 1])
+  return Object.entries(g).map(([e, ms]) => `${e} de ${ms.length > 1 ? `${ms.slice(0, -1).join(', ')} y ${ms[ms.length - 1]}` : ms[0]}`).join('; ')
+}
+
 // Explicación de cada aviso del presupuesto, con los números de este mes. El que está activo se marca.
 function QueSignifica({ p, nombreMes }) {
   const [abierto, setAbierto] = useState(false)
   const activos = new Set(p.avisos.map(a => a.codigo))
   if (!activos.size) activos.add('verde')
-  const entra = p.entro + p.aEntrar + p.ventasFaltanNeto, sale = p.pagado + p.fijosPendientes
+  const entra = p.entro + p.cobradoPlata + p.aEntrar + p.ventasFaltanNeto, sale = p.pagado + p.fijosPendientes
   const pct = p.mercaderiaNormal ? Math.round(p.comprasMes / p.mercaderiaNormal * 100) : 0
   const INFO = {
     rojo: {
-      cuando: 'Lo que entra en el mes (lo que ya entró, lo vendido que acredita antes de fin de mes y las ventas que faltan) no alcanza para pagar lo que sale (lo ya pagado más los gastos fijos que faltan).',
+      cuando: 'Lo que entra en el mes (lo que ya entró, lo vendido que acredita antes de fin de mes y las ventas que faltan) no alcanza para pagar lo que sale (lo ya pagado, sin lo que se compensó, más los gastos fijos que faltan).',
       ahora: `Entra ≈${$(entra)} y sale ≈${$(sale)}: ${p.libreEstimado < 0 ? `faltan ${$(-p.libreEstimado)}` : `sobran ${$(p.libreEstimado)}`}.`,
       hacer: 'Frenar las compras de mercadería, postergar los pagos que se puedan y, si hace falta, cubrir con el pozo de liquidez.',
     },
@@ -305,7 +320,7 @@ function QueSignifica({ p, nombreMes }) {
 }
 
 function Linea({ t, v, fuerte }) {
-  return <div style={{ ...S.linea, ...(fuerte ? { fontWeight: 800, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 4 } : {}) }}><span>{t}</span><span>{$(v)}</span></div>
+  return <div style={{ ...S.linea, ...(fuerte ? { fontWeight: 800, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 4 } : {}) }}><span>{t}</span><span style={{ whiteSpace: 'nowrap' }}>{$(v)}</span></div>
 }
 
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'

@@ -60,7 +60,7 @@ export default function FicharTablet({ onFichada, recordar }) {
     intento.current.anotado = true
     let info
     if (r.ok && r.duplicada) info = { ok: true, nombre: r.nombre, detalle: `Ya habías fichado hoy a las ${corta(r.hora)}` }
-    else if (r.ok) info = { ok: true, nombre: r.nombre, detalle: `${r.tipo === 'SALIDA' ? 'Salida' : 'Fichaste'} a las ${corta(r.hora)}` }
+    else if (r.ok) info = { ok: true, nombre: r.nombre, detalle: `Fichaste a las ${corta(r.hora)}` }
     else info = { ok: false, fijo: true, nombre: r.nombre ? `${r.nombre}: no se registró` : 'No se registró', detalle: r.error || 'Error desconocido' }
     sonar(r.ok ? 'ok' : 'error')
     if (r.ok && !r.duplicada) { try { onFichada?.(r.nombre, r.tipo) } catch {} }

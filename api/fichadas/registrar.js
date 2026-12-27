@@ -6,9 +6,8 @@ import {
   HOJA_FICH, QR_VENTANA_MS, DUPLICADO_MS,
 } from '../_lib/fichadas.js'
 import { ID_TERMINAL } from './terminal.js'
-import { getEmpleadas } from './asistencia.js'
 
-export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas, ahora, empleadas = [] }) {
+export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas, ahora }) {
   // 1) La solicitud tiene que venir de una tablet del local vinculada
   const term = dispositivos.find(d => d.idDispositivo === terminal?.id && d.idUsuario === ID_TERMINAL && d.activo)
   if (!term) return { status: 403, error: 'Esta tablet no está habilitada para fichar' }
@@ -41,13 +40,11 @@ export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas
     return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: ultima.tipo, hora: ultima.hora }
   }
 
-  // Las empleadas (HORARIOS) fichan solo la entrada: si ya ficharon hoy, vale la primera
+  // Se ficha solo la entrada: si ya fichó hoy, vale la primera y no se guarda otra fila
   const entrada = deHoy.find(f => f.tipo === 'ENTRADA')
-  if (entrada && empleadas.some(e => e.idUsuario === disp.idUsuario)) {
-    return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: 'ENTRADA', hora: entrada.hora }
-  }
+  if (entrada) return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: 'ENTRADA', hora: entrada.hora }
 
-  const tipo = deHoy.length % 2 === 0 ? 'ENTRADA' : 'SALIDA'
+  const tipo = 'ENTRADA'
   return { status: 200, ok: true, nombre: disp.nombre, tipo, hora, fila: [`F${randomId(5)}`, disp.idUsuario, disp.nombre, fecha, hora, tipo, 'TRUE', '', p.idDispositivo, String(p.ts), String(base.desfase)] }
 }
 
@@ -56,8 +53,8 @@ export default async function handler(req, res) {
   try {
     const ahora = Date.now()
     const body = leerBody(req)
-    const [dispositivos, fichadas, empleadas] = await Promise.all([getDispositivos(), getFichadas(), getEmpleadas()])
-    const r = await procesarFichada(body, { dispositivos, fichadas, ahora, empleadas })
+    const [dispositivos, fichadas] = await Promise.all([getDispositivos(), getFichadas()])
+    const r = await procesarFichada(body, { dispositivos, fichadas, ahora })
 
     if (r.fila) await sheetsAppend(`${HOJA_FICH}!A1`, [r.fila])
     if (r.rechazo) {

@@ -14,7 +14,8 @@ const ENC_CAM = ['ID_CAMBIO', 'FECHA', 'ID_USUARIO', 'NOMBRE', 'TIPO', 'ENTRADA'
 const TIPOS = new Set(['FRANCO', 'HORARIO', 'OLVIDO', 'AUSENCIA'])
 const DIAS_FRANCO = ['', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO']
 
-async function getEmpleadas() {
+// Las de HORARIOS fichan solo la entrada (registrar.js no les guarda salidas)
+export async function getEmpleadas() {
   await asegurarHoja(HOJA_HOR, ENC_HOR)
   return (await sheetsGet(`${HOJA_HOR}!A2:J`)).filter(r => r[0]).map(r => {
     const dias = {}
@@ -70,10 +71,12 @@ export default async function handler(req, res) {
     }
 
     const [empleadas, cambios, fichadas] = await Promise.all([getEmpleadas(), getCambios(), getFichadas()])
+    // Una SALIDA de una empleada es un segundo escaneo guardado antes de esa regla: no cuenta
+    const soloEntrada = new Set(empleadas.map(e => e.idUsuario))
     responder(res, 200, {
       empleadas,
       cambios: cambios.map(({ fila, borrado, ...c }) => c),
-      fichadas: fichadas.filter(f => f.valido).map(f => ({ idUsuario: f.idUsuario, fecha: f.fecha, hora: f.hora, tipo: f.tipo, valido: true })),
+      fichadas: fichadas.filter(f => f.valido && !(f.tipo === 'SALIDA' && soloEntrada.has(f.idUsuario))).map(f => ({ idUsuario: f.idUsuario, fecha: f.fecha, hora: f.hora, tipo: f.tipo, valido: true })),
       ahora: fechaHoraAR(),
     })
   } catch (e) { console.error(e); responder(res, 500, { error: e.message }) }

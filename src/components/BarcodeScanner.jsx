@@ -5,7 +5,8 @@ import jsQR from 'jsqr'
 // onDetected puede devolver { ok, nombre } o una promesa (ej. fichadas, que consultan al servidor).
 // info.fijo (con ok false): el error queda en pantalla hasta tocar "Volver a intentar" o cerrar
 // titulo: texto del encabezado · autoCerrarMs: cierra solo tras un resultado ok (0 = no cierra)
-export default function BarcodeScanner({ onDetected, onClose, onErrorCamara, titulo = 'ESCANEAR QR', autoCerrarMs = 0, zIndex = 0 }) {
+// ayuda: { desdeMs, texto } si pasa ese tiempo sin leer nada · cerrarSinLeerMs: cierra solo si no se lee nada
+export default function BarcodeScanner({ onDetected, onClose, onErrorCamara, titulo = 'ESCANEAR QR', autoCerrarMs = 0, ayuda = null, cerrarSinLeerMs = 0, zIndex = 0 }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -128,6 +129,16 @@ export default function BarcodeScanner({ onDetected, onClose, onErrorCamara, tit
 
   const cerradoRef = useRef(false)
 
+  // Cámara abierta sin leer nada: primero explica qué hacer y después cierra (se reinicia con cada lectura)
+  const [sinLeer, setSinLeer] = useState(false)
+  useEffect(() => {
+    setSinLeer(false)
+    if (confirmacion) return
+    const a = ayuda && setTimeout(() => setSinLeer(true), ayuda.desdeMs)
+    const b = cerrarSinLeerMs && setTimeout(() => { if (!cerradoRef.current) handleClose() }, cerrarSinLeerMs)
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [confirmacion])
+
   async function handleDetected(valor) {
     pausedRef.current = true
     let info = onDetected(valor)
@@ -183,7 +194,7 @@ export default function BarcodeScanner({ onDetected, onClose, onErrorCamara, tit
             <video ref={videoRef} style={S.video} muted playsInline />
             <canvas ref={canvasRef} style={{ display: 'none' }} />
             <div style={S.crosshair} />
-            {!confirmacion && <div style={S.hint}>Apuntá el QR al recuadro</div>}
+            {!confirmacion && (sinLeer ? <div style={S.ayuda} role="status">{ayuda.texto}</div> : <div style={S.hint}>Apuntá el QR al recuadro</div>)}
             {confirmacion && (
               <div style={{...S.confirmBanner, ...(confirmacion.ok === null ? S.confirmPendiente : confirmacion.ok ? S.confirmOk : S.confirmError)}}>
                 <div style={S.confirmIcon}>{confirmacion.ok === null ? '…' : confirmacion.ok ? '✓' : '✕'}</div>
@@ -212,6 +223,7 @@ const S = {
   video: { width:'100%', height:'100%', objectFit:'cover', display:'block' },
   crosshair: { position:'absolute', inset:0, margin:'auto', width:'65%', height:'65%', border:'2.5px solid var(--accent)', borderRadius:12, boxShadow:'0 0 0 2000px rgba(0,0,0,0.4)' },
   hint: { position:'absolute', bottom:16, left:0, right:0, textAlign:'center', fontFamily:'Barlow, sans-serif', fontSize:14, color:'rgba(255,255,255,0.8)' },
+  ayuda: { position:'absolute', left:0, right:0, bottom:0, padding:'14px 18px', background:'rgba(3,26,74,0.94)', textAlign:'center', fontFamily:'Barlow, sans-serif', fontSize:17, lineHeight:1.4, color:'#fff' },
   confirmBanner: { position:'absolute', inset:0, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:12 },
   confirmOk: { background:'rgba(34,197,94,0.92)' },
   confirmError: { background:'rgba(239,68,68,0.92)' },

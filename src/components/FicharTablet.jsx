@@ -7,6 +7,8 @@ import { leerLlave, registrarFichada, fichoHoy, CLAVE_TERMINAL } from '../api/fi
 import { anotarFichada, enviarLogFichadas } from '../lib/logFichadas.js'
 import { prepararSonido, sonar } from '../lib/sonidoFichada.js'
 
+const corta = h => String(h || '').split(':').slice(0, 2).join(':')
+
 // onFichada(nombre, tipo): avisa a la app quién fichó (para abrirle el aviso de novedades que no leyó)
 // recordar: { nombre } de quien acaba de confirmar las novedades: si hoy no fichó, se le avisa
 export default function FicharTablet({ onFichada, recordar }) {
@@ -57,8 +59,8 @@ export default function FicharTablet({ onFichada, recordar }) {
     const r = await registrarFichada(qr).catch(e => ({ ok: false, error: e?.message || String(e) }))
     intento.current.anotado = true
     let info
-    if (r.ok && r.duplicada) info = { ok: true, nombre: r.nombre, detalle: `Ya estaba registrada · ${r.tipo} ${r.hora}` }
-    else if (r.ok) info = { ok: true, nombre: r.nombre, detalle: `${r.tipo} · ${r.hora}` }
+    if (r.ok && r.duplicada) info = { ok: true, nombre: r.nombre, detalle: `Ya habías fichado hoy a las ${corta(r.hora)}` }
+    else if (r.ok) info = { ok: true, nombre: r.nombre, detalle: `${r.tipo === 'SALIDA' ? 'Salida' : 'Fichaste'} a las ${corta(r.hora)}` }
     else info = { ok: false, fijo: true, nombre: r.nombre ? `${r.nombre}: no se registró` : 'No se registró', detalle: r.error || 'Error desconocido' }
     sonar(r.ok ? 'ok' : 'error')
     if (r.ok && !r.duplicada) { try { onFichada?.(r.nombre, r.tipo) } catch {} }
@@ -76,7 +78,8 @@ export default function FicharTablet({ onFichada, recordar }) {
   return (
     <>
       <button style={S.btn} onClick={abrir}>⏱ Fichar</button>
-      {abierto && <BarcodeScanner titulo="FICHAR INGRESO / SALIDA" onDetected={procesar} onClose={cerrar} autoCerrarMs={2500}
+      {abierto && <BarcodeScanner titulo="FICHAR" onDetected={procesar} onClose={cerrar} autoCerrarMs={4000}
+        ayuda={{ desdeMs: 8000, texto: 'Todavía no leí ningún QR. Si tu celular ya muestra el ✓, tu fichada está guardada y podés cerrar. Si no, acercá el QR y subí el brillo.' }} cerrarSinLeerMs={60_000}
         onErrorCamara={m => { sonar('error'); intento.current.anotado = true; anotarFichada({ accion: 'FICHADA_ERROR', detalle: `No se pudo usar la cámara (${m})`, resultado: 'ERROR' }) }} />}
       {sinFichar && !abierto && (
         <div style={S.overlay}>

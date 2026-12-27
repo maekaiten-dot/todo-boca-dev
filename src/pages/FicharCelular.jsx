@@ -127,12 +127,12 @@ function Fichar({ llave }) {
   const { hoy, nueva, olvidarNueva } = useFichadasDeHoy(llave)
   const [verQr, setVerQr] = useState(false)
   useEffect(() => { if (nueva) setVerQr(false) }, [nueva])
-  const ultima = nueva || hoy?.[hoy.length - 1]
+  const ultima = nueva || hoy?.find(f => f.tipo === 'ENTRADA') || hoy?.[0]
   if (ultima && !verQr) return (
     <div style={{ ...S.card, borderColor: '#22c55e' }} role="status">
       <div style={S.nombre}>{llave.nombre}</div>
       <div style={S.tilde}>✓</div>
-      <div style={S.fichaste}>{ultima.tipo === 'SALIDA' ? 'Fichaste la salida' : 'Fichaste'} a las {horaCorta(ultima.hora)}</div>
+      <div style={S.fichaste}>Fichaste a las {horaCorta(ultima.hora)}</div>
       <div style={S.muted}>Quedó guardado.</div>
       <button style={S.btnSec} onClick={() => { olvidarNueva(); setVerQr(true) }}>Mostrar el QR de nuevo</button>
     </div>

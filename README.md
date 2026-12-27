@@ -50,7 +50,7 @@ src/
 ## Fichadas (ingreso/salida con QR)
 
 - Cada empleada abre `https://<tu-app>/?fichar=1` en **su** celular (conviene "Agregar a pantalla de inicio"). Ahí ve un QR firmado que cambia cada 10 s.
-- La tablet escanea ese QR con el botón **⏱ Fichar** del encabezado, con un sonido si se guardó y otro si hubo un error. El celular muestra ✓ y la hora cuando la fichada quedó guardada.
+- La tablet escanea ese QR con el botón **⏱ Fichar** del encabezado, con un sonido si se guardó y otro si hubo un error. El celular muestra ✓ y la hora cuando la fichada quedó guardada. Las empleadas (las de `HORARIOS`) fichan solo la entrada: si vuelven a escanear el mismo día, vale la primera hora y no se guarda otra fila.
 - El servidor (`/api/fichadas/*`, funciones de Vercel) verifica la firma del celular, la firma de la tablet, que el QR tenga menos de 30 s y que no se haya usado. Guarda todo, incluso los rechazos con su motivo, en las pestañas `FICHADAS` y `DISPOSITIVOS`, que se crean solas.
 - Admin → Más → Equipo → **Fichadas**: habilitar la tablet, generar el QR de vinculación de cada celular y dar de baja dispositivos.
 

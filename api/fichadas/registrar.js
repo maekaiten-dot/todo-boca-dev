@@ -6,8 +6,9 @@ import {
   HOJA_FICH, QR_VENTANA_MS, DUPLICADO_MS,
 } from '../_lib/fichadas.js'
 import { ID_TERMINAL } from './terminal.js'
+import { getEmpleadas } from './asistencia.js'
 
-export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas, ahora }) {
+export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas, ahora, empleadas = [] }) {
   // 1) La solicitud tiene que venir de una tablet del local vinculada
   const term = dispositivos.find(d => d.idDispositivo === terminal?.id && d.idUsuario === ID_TERMINAL && d.activo)
   if (!term) return { status: 403, error: 'Esta tablet no está habilitada para fichar' }
@@ -26,10 +27,10 @@ export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas
   if (!disp) return rechazar('Celular no vinculado')
   if (!disp.activo) return rechazar('Celular dado de baja (se vinculó otro)')
   if (!(await verificarFirma(JSON.parse(disp.clavePublica), p.mensaje, p.firma))) return rechazar('Firma del celular inválida')
-  if (Math.abs(ahora - p.ts) > QR_VENTANA_MS) return rechazar('QR vencido (captura de pantalla o reloj del celular)')
   // El mismo QR que ya se guardó: la tablet reintentó porque se le cortó la respuesta. No se registra de nuevo
   const misma = fichadas.find(f => f.valido && f.idDispositivo === p.idDispositivo && f.tsQr === p.ts)
   if (misma) return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: misma.tipo, hora: misma.hora }
+  if (Math.abs(ahora - p.ts) > QR_VENTANA_MS) return rechazar('QR vencido (captura de pantalla o reloj del celular)')
   if (fichadas.some(f => f.idDispositivo === p.idDispositivo && f.tsQr >= p.ts)) return rechazar('QR ya usado')
 
   // 3) Doble escaneo: si ya fichó hace menos de 10 min, no se registra de nuevo
@@ -38,6 +39,12 @@ export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas
   const ultima = deHoy[deHoy.length - 1]
   if (ultima && ultima.tsQr && ahora - ultima.tsQr < DUPLICADO_MS) {
     return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: ultima.tipo, hora: ultima.hora }
+  }
+
+  // Las empleadas (HORARIOS) fichan solo la entrada: si ya ficharon hoy, vale la primera
+  const entrada = deHoy.find(f => f.tipo === 'ENTRADA')
+  if (entrada && empleadas.some(e => e.idUsuario === disp.idUsuario)) {
+    return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: 'ENTRADA', hora: entrada.hora }
   }
 
   const tipo = deHoy.length % 2 === 0 ? 'ENTRADA' : 'SALIDA'
@@ -49,8 +56,8 @@ export default async function handler(req, res) {
   try {
     const ahora = Date.now()
     const body = leerBody(req)
-    const [dispositivos, fichadas] = await Promise.all([getDispositivos(), getFichadas()])
-    const r = await procesarFichada(body, { dispositivos, fichadas, ahora })
+    const [dispositivos, fichadas, empleadas] = await Promise.all([getDispositivos(), getFichadas(), getEmpleadas()])
+    const r = await procesarFichada(body, { dispositivos, fichadas, ahora, empleadas })
 
     if (r.fila) await sheetsAppend(`${HOJA_FICH}!A1`, [r.fila])
     if (r.rechazo) {

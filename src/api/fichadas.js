@@ -100,13 +100,18 @@ export async function vincularTerminal(pin, nombre) {
   return datos
 }
 
+// Si no hay respuesta, manda una vez más el mismo QR: si ya había quedado guardado, el servidor lo reconoce
 export async function registrarFichada(qr) {
+  const r = await mandarFichada(qr)
+  return r.sinRed ? mandarFichada(qr) : r
+}
+async function mandarFichada(qr) {
   const term = await leerLlave(CLAVE_TERMINAL)
   if (!term) return { ok: false, error: 'Esta tablet no está habilitada para fichar' }
   await sincronizarHora()
   const ts = ahoraServidor()
   const firma = await firmar(term.privateKey, `TBT1.${term.idDispositivo}.${ts}.${qr}`)
-  try { return await llamar('/api/fichadas/registrar', { qr, terminal: { id: term.idDispositivo, ts, firma } }, 'POST', 15000) }
+  try { return await llamar('/api/fichadas/registrar', { qr, terminal: { id: term.idDispositivo, ts, firma } }, 'POST', 10000) }
   catch (e) {
     // TypeError = no hay conexión · AbortError = tardó demasiado: no se sabe si llegó a guardarse
     const sinRed = e.name === 'AbortError' || e instanceof TypeError

@@ -50,7 +50,7 @@ let _desfase = 0
 export async function sincronizarHora() {
   try {
     const t0 = Date.now()
-    const { ahora } = await llamar('/api/fichadas/hora', null, 'GET')
+    const { ahora } = await llamar('/api/fichadas/hora', null, 'GET', 6000)
     const t1 = Date.now()
     _desfase = ahora - (t0 + t1) / 2
   } catch { /* sin conexión: se usa el reloj del dispositivo */ }
@@ -59,9 +59,13 @@ export async function sincronizarHora() {
 export const ahoraServidor = () => Math.round(Date.now() + _desfase)
 
 // ── HTTP ───────────────────────────────────────────────────────────────────
-async function llamar(url, body, method = 'POST') {
+// limiteMs: corta el pedido si tarda más (0 = sin límite)
+async function llamar(url, body, method = 'POST', limiteMs = 0) {
+  const corte = limiteMs ? new AbortController() : null
+  const reloj = corte && setTimeout(() => corte.abort(), limiteMs)
+  try {
   const res = await fetch(url, {
-    method,
+    method, signal: corte?.signal,
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -69,6 +73,7 @@ async function llamar(url, body, method = 'POST') {
   try { data = await res.json() } catch { /* respuesta vacía */ }
   if (!res.ok && !('ok' in data)) throw new Error(data.error || `Error ${res.status}`)
   return data
+  } finally { clearTimeout(reloj) }
 }
 
 // ── Celular de la empleada ─────────────────────────────────────────────────
@@ -101,8 +106,12 @@ export async function registrarFichada(qr) {
   await sincronizarHora()
   const ts = ahoraServidor()
   const firma = await firmar(term.privateKey, `TBT1.${term.idDispositivo}.${ts}.${qr}`)
-  try { return await llamar('/api/fichadas/registrar', { qr, terminal: { id: term.idDispositivo, ts, firma } }) }
-  catch (e) { return { ok: false, error: e.message } }
+  try { return await llamar('/api/fichadas/registrar', { qr, terminal: { id: term.idDispositivo, ts, firma } }, 'POST', 15000) }
+  catch (e) {
+    // TypeError = no hay conexión · AbortError = tardó demasiado: no se sabe si llegó a guardarse
+    const sinRed = e.name === 'AbortError' || e instanceof TypeError
+    return { ok: false, sinRed, tecnico: e.message, error: sinRed ? 'No hubo respuesta: revisá internet y volvé a fichar' : e.message }
+  }
 }
 
 // ── Admin ──────────────────────────────────────────────────────────────────
@@ -114,6 +123,22 @@ export const darDeBajaDispositivo = (pin, id) => llamar('/api/fichadas/dispositi
 export async function estadoCelular(idDispositivo) {
   try { return (await llamar('/api/fichadas/estado', { idDispositivo })).activo }
   catch { return null }
+}
+
+// Fichadas de hoy guardadas para este celular: [{ hora, tipo }], o null si no se pudo consultar
+export async function fichadasDeHoy(idDispositivo) {
+  try { const r = await llamar('/api/fichadas/estado', { idDispositivo, soloHoy: true }, 'POST', 8000); return Array.isArray(r.hoy) ? r.hoy : null }
+  catch { return null }
+}
+
+// ¿Fichó hoy esta empleada? null si no se pudo consultar o no tiene horario cargado (ej. un Admin)
+export async function fichoHoy(nombre) {
+  try {
+    const n = String(nombre || '').trim().toLowerCase()
+    const d = await llamar('/api/fichadas/asistencia', { accion: 'datos' }, 'POST', 10000)
+    const e = d.empleadas.find(x => String(x.nombre).trim().toLowerCase() === n)
+    return e ? d.fichadas.some(f => f.idUsuario === e.idUsuario && f.fecha === d.ahora.fecha) : null
+  } catch { return null }
 }
 
 // En iPhone, el ícono de la pantalla de inicio tiene datos separados de Safari:

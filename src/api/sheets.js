@@ -249,14 +249,21 @@ let _modoPartidoLog = false
 export function setModoPartidoLog(on) { _modoPartidoLog = !!on }
 const LOG_RUIDOSO = new Set(['PRODUCTO_AGREGADO', 'PRODUCTO_QUITADO', 'SCAN_EXITOSO', 'SCANNER_ABIERTO', 'CARRITO_REINICIADO', 'PAGO_DIVIDIDO_ACTIVADO', 'PAGO_DIVIDIDO_DESACTIVADO', 'DTO_SOCIO_ACTIVADO', 'DTO_SOCIO_DESACTIVADO', 'NAVEGACION'])
 
-export async function registrarLog({ accion, detalle, idReferencia = '', empleado = '', resultado = 'OK' }) {
-  if (_modoPartidoLog && LOG_RUIDOSO.has(accion)) return
+// momento (ms): cuándo pasó, si se manda más tarde. Devuelve si se pudo guardar.
+export async function registrarLog({ accion, detalle, idReferencia = '', empleado = '', resultado = 'OK', momento = 0 }) {
+  if (_modoPartidoLog && LOG_RUIDOSO.has(accion)) return true
   try {
     const dt = getArgentinaDate()
-    const timestamp = new Date().toISOString()
+    const timestamp = new Date(momento || Date.now()).toISOString()
+    if (momento) {
+      const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      const p = Object.fromEntries(f.formatToParts(new Date(momento)).map(x => [x.type, x.value]))
+      dt.fecha = `${Number(p.day)}/${Number(p.month)}/${p.year}`; dt.hora = `${p.hour}:${p.minute}:${p.second}`
+    }
     const row = [`'${timestamp}`, `'${dt.fecha}`, `'${dt.hora}`, empleado, accion, detalle, idReferencia, resultado]
     await sheetsAppend('APP_LOG!A1', [row])
-  } catch (e) { console.warn('Error al registrar log:', e) }
+    return true
+  } catch (e) { console.warn('Error al registrar log:', e); return false }
 }
 
 // ── Artículos unificados ─────────────────────────────────────────────────────────

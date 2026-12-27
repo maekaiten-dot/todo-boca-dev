@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import jsQR from 'jsqr'
 
 // onDetected puede devolver { ok, nombre } o una promesa (ej. fichadas, que consultan al servidor).
+// info.fijo (con ok false): el error queda en pantalla hasta tocar "Volver a intentar" o cerrar
 // titulo: texto del encabezado · autoCerrarMs: cierra solo tras un resultado ok (0 = no cierra)
-export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR QR', autoCerrarMs = 0, zIndex = 0 }) {
+export default function BarcodeScanner({ onDetected, onClose, onErrorCamara, titulo = 'ESCANEAR QR', autoCerrarMs = 0, zIndex = 0 }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -15,16 +16,19 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
   const pausedRef = useRef(false)
   const [usando, setUsando] = useState('') // 'native' | 'jsqr'
 
+  const turno = useRef(0)   // cambia al desmontar: una cámara que termina de abrir después se apaga y no avisa error
   useEffect(() => {
-    startCamera()
+    pausedRef.current = false
+    startCamera(++turno.current)
     return () => {
+      turno.current++
       pausedRef.current = true
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current)
       stopStream()
     }
   }, [])
 
-  async function startCamera() {
+  async function startCamera(mio) {
     try {
       // Intentar BarcodeDetector nativo primero
       if ('BarcodeDetector' in window) {
@@ -44,6 +48,7 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
           height: { ideal: 1080 },
         }
       })
+      if (mio !== turno.current) { stream.getTracks().forEach(t => t.stop()); return }
       streamRef.current = stream
 
       // Autoenfoque continuo
@@ -63,7 +68,9 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
         scanLoop()
       }
     } catch (e) {
+      if (mio !== turno.current) return
       setError('No se pudo acceder a la cámara. Verificá los permisos.')
+      onErrorCamara?.(e?.message || String(e))
     }
   }
 
@@ -131,13 +138,20 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
     if (cerradoRef.current) return
     setConfirmacion(info)
     if (info?.ok && autoCerrarMs > 0) { setTimeout(() => { if (!cerradoRef.current) handleClose() }, autoCerrarMs); return }
-    setTimeout(() => {
-      if (cerradoRef.current) return
-      setConfirmacion(null)
-      pausedRef.current = false
-      scanLoop()
-    }, info?.duracionMs || 1500)
+    if (info?.fijo) return
+    setTimeout(seguir, info?.duracionMs || 1500)
   }
+
+  function seguir() {
+    if (cerradoRef.current) return
+    setConfirmacion(null)
+    pausedRef.current = false
+    scanLoop()
+  }
+
+  // Mientras verifica no se puede cerrar (se perdería el resultado), y un error fijo no se cierra tocando afuera
+  const verificando = confirmacion?.ok === null
+  const errorFijo = confirmacion?.ok === false && confirmacion.fijo
 
   function handleClose() {
     cerradoRef.current = true
@@ -148,7 +162,7 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
   }
 
   return (
-    <div style={zIndex ? { ...S.overlay, zIndex } : S.overlay} onClick={handleClose}>
+    <div style={zIndex ? { ...S.overlay, zIndex } : S.overlay} onClick={() => { if (!verificando && !errorFijo) handleClose() }}>
       <div style={S.box} onClick={e => e.stopPropagation()}>
         <div style={S.header}>
           <span style={S.title}>{titulo}</span>
@@ -158,7 +172,7 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
                 {usando === 'native' ? '⚡ Nativo' : 'jsQR'}
               </span>
             )}
-            <button style={S.closeBtn} onClick={handleClose}>✕</button>
+            <button style={{ ...S.closeBtn, ...(verificando ? { opacity: 0.3 } : {}) }} onClick={handleClose} disabled={verificando} aria-label="Cerrar">✕</button>
           </div>
         </div>
 
@@ -175,6 +189,7 @@ export default function BarcodeScanner({ onDetected, onClose, titulo = 'ESCANEAR
                 <div style={S.confirmIcon}>{confirmacion.ok === null ? '…' : confirmacion.ok ? '✓' : '✕'}</div>
                 <div style={S.confirmNombre}>{confirmacion.nombre}</div>
                 {confirmacion.detalle && <div style={S.confirmDetalle}>{confirmacion.detalle}</div>}
+                {errorFijo && <button style={S.reintentar} onClick={seguir}>Volver a intentar</button>}
               </div>
             )}
           </div>
@@ -202,6 +217,7 @@ const S = {
   confirmError: { background:'rgba(239,68,68,0.92)' },
   confirmPendiente: { background:'rgba(3,26,74,0.92)' },
   confirmDetalle: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'#fff', textAlign:'center', padding:'0 20px', opacity:0.95 },
+  reintentar: { minHeight:48, padding:'0 24px', border:'none', borderRadius:10, background:'#fff', color:'#991b1b', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, cursor:'pointer' },
   confirmIcon: { fontSize:64, color:'#fff', lineHeight:1 },
   confirmNombre: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:26, color:'#fff', textAlign:'center', padding:'0 20px' },
   error: { padding:32, textAlign:'center', fontFamily:'Barlow, sans-serif', fontSize:15, color:'#ef4444' },

@@ -303,6 +303,7 @@ export default function App() {
   const [artPorPersona, setArtPorPersona] = useState({})   // nombre → cambios en artículos
   const [tutPorPersona, setTutPorPersona] = useState({})   // nombre → tutoriales nuevos
   const [avisoTablet, setAvisoTablet] = useState({ abierto: false, para: null })
+  const [recordarFichar, setRecordarFichar] = useState(null)   // { nombre }: confirmó las novedades, ver si fichó
   const usuariosRef = useRef([])
   usuariosRef.current = usuarios
   const [avisoReposicion, setAvisoReposicion] = useState(false)
@@ -552,6 +553,7 @@ export default function App() {
     setArtPorPersona(x => { const y = { ...x }; delete y[persona]; return y })
     setTutPorPersona(x => { const y = { ...x }; delete y[persona]; return y })
     setAvisoTablet({ abierto: false, para: null })
+    setRecordarFichar({ nombre: persona })
   }
   const avisoDe = persona => ({ ...(artPorPersona[persona] || {}), tutoriales: tutPorPersona[persona] || [] })
   const pendientesTablet = [...new Set([...Object.keys(artPorPersona), ...Object.keys(tutPorPersona)])]
@@ -970,7 +972,7 @@ export default function App() {
               <button style={S.avisoPreciosPill} onClick={() => handleTabChange('repo')} title="Toca revisar qué hay que reponer" aria-label="Revisar reposición">{typeof window !== 'undefined' && window.innerWidth < 600 ? '🚚' : '🚚 Revisar reposición'}</button>
             )}
             {esAdmin && LOCAL.modoPartido && <BotonModoPartido activo={modo.activo} cambiando={cambiandoModo} onCambiar={cambiarModo} />}
-            {LOCAL.fichar && <FicharTablet onFichada={alFichar} />}
+            {LOCAL.fichar && <FicharTablet onFichada={alFichar} recordar={recordarFichar} />}
             <div style={S.perfilPill}><span style={S.perfilLabel}>{empleadoActual}</span></div>
             {loadingArticulos && <span style={S.loadingPill}>Cargando...</span>}
           </div>

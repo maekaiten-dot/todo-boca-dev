@@ -27,6 +27,9 @@ export async function procesarFichada({ qr, terminal }, { dispositivos, fichadas
   if (!disp.activo) return rechazar('Celular dado de baja (se vinculó otro)')
   if (!(await verificarFirma(JSON.parse(disp.clavePublica), p.mensaje, p.firma))) return rechazar('Firma del celular inválida')
   if (Math.abs(ahora - p.ts) > QR_VENTANA_MS) return rechazar('QR vencido (captura de pantalla o reloj del celular)')
+  // El mismo QR que ya se guardó: la tablet reintentó porque se le cortó la respuesta. No se registra de nuevo
+  const misma = fichadas.find(f => f.valido && f.idDispositivo === p.idDispositivo && f.tsQr === p.ts)
+  if (misma) return { status: 200, ok: true, duplicada: true, nombre: disp.nombre, tipo: misma.tipo, hora: misma.hora }
   if (fichadas.some(f => f.idDispositivo === p.idDispositivo && f.tsQr >= p.ts)) return rechazar('QR ya usado')
 
   // 3) Doble escaneo: si ya fichó hace menos de 10 min, no se registra de nuevo

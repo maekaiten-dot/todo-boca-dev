@@ -6,11 +6,13 @@
 // El índice es el promedio ponderado de los componentes que tienen dato ese mes. Los montos en pesos
 // se pasan a precios de hoy con la inflación del INDEC, así la inflación no se confunde con mejora.
 //
-// Componentes pendientes (se muestran con lo que falta): rendimiento del stock (GMROI) y stock parado.
+// El rendimiento del stock (GMROI) y el stock parado se muestran al pie (src/lib/stockIndice.js) y no suman al
+// índice: el inventario de cada mes recién se conoce desde el primer conteo (oct-nov 2026).
 // Los gastos y el personal sobre ventas van en CostosSobreVentas.jsx (solo Admin).
 import { esRegalo } from '../lib/regalos.js'
 import { useState, useEffect, useMemo } from 'react'
-import { repartoPago, posnetDeParte } from '../api/sheets.js'
+import { repartoPago, posnetDeParte, getArticulos, getIngresos, calcularStockTodos } from '../api/sheets.js'
+import { resumenStock, DIAS_STOCK } from '../lib/stockIndice.js'
 import { generarRecomendaciones, costoValido } from '../lib/recomendaciones.js'
 import { horasPorMes } from '../lib/horasFichadas.js'
 import { comisionDe, tipoDeMetodo, posnetNormal, tasaCobro, servicioPaywayDelMes, IVA, IIBB, leyChequeDelMes, impChequeAplica, NOMBRE_POSNET, NOMBRE_TIPO } from '../lib/costosCobro.js'
@@ -32,10 +34,6 @@ export const COMPONENTES = [
 // Costos de cobro por medio de pago, posnet y mes: ver src/lib/costosCobro.js
 export { comisionDe }
 // Gastos fijos y personal sobre ventas: tarjeta aparte "Costos sobre ventas" (solo Admin, tiene sueldos).
-// GMROI y stock parado se ven en Rentabilidad; al índice se suman cuando termine el primer conteo de stock.
-const PENDIENTES = [
-  { nombre: 'Rendimiento del stock (GMROI) y stock parado', falta: 'terminar el primer conteo de stock y completar los costos (mientras tanto se ven en Rentabilidad)' },
-]
 // Mínimos para que un mes cuente en cada componente (antes de abril 2026 las ventas están cargadas
 // como resumen mensual: un solo "ticket" con cientos de unidades)
 // El mes en curso se muestra desde MIN_TICKETS_CURSO (con aviso de que todavía puede cambiar mucho)
@@ -186,6 +184,43 @@ function DesgloseCobro({ d, label }) {
   )
 }
 
+// Rendimiento del stock: con el stock de hoy, así que solo se muestra en el mes en curso
+function FilaStock({ ventas, enCurso }) {
+  const [r, setR] = useState(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    ;(async () => {
+      try {
+        const arts = await getArticulos()
+        const [conStock, ingresos] = await Promise.all([calcularStockTodos(arts), getIngresos({ unificar: true })])
+        if (vivo) setR(resumenStock({ conStock, ventas, ingresos }))
+      } catch (e) { console.error(e); if (vivo) setError(true) }
+    })()
+    return () => { vivo = false }
+  }, [ventas])
+  const n = v => v.toLocaleString('es-AR')
+  const g = r?.gmroi != null ? r.gmroi.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : null
+  const faltan = r ? [r.total > r.contados && `contar ${n(r.total - r.contados)} de ${n(r.total)} artículos`, r.sinCosto.length > 0 && `el costo de ${n(r.sinCosto.length)} con stock`].filter(Boolean).join(' y ') : ''
+  const ver = enCurso && r?.completo && g
+  return (
+    <tr data-componente="stock" style={ver ? undefined : { opacity: 0.55 }}>
+      <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}>
+        <div style={{ fontWeight: 600 }}>Rendimiento del stock (GMROI) y stock parado</div>
+        <div style={S.chico}>
+          {!enCurso ? 'Se calcula con el stock de hoy: se ve en el mes en curso.'
+            : error ? 'No se pudo leer el stock. Cerrá y abrí el detalle para reintentar.'
+            : !r ? 'Calculando…'
+            : !r.completo ? `Pendiente: falta ${faltan}.`
+            : !g ? 'No hay stock con costo para calcularlo.'
+            : `Por cada $1 de mercadería en el local, cuántos pesos de margen deja por año (últimos ${DIAS_STOCK} días). · ${fmt$(r.inventario)} en stock a costo · parado: ${fmt$(r.parado)} en ${n(r.nParado)} artículos${faltan ? ` · falta ${faltan}` : ''} · todavía no suma al índice. Detalle en Rentabilidad.`}
+        </div>
+      </td>
+      <td style={{ ...S.td, fontWeight: ver ? 700 : 400 }}>{ver ? g : '–'}</td><td style={S.td}>–</td><td style={S.td}>–</td><td style={S.td}>–</td>
+    </tr>
+  )
+}
+
 const COLOR_REC = { alerta: '#ef4444', idea: 'var(--accent)', bien: '#22c55e' }
 const ICONO_REC = { alerta: '⚠️', idea: '💡', bien: '✅' }
 const colorIndice = v => v == null ? 'var(--muted)' : v >= 105 ? '#22c55e' : v <= 95 ? '#ef4444' : 'var(--accent)'
@@ -278,12 +313,7 @@ export default function IndiceEficiencia({ ventas = [] }) {
                   <td style={S.td}>{c.puntaje == null ? <span style={S.chico}>({c.peso}%)</span> : `${Math.round(c.pesoReal * 100)}%`}</td>
                 </tr>
               ))}
-              {PENDIENTES.map(p => (
-                <tr key={p.nombre} style={{ opacity: 0.55 }}>
-                  <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}><div style={{ fontWeight: 600 }}>{p.nombre}</div><div style={S.chico}>Pendiente: falta {p.falta}.</div></td>
-                  <td style={S.td}>–</td><td style={S.td}>–</td><td style={S.td}>–</td><td style={S.td}>–</td>
-                </tr>
-              ))}
+              <FilaStock ventas={ventas} enCurso={sel.enCurso} />
             </tbody>
           </table>
         </div>

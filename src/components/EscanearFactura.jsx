@@ -422,7 +422,7 @@ const S = {
   pago: { display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px', marginTop: 4 },
   opcionesPago: { display: 'flex', gap: 8, flexWrap: 'wrap' },
   optPago: { flex: 1, minWidth: 120, padding: '10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, cursor: 'pointer' },
-  optPagoActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  optPagoActivo: { border: '1px solid var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
   footer: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px calc(12px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid var(--border)', flexShrink: 0, flexWrap: 'wrap' },
   resumen: { flex: '1 1 160px', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
   cancelBtn: { padding: '12px 16px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },

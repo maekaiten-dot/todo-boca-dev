@@ -138,7 +138,7 @@ const S = {
   ayuda: { fontFamily: B, fontSize: 13, color: 'var(--muted)', lineHeight: 1.45, marginBottom: 10 },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
   chip: { fontFamily: BC, fontWeight: 700, fontSize: 15, padding: '6px 12px', minHeight: 38, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer' },
-  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color:'var(--on-accent)' },
+  chipOn: { background: 'var(--accent)', border: '1px solid var(--accent)', color:'var(--on-accent)' },
   search: { flex: 1, minWidth: 200, fontFamily: B, fontSize: 16, padding: '10px 12px', borderRadius: 6, border:'1px solid transparent', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
   check: { fontFamily: B, fontSize: 14, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6, minHeight: 40 },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 },

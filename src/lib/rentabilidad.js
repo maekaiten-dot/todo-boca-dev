@@ -11,6 +11,7 @@ import { repartoPago, posnetDeParte } from '../api/sheets.js'
 import { comisionDe } from './costosCobro.js'
 import { costoValido } from './recomendaciones.js'
 import { diaDe, hoyDia } from './reposicion.js'
+import { mesDeDia, primerDia, sumarMes } from './regalias.js'
 
 const montoFila = v => Number(v.precioTotalFinal) || Number(v.precioTotal) || 0
 
@@ -87,4 +88,27 @@ export function agruparRentabilidad(items, dias) {
   const m = {}
   for (const x of items) (m[x.grupo || x.nombre] ||= []).push(x)
   return Object.entries(m).map(([nombre, lista]) => ({ id: 'G:' + nombre, nombre, esGrupo: true, cantidad: lista.length, hijos: lista, ...sumarRentabilidad(lista, dias) }))
+}
+
+// Rentabilidad de cada mes, desde la primera venta (para el gráfico y para elegir un mes).
+// ventas, articulos e ingresos: ya a nivel modelo (aModelo). estimado: parte de la venta con el costo
+// reconstruido (nota "[costo estimado …]"), para avisar en los meses viejos.
+export function rentabilidadPorMes({ ventas, articulos, ingresos = [], hoy = hoyDia() }) {
+  const porMes = {}
+  for (const v of ventas) {
+    if (v.anulado) continue
+    const d = diaDe(v.fecha); if (d == null || d > hoy) continue
+    ;(porMes[mesDeDia(d)] ||= []).push(v)
+  }
+  const claves = Object.keys(porMes).sort()
+  if (!claves.length) return []
+  const out = []
+  for (let k = claves[0]; k <= claves[claves.length - 1]; k = sumarMes(k)) {
+    const lista = porMes[k] || [], desde = primerDia(k), finMes = primerDia(sumarMes(k)) - 1, hasta = Math.min(finMes, hoy), dias = hasta - desde + 1
+    const t = sumarRentabilidad(calcularRentabilidad({ ventas: lista, articulos, ingresos, dias, hoy: hasta }).items, dias)
+    const conNota = lista.reduce((s, v) => s + (/costo estimado/i.test(v.notas || '') ? montoFila(v) : 0), 0)
+    out.push({ mes: k, desde, hasta, dias, enCurso: hoy < finMes, venta: t.venta, costo: t.costo, cobro: t.cobro, margen: t.margen, margenPct: t.margenPct, unidades: t.unidades,
+      estimado: t.venta > 0 ? Math.min(1, conNota / t.venta) : 0 })
+  }
+  return out
 }

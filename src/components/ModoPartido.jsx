@@ -75,7 +75,7 @@ export function BarraModoPartido({ activo, quien, cola, esAdmin, perfilNombre })
 
 const S = {
   boton: { minWidth:44, height:44, padding:'0 12px', border:'none', borderRadius:6, background:'var(--surface2)', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
-  botonActivo: { color:'var(--on-accent)', background: 'var(--aviso)', borderColor: 'var(--aviso)' },
+  botonActivo: { color:'var(--on-accent)', background: 'var(--aviso)', border: '1px solid var(--aviso)' },
   confirmWrap: { position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 250, width: 230, background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 6, padding: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' },
   confirmTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.3 },
   confirmSi: { flex: 1, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--accent)', color:'var(--on-accent)', border: 'none', borderRadius: 6, padding: '8px 12px', cursor: 'pointer' },

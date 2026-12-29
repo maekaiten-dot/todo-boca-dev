@@ -163,7 +163,7 @@ const S = {
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6 },
   curva: { padding: '6px 10px', background: 'none', border: '1px dashed var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(14), cursor: 'pointer' },
   chip: { minWidth: 44, padding: '6px 10px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(15), cursor: 'pointer' },
-  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color:'var(--on-accent)' },
+  chipOn: { background: 'var(--accent)', border: '1px solid var(--accent)', color:'var(--on-accent)' },
   tablaWrap: { overflowX: 'auto' },
   tabla: { width: '100%', borderCollapse: 'collapse', fontFamily: 'Barlow, sans-serif', fontSize: px(15), color: 'var(--text)' },
   th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), color: 'var(--muted)', textAlign: 'right', padding: '4px 6px', borderBottom: '1px solid var(--border)' },

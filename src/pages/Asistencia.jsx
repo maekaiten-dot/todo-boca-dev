@@ -333,7 +333,7 @@ const S = {
   cambioBox: { display: 'flex', flexDirection: 'column', gap: 10, padding: 12, background: 'var(--surface2)', borderRadius: 6 },
   opciones: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 },
   opcion: { padding: '12px 10px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
-  opcionActiva: { borderColor: 'var(--accent)', color:'var(--accent-text)' },
+  opcionActiva: { border: '1px solid var(--accent)', color:'var(--accent-text)' },
   gridDias: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 8 },
   labelDia: { display: 'flex', flexDirection: 'column', gap: 3, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
   inputDia: { padding: '9px 8px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, width: '100%' },

@@ -176,7 +176,7 @@ const S = {
   foto: { width: '100%', height: '100%', objectFit: 'contain' },
   chips: { display: 'flex', gap: 8, flexWrap: 'wrap' },
   chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', color: 'var(--text)' },
-  chipActivo: { color: 'var(--success)', borderColor: 'var(--success)' },
+  chipActivo: { color: 'var(--success)', border: '1px solid var(--success)' },
   chipInactivo: { color: 'var(--mal)', borderColor: 'var(--mal)' },
   aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 6, padding: '8px 12px' },
   grilla: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 },

@@ -179,7 +179,7 @@ const S = {
   aviso: { background: 'var(--surface2)', color:'var(--text)', borderRadius: 6, padding: '10px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 14, lineHeight: 1.4 },
   toggle: { display: 'flex', gap: 6 },
   toggleBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--surface)', color: 'var(--muted)', border:'1px solid transparent', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' },
-  toggleOn: { background: 'var(--accent)', color:'var(--on-accent)', borderColor: 'var(--accent)' },
+  toggleOn: { background: 'var(--accent)', color:'var(--on-accent)', border: '1px solid var(--accent)' },
   grupo: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 12 },
   grupoTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color: 'var(--text)', marginBottom: 6 },
   tablaWrap: { overflowX: 'auto' },

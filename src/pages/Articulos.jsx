@@ -461,8 +461,8 @@ const S = {
   saveBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
   avisoSinCosto: { fontFamily:'Barlow, sans-serif', fontSize:13, fontWeight:600, color:'var(--aviso)', marginTop:3 },
   sinCostoTab: { borderColor:'color-mix(in srgb, var(--aviso) 50%, transparent)', color:'var(--aviso)' },
-  sinCostoTabActivo: { background:'color-mix(in srgb, var(--aviso) 15%, transparent)', borderColor:'var(--aviso)', color:'var(--aviso)' },
+  sinCostoTabActivo: { background:'color-mix(in srgb, var(--aviso) 15%, transparent)', border: '1px solid var(--aviso)', color:'var(--aviso)' },
   estimadoTab: { borderColor:'color-mix(in srgb, var(--info) 50%, transparent)', color:'var(--info)' },
-  estimadoTabActivo: { background:'color-mix(in srgb, var(--info) 15%, transparent)', borderColor:'var(--info)', color:'var(--info)' },
+  estimadoTabActivo: { background:'color-mix(in srgb, var(--info) 15%, transparent)', border: '1px solid var(--info)', color:'var(--info)' },
   estimadoTag: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--info)' },
 }

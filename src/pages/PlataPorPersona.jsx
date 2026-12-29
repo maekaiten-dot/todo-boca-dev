@@ -289,7 +289,7 @@ const S = {
   celdaBtn: { background: 'none', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0, textDecoration: 'underline dotted' },
   filtros: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 },
   chipBtn: { padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 14, cursor: 'pointer' },
-  chipBtnOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
+  chipBtnOn: { border: '1px solid var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
   fecha: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)' },
   banda: { background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 6, padding: '10px 14px', marginBottom: 12 },
   bandaTitulo: { fontFamily: BC, fontWeight:700, fontSize: 15, color: 'var(--accent-text)', marginBottom: 6 },

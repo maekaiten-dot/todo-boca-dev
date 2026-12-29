@@ -885,7 +885,7 @@ const S = {
   chartWrap: { width:'100%' },
   fueraChip: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--accent-text)', background:'color-mix(in srgb, var(--accent) 5%, transparent)', border:'1px solid color-mix(in srgb, var(--accent) 18%, transparent)', borderRadius:6, padding:'3px 10px' },
   rangoBtn: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'6px 12px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', cursor:'pointer' },
-  rangoBtnActivo: { borderColor:'var(--accent)', color:'var(--accent-text)', background:'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  rangoBtnActivo: { border: '1px solid var(--accent)', color:'var(--accent-text)', background:'color-mix(in srgb, var(--accent) 6%, transparent)' },
   mapaHora: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', textAlign:'center', padding:'2px 0' },
   mapaDia: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', display:'flex', alignItems:'center' },
   mapaCelda: { height:34, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, border:'1px solid rgba(255,255,255,0.05)' },

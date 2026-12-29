@@ -63,7 +63,7 @@ const S = {
   buscar: { padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, marginBottom: 10 },
   lista: { flex: 1, overflowY: 'auto', minHeight: 120 },
   fila: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 6, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
-  filaOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)' },
+  filaOn: { border: '1px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)' },
   foto: { width: 44, height: 44, objectFit: 'contain', borderRadius: 3, background: '#fff', flexShrink: 0 },
   fotoPH: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 },
   habitual: { marginLeft: 8, fontSize:13, fontWeight:700, color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 3, padding: '0 5px' },

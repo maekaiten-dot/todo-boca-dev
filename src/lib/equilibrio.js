@@ -21,6 +21,7 @@ export const ETIQUETAS_FIJAS = [
   'Alquiler local', 'Servicios local', 'Internet local', 'Servicios depto abuela',
   'Monotributo', 'Contador',
 ]
+export const pctReglaVieja = mes => mes < '2025-06' ? 0.12 : REGALIAS_PCT   // hasta mayo 2025 era 12%
 export const REGALIAS_PCT = 0.16   // regla vieja, hasta octubre 2026: 4% × 4 hermanos
 export const DEDUCIBLES_REGALIAS = ['Alquiler local', 'Sueldo Adrián', 'Sueldo Jorge']
 const MESES_VIGENCIA = 6   // un gasto fijo cargado hace más de 6 meses ya no cuenta

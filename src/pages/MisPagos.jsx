@@ -266,7 +266,7 @@ const S = {
   miniV: { fontFamily: BC, fontWeight:700, fontSize: 26 },
   filtros: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 },
   chip: { padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 14, cursor: 'pointer' },
-  chipOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', fontWeight: 700 },
+  chipOn: { border: '1px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', fontWeight: 700 },
   buscar: { flex: 1, minWidth: 160, padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
   tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6 },
   tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 14 },

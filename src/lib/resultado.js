@@ -130,6 +130,7 @@ export function resultadoDelPeriodo({ total, pagos, reportes, desde, hasta, pago
   // Mercadería vendida a costo, tal como la descuenta el margen (incluye lo vendido sin costo cargado como 0)
   const costoVendido = cobrado - total.margen
   return {
+    pctVieja: regaliasPct,
     reglas: regla && tramos ? { vieja: tramos.some(t => !t.nueva), nueva: tramos.some(t => t.nueva) } : { vieja: true, nueva: false },
     venta: total.venta, cobro: total.cobro, margen: total.margen, costoVendido,
     gastos: g, regaliasCalc, ganancia, gananciaPct: total.venta > 0 ? ganancia / total.venta : null,

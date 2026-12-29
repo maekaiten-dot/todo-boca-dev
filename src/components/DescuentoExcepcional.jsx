@@ -76,7 +76,7 @@ const S = {
   sub: { fontSize: 14, color: 'var(--muted)', marginTop: 8, lineHeight: 1.45 },
   tipos: { display: 'flex', gap: 8, marginBottom: 6 },
   tipo: { flex: 1, padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
-  tipoOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--accent-text)' },
+  tipoOn: { border: '1px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--accent-text)' },
   lbl: { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--muted)', marginTop: 8 },
   input: { flex: 1, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontFamily: BC, fontWeight: 700 },
   unidad: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--muted)' },

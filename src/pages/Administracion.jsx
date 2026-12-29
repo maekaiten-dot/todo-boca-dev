@@ -1059,7 +1059,7 @@ const S = {
   contenido: { display: 'flex', flexDirection: 'column', gap: 12 },
   secciones: { display: 'flex', gap: 6, flexWrap: 'wrap' },
   secBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, padding: '8px 14px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--muted)', cursor: 'pointer' },
-  secBtnActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  secBtnActivo: { border: '1px solid var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
   loginCard: { display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 22, maxWidth: 420, width: '100%', margin: '20px auto 0', boxSizing: 'border-box' },
   candado: { fontSize: 34, textAlign: 'center' },
   loginTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 26, color: 'var(--text)', textAlign: 'center' },

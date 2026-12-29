@@ -1359,7 +1359,7 @@ const S = {
   tipoBtnActive: { background:'color-mix(in srgb, var(--accent) 7%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
   notaFecha: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 4 },
   provChip: { padding: '5px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer' },
-  provChipOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
+  provChipOn: { border: '1px solid var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
   hoyBtn: { background:'none', border:'none', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontSize:13, cursor:'pointer', textAlign:'left', padding:'2px 0', textDecoration:'underline' },
   artSeleccionado: { display:'flex', alignItems:'center', gap:10, background:'var(--surface2)', border:'1px solid var(--accent)', borderRadius:6, padding:'10px 12px' },
   artFoto: { width:40, height:40, objectFit:'cover', borderRadius:6, flexShrink:0 },

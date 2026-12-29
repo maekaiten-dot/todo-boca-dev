@@ -221,9 +221,9 @@ function FilaStock({ ventas, enCurso }) {
   )
 }
 
-const COLOR_REC = { alerta: '#ef4444', idea: 'var(--accent)', bien: '#22c55e' }
+const COLOR_REC = { alerta: 'var(--mal)', idea: 'var(--accent)', bien: 'var(--success)' }
 const ICONO_REC = { alerta: '⚠️', idea: '💡', bien: '✅' }
-const colorIndice = v => v == null ? 'var(--muted)' : v >= 105 ? '#22c55e' : v <= 95 ? '#ef4444' : 'var(--accent)'
+const colorIndice = v => v == null ? 'var(--muted)' : v >= 105 ? 'var(--success)' : v <= 95 ? 'var(--mal)' : 'var(--accent)'
 
 export default function IndiceEficiencia({ ventas = [] }) {
   const [indices, setIndices] = useState(null)
@@ -279,10 +279,10 @@ export default function IndiceEficiencia({ ventas = [] }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={grafico} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} onClick={st => { const p = grafico[Number(st?.activeTooltipIndex)]; if (p) setElegido(p.mes) }} style={{ cursor: 'pointer' }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" height={38} />
-                <YAxis domain={[d => Math.min(80, Math.floor(d / 10) * 10), d => Math.max(120, Math.ceil(d / 10) * 10)]} tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickLine={false} axisLine={false} width={34} />
-                <ReferenceLine y={100} stroke="#6a8ccc" strokeDasharray="4 3" />
-                <Tooltip cursor={{ fill: 'rgba(245,200,0,0.06)' }} content={({ active, payload }) => active && payload?.[0] ? (
+                <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" height={38} />
+                <YAxis domain={[d => Math.min(80, Math.floor(d / 10) * 10), d => Math.max(120, Math.ceil(d / 10) * 10)]} tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={34} />
+                <ReferenceLine y={100} stroke="var(--muted)" strokeDasharray="4 3" />
+                <Tooltip cursor={{ fill: 'color-mix(in srgb, var(--accent) 4%, transparent)' }} content={({ active, payload }) => active && payload?.[0] ? (
                   <div style={S.tooltip}>{payload[0].payload.label}{payload[0].payload.enCurso ? ' (en curso)' : ''}: <b>{Math.round(payload[0].value)}</b></div>) : null} />
                 <Bar dataKey="indice" radius={[4, 4, 0, 0]} maxBarSize={36}>
                   {grafico.map(p => <Cell key={p.mes} fill={colorIndice(p.indice)} fillOpacity={p.mes === sel.mes ? 1 : 0.45} />)}
@@ -307,8 +307,8 @@ export default function IndiceEficiencia({ ventas = [] }) {
                   </td>
                   <td style={S.td}>{c.valor == null ? '–' : c.fmt(c.valor)}</td>
                   <td style={S.td}>{c.promedio == null ? '–' : c.fmt(c.promedio)}<div style={S.chico}>{c.nBase} {c.nBase === 1 ? 'mes' : 'meses'}</div></td>
-                  <td style={{ ...S.td, fontWeight: 800, color: colorIndice(c.puntaje) }}>
-                    {c.puntaje == null ? <span style={{ fontWeight: 400, fontSize: 12 }}>{c.valor == null ? 'sin dato' : `falta historia (${c.nBase}/${MIN_BASE})`}</span> : Math.round(c.puntaje)}
+                  <td style={{ ...S.td, fontWeight:700, color: colorIndice(c.puntaje) }}>
+                    {c.puntaje == null ? <span style={{ fontWeight: 400, fontSize:13 }}>{c.valor == null ? 'sin dato' : `falta historia (${c.nBase}/${MIN_BASE})`}</span> : Math.round(c.puntaje)}
                   </td>
                   <td style={S.td}>{c.puntaje == null ? <span style={S.chico}>({c.peso}%)</span> : `${Math.round(c.pesoReal * 100)}%`}</td>
                 </tr>
@@ -340,30 +340,30 @@ export default function IndiceEficiencia({ ventas = [] }) {
 }
 
 const S = {
-  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 14, border: '1.5px solid var(--accent)', padding: 16 },
+  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border: '1px solid var(--accent)', padding: 16 },
   barra: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 14px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit' },
-  barraNum: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 30, lineHeight: 1 },
-  barraSub: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
-  barraAlerta: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#ef4444' },
+  barraNum: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 30, lineHeight: 1 },
+  barraSub: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)' },
+  barraAlerta: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--mal)' },
   barraToggle: { marginLeft: 'auto', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, color:'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 },
-  hint: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, margin: '4px 0 8px' },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color:'var(--accent-text)', marginBottom: 4 },
+  hint: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.45, margin: '4px 0 8px' },
   vacio: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', padding: '20px 0' },
   fila: { display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' },
   grande: { minWidth: 120, textAlign: 'center' },
-  numero: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 64, lineHeight: 1 },
-  sub: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
-  tooltip: { background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)' },
+  numero: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 64, lineHeight: 1 },
+  sub: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)' },
+  tooltip: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: '6px 10px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)' },
   tablaWrap: { overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginTop: 4 },
   tabla: { width: '100%', minWidth: 620, borderCollapse: 'collapse' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: 8, borderBottom: '1.5px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' },
   recs: { display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 },
-  recsTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, color:'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase' },
-  rec: { background: 'var(--surface2)', border: '1.5px solid', borderLeftWidth: 1.5, borderRadius: 10, padding: '10px 14px' },
-  recTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 17, lineHeight: 1.2 },
+  recsTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, color:'var(--accent-text)' },
+  rec: { background: 'var(--surface2)', border: '1px solid', borderLeftWidth: 1.5, borderRadius: 6, padding: '10px 14px' },
+  recTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 17, lineHeight: 1.2 },
   recTexto: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.45, marginTop: 4 },
   recAccion: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', lineHeight: 1.45, marginTop: 6 },
   desgloseBtn: { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, color: 'var(--accent-text)', textAlign: 'left' },
-  chico: { fontSize: 11, color: 'var(--muted)', fontWeight: 400, marginTop: 2 },
+  chico: { fontSize:13, color: 'var(--muted)', fontWeight: 400, marginTop: 2 },
 }

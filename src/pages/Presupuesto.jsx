@@ -2,6 +2,7 @@
 // Más → "Presupuesto" (solo Admin, donde LOCAL.presupuesto): si con lo que entra en el mes alcanza para
 // los gastos fijos (con sus vencimientos) y para seguir comprando mercadería; y los ahorros (pozo de
 // liquidez inmediata y CEDEARs). Las cuentas están en src/lib/presupuesto.js.
+import { ListaHuesos, useActualizar, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { getPagos, getAhorros, guardarAhorros } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
@@ -15,7 +16,7 @@ import { REGALIAS, sumarMes } from '../lib/regalias.js'
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const num = (n, dec = 2) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: dec })
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const COLORES = { verde: '#22c55e', amarillo: '#facc15', rojo: '#ef4444' }
+const COLORES = { verde: 'var(--success)', amarillo: 'var(--aviso)', rojo: 'var(--mal)' }
 const MONEDAS = [['ARS', 'Pesos'], ['USD', 'Dólares'], ['BRL', 'Reales'], ['EUR', 'Euros']]
 function hoyISO() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/'); return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` }
 const restarDias = (iso, n) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - n * 86400000).toISOString().slice(0, 10)
@@ -58,6 +59,7 @@ export default function Presupuesto({ usuario = '' }) {
   const [editAhorro, setEditAhorro] = useState(null)   // { POZO: {ARS:{monto,cot}}, CEDEARS: {...} }
   const [guardando, setGuardando] = useState(false)
 
+  const [actualizando, actualizar] = useActualizar()
   async function cargar() {
     setError('')
     try { setRes(await leerPresupuesto(hoy)) }
@@ -109,17 +111,17 @@ export default function Presupuesto({ usuario = '' }) {
   const nombreMes = MESES[+hoy.slice(5, 7) - 1]
   const cargaAhorros = recibeVencimientos(usuario, LOCAL.presupuesto?.ahorrosPara)
   return (
-    <div style={S.page}>
+    <div className={clasePagina(actualizando)} style={S.page}>
       <div style={S.head}>
         <div>
-          <div style={S.titulo}>💸 PRESUPUESTO DE {nombreMes.toUpperCase()}</div>
+          <div style={S.titulo}>💸 Presupuesto de {nombreMes}</div>
           <div style={S.sub}>¿Alcanza lo que entra este mes para los gastos fijos y para seguir comprando mercadería? (Adrián y Jorge juntos)</div>
         </div>
-        <button style={S.btnSec} onClick={() => { setRes(null); cargar(); cargarAhorros() }} aria-label="Actualizar">↻</button>
+        <button style={S.btnSec} onClick={() => actualizar(() => Promise.all([cargar(), cargarAhorros()]))} aria-label="Actualizar"><span className="giro">↻</span></button>
       </div>
       {error && <div style={S.error}>{error}</div>}
       {res?.avisos?.map(t => <div key={t} style={S.aviso}>{t}</div>)}
-      {!p ? <div style={S.vacio}>{error ? '' : 'Calculando…'}</div> : <>
+      {!p ? (error ? null : <ListaHuesos />) : <>
         <div style={{ ...S.estado, borderColor: COLORES[p.estado], background: `${COLORES[p.estado]}1f` }}>
           <div style={{ ...S.estadoTitulo, color: COLORES[p.estado] }}>
             {p.estado === 'verde' ? '✅ Hay plata para seguir comprando mercadería' : etiquetaPresupuesto(p).etiqueta}
@@ -137,7 +139,7 @@ export default function Presupuesto({ usuario = '' }) {
 
         <div style={S.cards}>
           <div style={S.card}>
-            <div style={S.cardTit}>ENTRA EN {nombreMes.toUpperCase()}</div>
+            <div style={S.cardTit}>Entra en {nombreMes}</div>
             <Linea t="Ya entró (hasta hoy)" v={p.entro} />
             {p.cobradoPlata > 0 && <Linea t="Nos devolvieron en plata (A cobrar)" v={p.cobradoPlata} />}
             <Linea t="Ya vendido, acredita antes de fin de mes" v={p.aEntrar} />
@@ -146,7 +148,7 @@ export default function Presupuesto({ usuario = '' }) {
             <div style={S.mini}>Sin Pix (lo descuenta el proveedor). Las ventas que faltan ya van sin comisiones (≈4%){p.ventasDespues > 0 ? ` y sin ≈${$(p.ventasDespues)} que se cobrarían con el posnet blanco y acreditan el mes que viene` : ''}.</div>
           </div>
           <div style={S.card}>
-            <div style={S.cardTit}>SALE EN {nombreMes.toUpperCase()}</div>
+            <div style={S.cardTit}>Sale en {nombreMes}</div>
             <Linea t="Mercadería pagada" v={p.pagadoMercaderia} />
             <Linea t="Gastos pagados (fijos, sueldos, regalías y otros)" v={p.pagadoGastos} />
             {p.serviciosAdelantados > 0 && <Linea t="Servicios de Mamá que adelanta el local" v={p.serviciosAdelantados} />}
@@ -156,7 +158,7 @@ export default function Presupuesto({ usuario = '' }) {
             <div style={S.mini}>Lo pagado se toma por fecha de pago en la solapa Pagos.{p.atrasado > 0 && ` Incluye ${$(p.atrasado)} de meses anteriores.`}{p.reintegroTarjeta > 0 && ` El reintegro de la tarjeta a Adrián (${$(p.reintegroTarjeta)}) no se suma: esas compras ya están cargadas.`}</div>
           </div>
           <div style={S.card}>
-            <div style={S.cardTit}>MERCADERÍA DEL MES</div>
+            <div style={S.cardTit}>Mercadería del mes</div>
             <Linea t="Comprada en el mes (a costo, por fecha de ingreso)" v={p.comprasMes} />
             <Linea t="Normal para este mes" v={p.mercaderiaNormal} />
             <div style={S.barra}><div style={{ ...S.barraIn, width: `${Math.min(100, p.mercaderiaNormal ? p.comprasMes / p.mercaderiaNormal * 100 : 0)}%`, background: p.comprasMes > p.mercaderiaNormal * 1.1 ? COLORES.amarillo : COLORES.verde }} /></div>
@@ -169,7 +171,7 @@ export default function Presupuesto({ usuario = '' }) {
           </div>
         </div>
 
-        <div style={S.seccion}>GASTOS FIJOS DE {nombreMes.toUpperCase()}</div>
+        <div style={S.seccion}>Gastos fijos de {nombreMes}</div>
         <div style={S.tablaWrap}>
           <table style={S.tabla}>
             <thead><tr><th style={{ ...S.th, textAlign: 'left' }}>Gasto</th><th style={S.th}>Corresponde a</th><th style={S.th}>Vence</th><th style={S.th}>Estado</th><th style={S.th}>Monto</th></tr></thead>
@@ -192,10 +194,10 @@ export default function Presupuesto({ usuario = '' }) {
       </>}
 
       <div style={{ ...S.head, marginTop: 18 }}>
-        <div style={S.seccion}>AHORROS</div>
+        <div style={S.seccion}>Ahorros</div>
         {cargaAhorros && <button style={S.btnSec} onClick={abrirEdicion} disabled={!ahorros}>✏️ Actualizar montos</button>}
       </div>
-      {!resumenAhorro ? <div style={S.vacio}>Cargando…</div> : (
+      {!resumenAhorro ? <ListaHuesos filas={3} /> : (
         <div style={S.cards}>
           {[['POZO', 'POZO DE LIQUIDEZ INMEDIATA', resumenAhorro.pozo], ['CEDEARS', 'CEDEARS (no inmediata)', resumenAhorro.cedears]].map(([k, tit, total]) => (
             <div key={k} style={S.card}>
@@ -212,7 +214,7 @@ export default function Presupuesto({ usuario = '' }) {
             </div>
           ))}
           <div style={S.card}>
-            <div style={S.cardTit}>TOTAL AHORRADO</div>
+            <div style={S.cardTit}>Total ahorrado</div>
             <div style={S.libreMonto}>{$(resumenAhorro.pozo + resumenAhorro.cedears)}</div>
             <div style={S.mini}>Pasado a pesos con la cotización de hoy (dólar blue, euro y real, valor de compra). Si no hay conexión, con la última guardada.</div>
           </div>
@@ -222,7 +224,7 @@ export default function Presupuesto({ usuario = '' }) {
       {editAhorro && cargaAhorros && (
         <div style={S.overlay} onClick={() => !guardando && setEditAhorro(null)}>
           <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Ahorros">
-            <div style={S.titulo}>AHORROS</div>
+            <div style={S.titulo}>Ahorros</div>
             <div style={S.sub}>Cuánto hay hoy en cada lugar. La cotización es en pesos por unidad (se completa con la de hoy; podés cambiarla).</div>
             {[['POZO', 'Pozo de liquidez inmediata'], ['CEDEARS', 'CEDEARs (valor actual)']].map(([tipo, tit]) => (
               <div key={tipo} style={{ marginTop: 12 }}>
@@ -290,22 +292,22 @@ function QueSignifica({ p, nombreMes }) {
       hacer: 'Se puede seguir comprando con normalidad, priorizando lo que más rota.',
     },
   }
-  const COL = { rojo: '#ef4444', amarillo: '#facc15', verde: '#22c55e' }
+  const COL = { rojo: 'var(--mal)', amarillo: 'var(--aviso)', verde: 'var(--success)' }
   return (
     <div style={{ ...S.card, marginBottom: 14 }}>
       <button onClick={() => setAbierto(!abierto)} aria-expanded={abierto}
         style={{ ...S.btnSec, width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: 'none', padding: '4px 0', minHeight: 44 }}>
-        <span style={{ ...S.cardTit, marginBottom: 0 }}>¿QUÉ SIGNIFICA CADA AVISO?</span><span>{abierto ? '▲' : '▼'}</span>
+        <span style={{ ...S.cardTit, marginBottom: 0 }}>¿Qué significa cada aviso?</span><span>{abierto ? '▲' : '▼'}</span>
       </button>
       {abierto && <>
         <div style={S.mini}>Estos son los avisos posibles del presupuesto para mercadería. El que corresponde a este mes está marcado. Arriba, en la barra, se ve el más grave.</div>
         {ETIQUETAS_PRESUPUESTO.map(e => {
           const on = activos.has(e.codigo), i = INFO[e.codigo]
           return (
-            <div key={e.codigo} style={{ marginTop: 10, padding: 12, borderRadius: 10, border: `${on ? 2 : 1}px solid ${on ? COL[e.nivel] : 'var(--border)'}`, background: on ? `${COL[e.nivel]}1a` : 'transparent' }}>
+            <div key={e.codigo} style={{ marginTop: 10, padding: 12, borderRadius: 6, border: `${on ? 2 : 1}px solid ${on ? COL[e.nivel] : 'var(--border)'}`, background: on ? `${COL[e.nivel]}1a` : 'transparent' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ padding: '4px 12px', borderRadius: 20, fontFamily: BC, fontWeight: 800, fontSize: 16, background: e.nivel === 'rojo' ? '#ef4444' : e.nivel === 'verde' ? 'rgba(34,197,94,0.18)' : 'var(--accent)', color: e.nivel === 'rojo' ? '#fff' : e.nivel === 'verde' ? 'var(--text)' : '#000' }}>{e.etiqueta}</span>
-                {on && <span style={{ fontWeight: 800, color: COL[e.nivel] }}>← este mes</span>}
+                <span style={{ padding: '4px 12px', borderRadius: 6, fontFamily: BC, fontWeight:700, fontSize: 16, background: e.nivel === 'rojo' ? 'var(--mal)' : e.nivel === 'verde' ? 'color-mix(in srgb, var(--success) 18%, transparent)' : 'var(--accent)', color: e.nivel === 'rojo' ? '#fff' : e.nivel === 'verde' ? 'var(--text)' : '#000' }}>{e.etiqueta}</span>
+                {on && <span style={{ fontWeight:700, color: COL[e.nivel] }}>← este mes</span>}
               </div>
               <div style={{ fontSize: 15, marginTop: 8 }}><b>Cuándo aparece:</b> {i.cuando}</div>
               {on && <div style={{ fontSize: 15, marginTop: 4 }}><b>Ahora:</b> {i.ahora}</div>}
@@ -320,40 +322,40 @@ function QueSignifica({ p, nombreMes }) {
 }
 
 function Linea({ t, v, fuerte }) {
-  return <div style={{ ...S.linea, ...(fuerte ? { fontWeight: 800, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 4 } : {}) }}><span>{t}</span><span style={{ whiteSpace: 'nowrap' }}>{$(v)}</span></div>
+  return <div style={{ ...S.linea, ...(fuerte ? { fontWeight:700, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 4 } : {}) }}><span>{t}</span><span style={{ whiteSpace: 'nowrap' }}>{$(v)}</span></div>
 }
 
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', marginBottom: 12 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 4 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 4 },
   sub: { fontSize: 13, color: 'var(--muted)' },
-  mini: { fontSize: 12, color: 'var(--muted)', marginTop: 6 },
-  input: { padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16 },
-  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  btnPri: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', marginBottom: 10 },
-  aviso: { padding: '8px 12px', borderRadius: 8, background: 'rgba(250,204,21,0.12)', color: 'var(--accent-text)', marginBottom: 10, fontSize: 14 },
+  mini: { fontSize:13, color: 'var(--muted)', marginTop: 6 },
+  input: { padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16 },
+  btnSec: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnPri: { padding: '9px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  error: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', marginBottom: 10 },
+  aviso: { padding: '8px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--accent-text)', marginBottom: 10, fontSize: 14 },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)' },
-  estado: { border: '2px solid', borderRadius: 12, padding: 14, marginBottom: 14 },
-  estadoTitulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, marginBottom: 4 },
+  estado: { border: '1px solid', borderRadius: 6, padding: 14, marginBottom: 14 },
+  estadoTitulo: { fontFamily: BC, fontWeight:700, fontSize: 22, marginBottom: 4 },
   estadoTxt: { fontSize: 15, marginTop: 2 },
   libres: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 10 },
-  libreMonto: { fontFamily: BC, fontWeight: 800, fontSize: 30 },
+  libreMonto: { fontFamily: BC, fontWeight:700, fontSize: 30 },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 14 },
-  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 14 },
-  cardTit: { fontFamily: BC, fontWeight: 800, fontSize: 15, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 8 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 14 },
+  cardTit: { fontFamily: BC, fontWeight:700, fontSize: 15, color: 'var(--accent-text)', marginBottom: 8 },
   linea: { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, padding: '3px 0' },
-  barra: { height: 10, borderRadius: 5, background: 'var(--border)', margin: '6px 0', overflow: 'hidden' },
-  barraIn: { height: '100%', borderRadius: 5 },
-  seccion: { fontFamily: BC, fontWeight: 800, fontSize: 18, letterSpacing: 1, color: 'var(--accent-text)', margin: '6px 0 8px' },
-  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10 },
+  barra: { height: 10, borderRadius: 3, background: 'var(--border)', margin: '6px 0', overflow: 'hidden' },
+  barraIn: { height: '100%', borderRadius: 3 },
+  seccion: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--accent-text)', margin: '6px 0 8px' },
+  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6 },
   tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 14 },
   th: { padding: '7px 10px', fontFamily: BC, fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   td: { padding: '7px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   lineaAh: { display: 'flex', justifyContent: 'space-between', fontSize: 14, padding: '2px 0' },
   filaEdit: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 460, maxHeight: '90vh', overflowY: 'auto' },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 460, maxHeight: '90vh', overflowY: 'auto' },
 }

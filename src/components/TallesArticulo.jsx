@@ -77,7 +77,7 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label={`Talles de ${padre.nombre}`}>
         <div style={S.header}>
           <div style={{ minWidth: 0 }}>
-            <div style={S.id}>{padre.id} · TALLES</div>
+            <div style={S.id}>{padre.id} · Talles</div>
             <div style={S.nombre}>{padre.nombre}</div>
           </div>
           <button style={S.cerrar} onClick={onCerrar} disabled={guardando} aria-label="Cerrar">✕</button>
@@ -89,7 +89,7 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
             En Vender se toca el modelo y se elige el talle; con la etiqueta QR entra directo el talle.
           </div>
 
-          <div style={S.tit}>TALLES</div>
+          <div style={S.tit}>Talles</div>
           <div style={S.chips}>
             {CURVAS.map(c => (
               <button key={c.nombre} style={S.curva} onClick={() => setElegidos(e => [...new Set([...e, ...c.talles])])}>+ {c.nombre}</button>
@@ -151,31 +151,31 @@ export default function TallesArticulo({ padre, articulos = [], stockMap = {}, e
 }
 
 const S = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.75)', zIndex: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  modal: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 16, width: '100%', maxWidth: 600, maxHeight: '94vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' },
-  id: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(14), letterSpacing: 1, color: 'var(--muted)' },
-  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(22), color: 'var(--accent-text)', lineHeight: 1.15 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', zIndex: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, width: '100%', maxWidth: 600, maxHeight: '94vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '16px 20px', borderBottom: 'none' },
+  id: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(14), color: 'var(--muted)' },
+  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: px(22), color: 'var(--accent-text)', lineHeight: 1.15 },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: px(22), cursor: 'pointer', padding: 4 },
   body: { padding: '14px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 },
-  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), letterSpacing: 1, color: 'var(--accent-text)' },
+  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), color: 'var(--accent-text)' },
   ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: px(13), color: 'var(--muted)' },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  curva: { padding: '6px 10px', background: 'none', border: '1.5px dashed var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(14), cursor: 'pointer' },
-  chip: { minWidth: 44, padding: '6px 10px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(15), cursor: 'pointer' },
-  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#000' },
+  curva: { padding: '6px 10px', background: 'none', border: '1px dashed var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(14), cursor: 'pointer' },
+  chip: { minWidth: 44, padding: '6px 10px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(15), cursor: 'pointer' },
+  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color:'var(--on-accent)' },
   tablaWrap: { overflowX: 'auto' },
   tabla: { width: '100%', borderCollapse: 'collapse', fontFamily: 'Barlow, sans-serif', fontSize: px(15), color: 'var(--text)' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), letterSpacing: 1, color: 'var(--muted)', textAlign: 'right', padding: '4px 6px', borderBottom: '1px solid var(--border)' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), color: 'var(--muted)', textAlign: 'right', padding: '4px 6px', borderBottom: '1px solid var(--border)' },
   td: { textAlign: 'right', padding: '5px 6px', borderBottom: '1px solid var(--border)' },
   talle: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(20) },
-  nuevo: { fontSize: px(11), color: '#22c55e' },
+  nuevo: { fontSize: px(11), color: 'var(--success)' },
   muted: { fontSize: px(12), color: 'var(--muted)' },
-  input: { width: 72, padding: '6px 8px', textAlign: 'right', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
-  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(13), color: 'var(--text)', background: 'rgba(245,158,11,0.1)', border: '1px solid #f59e0b', borderRadius: 8, padding: '8px 10px' },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: '#ef4444' },
-  ok: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: '#22c55e' },
+  input: { width: 72, padding: '6px 8px', textAlign: 'right', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
+  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(13), color: 'var(--text)', background: 'color-mix(in srgb, var(--aviso) 10%, transparent)', border: '1px solid var(--aviso)', borderRadius: 6, padding: '8px 10px' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--mal)' },
+  ok: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--success)' },
   footer: { display: 'flex', gap: 10, padding: '12px 20px 16px', borderTop: '1px solid var(--border)', flexWrap: 'wrap' },
-  btnSec: { flex: 1, minWidth: 160, padding: px(12), background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(16), cursor: 'pointer' },
-  btnPri: { flex: 1.4, minWidth: 180, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(16), cursor: 'pointer' },
+  btnSec: { flex: 1, minWidth: 160, padding: px(12), background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(16), cursor: 'pointer' },
+  btnPri: { flex: 1.4, minWidth: 180, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: px(16), cursor: 'pointer' },
 }

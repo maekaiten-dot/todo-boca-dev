@@ -30,8 +30,8 @@ export default function IndicadoresStock({ articulos = [], stockMap = {}, ventas
       <div style={S.hint}>Se compara el precio con el costo de la <b>última compra</b> (lo que cuesta reponerlo). Aparecen si el margen con ese costo queda debajo de {pct(cfg.margenMin)}, o si la última compra salió más de {pct(cfg.subaMin)} arriba del costo guardado en el artículo (el margen que muestra la app es mejor que el real). El precio sugerido devuelve el {pct(cfg.margenMin)} de margen, redondeado a $500.</div>
       {precios.items.length > 0 && <Lista items={precios.items} columnas={[
         ['Precio', x => $(x.precio)], ['Última compra', x => <>{$(x.costoRepo)}<div style={S.chico}>hace {x.diasCompra} días</div></>],
-        ['Costo guardado', x => x.costoGuardado ? <>{$(x.costoGuardado)}{x.suba != null && <div style={{ ...S.chico, color: x.suba > cfg.subaMin ? '#ef4444' : undefined }}>{x.suba >= 0 ? '+' : ''}{pct(x.suba)} la compra</div>}</> : 'sin costo'],
-        ['Margen real', x => <b style={{ color: x.margenRepo < cfg.margenMin ? '#ef4444' : 'var(--text)' }}>{pct(x.margenRepo)}</b>],
+        ['Costo guardado', x => x.costoGuardado ? <>{$(x.costoGuardado)}{x.suba != null && <div style={{ ...S.chico, color: x.suba > cfg.subaMin ? 'var(--mal)' : undefined }}>{x.suba >= 0 ? '+' : ''}{pct(x.suba)} la compra</div>}</> : 'sin costo'],
+        ['Margen real', x => <b style={{ color: x.margenRepo < cfg.margenMin ? 'var(--mal)' : 'var(--text)' }}>{pct(x.margenRepo)}</b>],
         ['Sugerido', x => x.precioSugerido > x.precio ? <b style={{ color: 'var(--accent-text)' }}>{$(x.precioSugerido)}</b> : <span style={S.chico}>actualizar costo</span>],
       ]} />}
     </Panel>
@@ -41,7 +41,7 @@ export default function IndicadoresStock({ articulos = [], stockMap = {}, ventas
 function Panel({ id, titulo, resumen, alerta, children }) {
   const [abierto, setAbierto] = useState(false)
   return (
-    <div style={{ ...S.panel, borderColor: alerta ? '#f87171' : 'var(--border)' }}>
+    <div style={{ ...S.panel, borderColor: alerta ? 'var(--mal)' : 'var(--border)' }}>
       <button style={S.barra} onClick={() => setAbierto(v => !v)} aria-expanded={abierto} aria-controls={`ind-${id}`}>
         <span style={S.titulo}>{titulo}</span><span style={S.resumen}>{resumen}</span><span style={S.toggle}>{abierto ? 'Ocultar ▴' : 'Ver ▾'}</span>
       </button>
@@ -78,18 +78,18 @@ function Lista({ items, columnas }) {
 
 const BC = 'Barlow Condensed, sans-serif', B = 'Barlow, sans-serif'
 const S = {
-  panel: { background: 'var(--surface)', border: '1px solid', borderRadius: 12, padding: '10px 12px' },
+  panel: { background: 'var(--surface)', border: '1px solid', borderRadius: 6, padding: '10px 12px' },
   barra: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit', minHeight: 40 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 18, color: 'var(--accent-text)', textTransform: 'uppercase', letterSpacing: 0.5 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--accent-text)' },
   resumen: { fontFamily: B, fontSize: 14, color: 'var(--text)', fontWeight: 600 },
   toggle: { marginLeft: 'auto', fontFamily: B, fontSize: 13, color: 'var(--muted)' },
   hint: { fontFamily: B, fontSize: 13, color: 'var(--muted)', lineHeight: 1.45, margin: '6px 0 8px' },
   tablaWrap: { overflowX: 'auto' },
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 640 },
-  th: { fontFamily: BC, fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', textTransform: 'uppercase', whiteSpace: 'nowrap', textAlign: 'right' },
+  th: { fontFamily: BC, fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', textAlign: 'right' },
   td: { fontFamily: B, fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top' },
   foto: { width: 34, height: 34, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 170, fontWeight: 600 },
-  chico: { fontSize: 12, color: 'var(--muted)', fontWeight: 400 },
-  btn: { marginTop: 8, fontFamily: BC, fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1.5px solid var(--accent)', borderRadius: 10, padding: '6px 14px', cursor: 'pointer', minHeight: 40 },
+  chico: { fontSize:13, color: 'var(--muted)', fontWeight: 400 },
+  btn: { marginTop: 8, fontFamily: BC, fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', minHeight: 40 },
 }

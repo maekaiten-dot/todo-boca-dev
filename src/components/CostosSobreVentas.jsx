@@ -14,7 +14,7 @@ const nombreMes = k => { const [a, m] = k.split('-'); return `${MESES[Number(m) 
 const $M = n => n >= 1e6 ? `$${(n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : `$${Math.round(n / 1e3).toLocaleString('es-AR')} mil`
 const pct = v => `${(v * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`
 // Referencias: personal de empleadas hasta 13 % de la venta está bien; más de 15 % es mucho
-const colorEmp = v => v <= 0.13 ? '#22c55e' : v <= 0.15 ? '#eab308' : '#ef4444'
+const colorEmp = v => v <= 0.13 ? 'var(--success)' : v <= 0.15 ? 'var(--aviso)' : 'var(--mal)'
 const mesDeFecha = f => { const d = diaDe(f); if (d == null) return null; const x = new Date(d * 86400000); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}` }
 
 const COLS = [
@@ -86,7 +86,7 @@ export default function CostosSobreVentas({ ventas = [] }) {
                           <div style={S.chico}>{$M(f[k])}</div>
                         </td>
                       ))}
-                      <td style={S.td}><div style={{ fontWeight: 800 }}>{pct(f.pctGastos)}</div><div style={S.chico}>{$M(f.gastos)}</div></td>
+                      <td style={S.td}><div style={{ fontWeight:700 }}>{pct(f.pctGastos)}</div><div style={S.chico}>{$M(f.gastos)}</div></td>
                     </tr>
                   )
                 })}
@@ -112,21 +112,21 @@ function Kpi({ t, v, s, c }) {
 
 const BC = 'Barlow Condensed, sans-serif', B = 'Barlow, sans-serif'
 const S = {
-  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 14, border: '1.5px solid var(--accent)', padding: 16 },
+  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border: '1px solid var(--accent)', padding: 16 },
   barra: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 14px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit', minHeight: 44 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 18, color: 'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase' },
-  barraNum: { fontFamily: BC, fontWeight: 800, fontSize: 28, lineHeight: 1 },
-  barraSub: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--accent-text)' },
+  barraNum: { fontFamily: BC, fontWeight:700, fontSize: 28, lineHeight: 1 },
+  barraSub: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--muted)' },
   toggle: { marginLeft: 'auto', fontFamily: B, fontSize: 13, color: 'var(--muted)' },
-  hint: { fontFamily: B, fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, margin: '6px 0 8px' },
-  error: { fontFamily: B, fontSize: 14, color: '#ef4444', margin: '6px 0' },
+  hint: { fontFamily: B, fontSize:13, color: 'var(--muted)', lineHeight: 1.45, margin: '6px 0 8px' },
+  error: { fontFamily: B, fontSize: 14, color: 'var(--mal)', margin: '6px 0' },
   kpis: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, margin: '6px 0 12px' },
-  kpi: { background: 'var(--surface2)', borderRadius: 10, padding: '10px 12px' },
-  kpiT: { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
-  kpiV: { fontFamily: BC, fontWeight: 800, fontSize: 28, lineHeight: 1.1 },
+  kpi: { background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px' },
+  kpiT: { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
+  kpiV: { fontFamily: BC, fontWeight:700, fontSize: 28, lineHeight: 1.1 },
   tablaWrap: { overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   tabla: { width: '100%', minWidth: 720, borderCollapse: 'collapse' },
-  th: { fontFamily: BC, fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: 8, borderBottom: '1.5px solid var(--border)', textAlign: 'right', verticalAlign: 'bottom' },
+  th: { fontFamily: BC, fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', verticalAlign: 'bottom' },
   td: { fontFamily: B, fontSize: 14, color: 'var(--text)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top' },
-  chico: { fontFamily: B, fontSize: 11, color: 'var(--muted)', fontWeight: 400, marginTop: 2 },
+  chico: { fontFamily: B, fontSize:13, color: 'var(--muted)', fontWeight: 400, marginTop: 2 },
 }

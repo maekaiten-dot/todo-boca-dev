@@ -61,12 +61,12 @@ export default function PagosPorMes({ pagos }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={grafico} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickLine={false} axisLine={false} interval={0} />
-            <YAxis tickFormatter={fmtM} tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickLine={false} axisLine={false} width={44} />
-            <Tooltip cursor={{ fill: 'rgba(245,200,0,0.06)' }} formatter={v => fmt$(v)} contentStyle={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, fontFamily: 'Barlow, sans-serif' }} labelStyle={{ color: 'var(--text)' }} />
-            <Legend wrapperStyle={{ fontFamily: 'Barlow, sans-serif', fontSize: 12 }} />
-            <Bar dataKey="Comprado" fill="#f5c800" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            <Bar dataKey="Pagado" fill="#22c55e" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickLine={false} axisLine={false} interval={0} />
+            <YAxis tickFormatter={fmtM} tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={44} />
+            <Tooltip cursor={{ fill: 'color-mix(in srgb, var(--accent) 4%, transparent)' }} formatter={v => fmt$(v)} contentStyle={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'Barlow, sans-serif' }} labelStyle={{ color: 'var(--text)' }} />
+            <Legend wrapperStyle={{ fontFamily: 'Barlow, sans-serif', fontSize:13 }} />
+            <Bar dataKey="Comprado" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="Pagado" fill="var(--success)" radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -81,11 +81,11 @@ export default function PagosPorMes({ pagos }) {
               const provs = Object.entries(x.prov).sort((a, b) => (b[1].comprado + b[1].pagado) - (a[1].comprado + a[1].pagado))
               const arts = Object.values(x.arts).sort((a, b) => b.total - a.total).slice(0, 8)
               return [
-                <tr key={x.mes} style={{ cursor: 'pointer', ...(ab ? { background: 'rgba(245,200,0,0.06)' } : {}) }} onClick={() => setAbierto(ab ? null : x.mes)} data-mes={x.mes}>
-                  <td style={{ ...S.td, textAlign: 'left', textTransform: 'capitalize' }}><span style={{ color: '#60a5fa' }}>{ab ? '▾ ' : '▸ '}</span>{nombreMes(x.mes)}</td>
-                  <td style={{ ...S.td, fontWeight: 700, color:'var(--accent-text)' }}>{fmt$(x.comprado)}{x.fletes > 0 && <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>incluye {fmt$(x.fletes)} de fletes/gastos</div>}</td>
-                  <td style={{ ...S.td, color: '#22c55e' }}>{fmt$(x.pagadoMerc)}</td>
-                  <td style={{ ...S.td, color: x.falta > 0 ? '#f59e0b' : 'var(--muted)' }}>{x.falta > 0 ? fmt$(x.falta) : '✓'}</td>
+                <tr key={x.mes} style={{ cursor: 'pointer', ...(ab ? { background: 'color-mix(in srgb, var(--accent) 4%, transparent)' } : {}) }} onClick={() => setAbierto(ab ? null : x.mes)} data-mes={x.mes}>
+                  <td style={{ ...S.td, textAlign: 'left', textTransform: 'capitalize' }}><span style={{ color: 'var(--info)' }}>{ab ? '▾ ' : '▸ '}</span>{nombreMes(x.mes)}</td>
+                  <td style={{ ...S.td, fontWeight: 700, color:'var(--accent-text)' }}>{fmt$(x.comprado)}{x.fletes > 0 && <div style={{ fontSize:13, fontWeight: 400, color: 'var(--muted)' }}>incluye {fmt$(x.fletes)} de fletes/gastos</div>}</td>
+                  <td style={{ ...S.td, color: 'var(--success)' }}>{fmt$(x.pagadoMerc)}</td>
+                  <td style={{ ...S.td, color: x.falta > 0 ? 'var(--aviso)' : 'var(--muted)' }}>{x.falta > 0 ? fmt$(x.falta) : '✓'}</td>
                   <td style={{ ...S.td, color: 'var(--muted)' }}>{fmt$(x.gastos)}</td>
                   <td style={{ ...S.td, color: 'var(--muted)' }}>{x.unidades.toLocaleString('es-AR')}</td>
                 </tr>,
@@ -93,13 +93,13 @@ export default function PagosPorMes({ pagos }) {
                   <tr key={x.mes + '-d'}><td colSpan={6} style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', background: 'var(--surface2)' }}>
                     <div style={S.detalle}>
                       <div>
-                        <div style={S.detTitulo}>POR PROVEEDOR</div>
+                        <div style={S.detTitulo}>Por proveedor</div>
                         {provs.map(([n, v]) => (
-                          <div key={n} style={S.detFila}><span>{n}</span><span>{v.comprado > 0 ? `compró ${fmt$(v.comprado)}` : ''}{v.comprado > 0 && v.pagado > 0 ? ' · ' : ''}{v.pagado > 0 ? `pagado ${fmt$(v.pagado)}` : ''}{v.falta > 0 ? <span style={{ color: '#f59e0b' }}> · falta {fmt$(v.falta)}</span> : ''}</span></div>
+                          <div key={n} style={S.detFila}><span>{n}</span><span>{v.comprado > 0 ? `compró ${fmt$(v.comprado)}` : ''}{v.comprado > 0 && v.pagado > 0 ? ' · ' : ''}{v.pagado > 0 ? `pagado ${fmt$(v.pagado)}` : ''}{v.falta > 0 ? <span style={{ color: 'var(--aviso)' }}> · falta {fmt$(v.falta)}</span> : ''}</span></div>
                         ))}
                       </div>
                       {arts.length > 0 && <div>
-                        <div style={S.detTitulo}>LO QUE MÁS SE COMPRÓ</div>
+                        <div style={S.detTitulo}>Lo que más se compró</div>
                         {arts.map(a => <div key={a.nombre} style={S.detFila}><span>{a.nombre}</span><span>{a.unidades.toLocaleString('es-AR')} u. · {fmt$(a.total)}</span></div>)}
                       </div>}
                     </div>
@@ -117,12 +117,12 @@ export default function PagosPorMes({ pagos }) {
 const S = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 12, padding: '0 20px 20px' },
   vacio: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', padding: 20 },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5 },
   tablaWrap: { overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   tabla: { width: '100%', minWidth: 640, borderCollapse: 'collapse' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: '8px 10px', borderBottom: '2px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color: 'var(--muted)', padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '9px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   detalle: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, padding: '4px 0' },
-  detTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 12, color:'var(--accent-text)', letterSpacing: 1, marginBottom: 4 },
+  detTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--accent-text)', marginBottom: 4 },
   detFila: { display: 'flex', justifyContent: 'space-between', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', padding: '3px 0', borderBottom: '1px dashed var(--border)' },
 }

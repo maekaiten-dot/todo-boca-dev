@@ -29,7 +29,7 @@ export default function CodigosProveedor({ articuloId, empleado, ocupado, setOcu
 
   return (
     <div style={S.box} aria-label="Códigos del proveedor">
-      <div style={S.titulo}>CÓDIGOS DEL PROVEEDOR</div>
+      <div style={S.titulo}>Códigos del proveedor</div>
       <div style={S.ayuda}>Se puede buscar o escanear el artículo con su código {articuloId} o con cualquiera de estos.</div>
       {lista.length === 0 && <div style={S.ayuda}>Todavía no tiene ninguno.</div>}
       {lista.map(e => (
@@ -45,20 +45,20 @@ export default function CodigosProveedor({ articuloId, empleado, ocupado, setOcu
         <button style={S.agregar} disabled={ocupado} onClick={agregar}>Agregar</button>
         <datalist id="tb-proveedores-cod">{proveedoresConCodigo().map(p => <option key={p} value={p} />)}</datalist>
       </div>
-      {msg && <div style={{ ...S.ayuda, color: msg.err ? '#ef4444' : '#22c55e' }} role="status">{msg.t}</div>}
+      {msg && <div style={{ ...S.ayuda, color: msg.err ? 'var(--mal)' : 'var(--success)' }} role="status">{msg.t}</div>}
     </div>
   )
 }
 
 const S = {
-  box: { border: '1.5px solid var(--border)', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 13, color: 'var(--accent-text)', letterSpacing: 1, fontWeight: 700 },
-  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  fila: { display: 'flex', alignItems: 'center', gap: 10, background: 'var(--surface2)', borderRadius: 8, padding: '6px 10px' },
+  box: { border: '1px solid var(--border)', borderRadius: 6, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 13, color: 'var(--accent-text)', fontWeight: 700 },
+  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  fila: { display: 'flex', alignItems: 'center', gap: 10, background: 'var(--surface2)', borderRadius: 6, padding: '6px 10px' },
   cod: { fontFamily: 'monospace', fontSize: 15, fontWeight: 700, color: 'var(--text)' },
   prov: { flex: 1, fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  quitar: { background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 12, padding: '4px 10px', cursor: 'pointer' },
+  quitar: { background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize:13, padding: '4px 10px', cursor: 'pointer' },
   nuevo: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  input: { flex: '1 1 120px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '8px 10px', outline: 'none', minWidth: 0 },
-  agregar: { background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, padding: '8px 14px', cursor: 'pointer' },
+  input: { flex: '1 1 120px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '8px 10px', outline: 'none', minWidth: 0 },
+  agregar: { background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, padding: '8px 14px', cursor: 'pointer' },
 }

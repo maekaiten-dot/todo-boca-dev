@@ -16,9 +16,9 @@ const montoFila = v => Number(v.precioTotalFinal) || Number(v.precioTotal) || 0
 
 export function clasificarGmroi(g) {
   if (g == null) return { texto: 'Sin stock', color: 'var(--muted)' }
-  if (g >= 3) return { texto: 'Muy rentable', color: '#4ade80' }
-  if (g >= 1) return { texto: 'Bien', color: '#fbbf24' }
-  return { texto: 'Revisar', color: '#f87171' }
+  if (g >= 3) return { texto: 'Muy rentable', color: 'var(--success)' }
+  if (g >= 1) return { texto: 'Bien', color: 'var(--aviso)' }
+  return { texto: 'Revisar', color: 'var(--mal)' }
 }
 
 export function calcularRentabilidad({ ventas, articulos, ingresos = [], stockMap = {}, dias = 90, hoy = hoyDia() }) {

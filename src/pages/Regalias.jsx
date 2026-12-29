@@ -2,6 +2,7 @@
 // Plata → "Regalías" (solo Admin, donde LOCAL.regalias): cuánto cobra cada hermano por mes, con cada parte
 // de la cuenta explicada, y el fijo que paga Mitad de cuadra actualizado por inflación.
 // Las cuentas están en src/lib/regalias.js; la regla (porcentaje y montos), en api/_lib/cierre.js.
+import { Esqueleto, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { LOCAL } from '../config/local.js'
 import { fijoPorInflacion, mesDeDia, sumarMes } from '../lib/regalias.js'
@@ -72,7 +73,7 @@ export default function Regalias({ usuario = '' }) {
     finally { setGuardando(false) }
   }
 
-  if (!datos) return <div style={S.page}>{error ? <><div style={S.error}>⚠ {error}</div><button style={S.btn} onClick={cargar}>Reintentar</button></> : <div style={S.muted}>Calculando las regalías…</div>}</div>
+  if (!datos) return <div style={S.page}>{error ? <><div style={S.error}>⚠ {error}</div><button style={S.btn} onClick={cargar}>Reintentar</button></> : <Esqueleto titulo="Regalías" tipo="tarjetas" />}</div>
 
   const linea = (k, t, v, ayuda, items) => (
     <div key={k} style={S.linea}>
@@ -91,12 +92,12 @@ export default function Regalias({ usuario = '' }) {
 
   return (
     <div style={S.page}>
-      <div style={S.wrap}>
+      <div className={clasePagina(cargando)} style={S.wrap}>
         <div style={S.cab}>
           <button style={S.flecha} disabled={mes <= regla.desde} onClick={() => setMes(sumarMes(mes, -1))} aria-label="Mes anterior">‹</button>
           <div style={S.mesTit}>Regalías de {nombreMes(mes)}</div>
           <button style={S.flecha} disabled={mes >= mesActual} onClick={() => setMes(sumarMes(mes))} aria-label="Mes siguiente">›</button>
-          <button style={S.btn} onClick={cargar} disabled={cargando} aria-label="Actualizar">{cargando ? '…' : '↻'}</button>
+          <button style={S.btn} onClick={cargar} disabled={cargando} aria-label="Actualizar"><span className="giro">↻</span></button>
         </div>
         {error && <div style={S.error}>⚠ {error}</div>}
 
@@ -116,7 +117,7 @@ export default function Regalias({ usuario = '' }) {
             {linea('costo', '− Mercadería vendida', $(r.costo), <>Lo que costó la mercadería <b>que se vendió</b> ese mes, no la que se compró. Lo que se compró y sigue en el local se descuenta recién cuando se vende.{r.ventaSinCosto > 0 && ` Hay ${$(r.ventaSinCosto)} vendidos sin costo cargado: se les puso el costo promedio del mes.`}</>)}
             {linea('cobro', '− Costo de cobro', $(r.cobro), 'Lo que se quedan los posnets y el QR: comisiones, IVA e Ingresos Brutos.')}
             {Object.entries(TEXTOS).map(([k, [t, ayuda]]) => r.gastos[k].items.length > 0 && linea(k, `− ${t}`, $(r.gastos[k].total), ayuda, r.gastos[k].items))}
-            <div style={S.total}><span>= Resultado del mes</span><span style={{ color: r.resultado >= 0 ? '#22c55e' : '#ef4444' }}>{$(r.resultado)}</span></div>
+            <div style={S.total}><span>= Resultado del mes</span><span style={{ color: r.resultado >= 0 ? 'var(--success)' : 'var(--mal)' }}>{$(r.resultado)}</span></div>
             <div style={S.ayuda}>Lo que deja el local después de pagar todo, antes de las regalías.</div>
             {r.resultado > 0 ? (<>
               <div style={S.lineaTop}><span>{pct(regla.pct)} para los hermanos</span><b>{$(r.total)}</b></div>
@@ -182,7 +183,7 @@ export default function Regalias({ usuario = '' }) {
             <tbody>{[...meses].reverse().map(x => (
               <tr key={x.mes} style={x.mes === mes ? { background: 'var(--surface2)' } : undefined}>
                 <td style={S.tdI}><button style={S.link} onClick={() => setMes(x.mes)}>{corto(x.mes)}</button>{(x.enCurso || x.faltan.length > 0) && <div style={S.chico}>{x.enCurso ? 'en curso' : 'provisorio'}</div>}</td>
-                <td style={S.td}>{$(x.venta)}</td><td style={{ ...S.td, color: x.resultado < 0 ? '#ef4444' : 'inherit' }}>{$(x.resultado)}</td>
+                <td style={S.td}>{$(x.venta)}</td><td style={{ ...S.td, color: x.resultado < 0 ? 'var(--mal)' : 'inherit' }}>{$(x.resultado)}</td>
                 <td style={{ ...S.td, fontWeight: 700 }}>{$(x.porHermano)}</td><td style={S.td}>{$(x.total)}</td><td style={S.td}>{$(x.quedaLocal)}</td>
               </tr>
             ))}</tbody>
@@ -195,32 +196,32 @@ export default function Regalias({ usuario = '' }) {
 }
 
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
-const TH = { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)', padding: 8, borderBottom: '1.5px solid var(--border)', textAlign: 'right', verticalAlign: 'bottom' }
+const TH = { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', verticalAlign: 'bottom' }
 const TD = { fontSize: 14, padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top' }
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
   wrap: { maxWidth: 760, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 },
-  cab: { display: 'flex', alignItems: 'center', gap: 8 },
-  mesTit: { flex: 1, textAlign: 'center', fontFamily: BC, fontWeight: 800, fontSize: 22, lineHeight: 1.1 },
-  flecha: { width: 44, height: 44, flexShrink: 0, borderRadius: 10, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
-  btn: { minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer', flexShrink: 0 },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 14, padding: 16 },
-  tit: { fontFamily: BC, fontWeight: 800, fontSize: 20, color: 'var(--accent-text)', marginBottom: 6 },
+  cab: { flexWrap:'wrap', rowGap:10, columnGap:10, display: 'flex', alignItems: 'center', gap: 8 },
+  mesTit: { flex: 1, textAlign: 'center', fontFamily: BC, fontWeight:700, fontSize: 22, lineHeight: 1.1 },
+  flecha: { width: 44, height: 44, flexShrink: 0, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
+  btn: { minHeight: 44, padding: '0 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer', flexShrink: 0 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 16 },
+  tit: { fontFamily: BC, fontWeight:700, fontSize: 20, color: 'var(--accent-text)', marginBottom: 6 },
   sub: { fontSize: 15 },
-  grande: { fontFamily: BC, fontWeight: 800, fontSize: 44, lineHeight: 1.1, color: 'var(--accent-text)' },
+  grande: { fontFamily: BC, fontWeight:700, fontSize: 44, lineHeight: 1.1, color: 'var(--accent-text)' },
   txt: { fontSize: 15, lineHeight: 1.45, marginTop: 4 },
   linea: { padding: '8px 0', borderBottom: '1px solid var(--border)' },
   lineaTop: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 16, padding: '3px 0' },
   ayuda: { fontSize: 13, color: 'var(--muted)', lineHeight: 1.45, marginTop: 2 },
   item: { display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, padding: '4px 0 0 14px' },
-  est: { color: '#f59e0b', fontSize: 12 },
+  est: { color: 'var(--aviso)', fontSize:13 },
   estFila: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 15 },
-  total: { display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 10, fontFamily: BC, fontWeight: 800, fontSize: 22 },
+  total: { display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 10, fontFamily: BC, fontWeight:700, fontSize: 22 },
   link: { background: 'none', border: 'none', padding: '4px 0', color: 'var(--accent-text)', fontFamily: BA, fontSize: 'inherit', textDecoration: 'underline', cursor: 'pointer' },
-  aviso: { marginTop: 8, fontSize: 14, lineHeight: 1.45, color: '#f59e0b' },
-  error: { color: '#ef4444', fontSize: 15, marginBottom: 8 },
+  aviso: { marginTop: 8, fontSize: 14, lineHeight: 1.45, color: 'var(--aviso)' },
+  error: { color: 'var(--mal)', fontSize: 15, marginBottom: 8 },
   muted: { color: 'var(--muted)', fontSize: 15 },
-  chico: { fontSize: 12, color: 'var(--muted)', fontWeight: 400 },
+  chico: { fontSize:13, color: 'var(--muted)', fontWeight: 400 },
   tablaWrap: { overflowX: 'auto', margin: '8px 0' },
   tabla: { width: '100%', borderCollapse: 'collapse' },
   th: TH, thI: { ...TH, textAlign: 'left' }, td: TD, tdI: { ...TD, textAlign: 'left' },

@@ -183,7 +183,7 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
       <style>{'@keyframes spin{to{transform:rotate(360deg)}}'}</style>
       <div style={S.modal} role="dialog" aria-label="Escanear factura">
         <div style={S.header}>
-          <div style={S.titulo}>📷 ESCANEAR FACTURA</div>
+          <div style={S.titulo}>📷 Escanear factura</div>
           <button style={S.cerrar} onClick={onCerrar} disabled={paso === 'guardando'} aria-label="Cerrar">✕</button>
         </div>
 
@@ -219,17 +219,17 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
               <div style={{ flex: 1, minWidth: 220 }}>
                 <div style={S.origen}>{lectura.origen === 'pdf' ? '📄 Leído del PDF (exacto)' : '📷 Leído de la imagen'}{lectura.resultado.qr ? ' · ✅ QR de ARCA leído' : ''}{lectura.resultado.proveedorClave ? '' : ' · proveedor sin plantilla (lectura general)'}</div>
                 <div style={S.grid2}>
-                  <label style={S.campo}><span style={S.label}>PROVEEDOR *</span>
+                  <label style={S.campo}><span style={S.label}>Proveedor *</span>
                     <input style={S.input} list="proveedores-factura" value={cab.proveedor} onChange={e => cambiarProveedor(e.target.value)} placeholder="Nombre del proveedor" />
                     <datalist id="proveedores-factura">{[...new Set([...Object.values(PROVEEDORES).map(p => p.nombre), ...proveedores])].map(p => <option key={p} value={p} />)}</datalist>
                   </label>
-                  <label style={S.campo}><span style={S.label}>FECHA FACTURA</span>
+                  <label style={S.campo}><span style={S.label}>Fecha factura</span>
                     <input style={S.input} type="date" value={aInput(cab.fecha)} onChange={e => setCab(c => ({ ...c, fecha: deInput(e.target.value) }))} />
                   </label>
-                  <label style={S.campo}><span style={S.label}>NÚMERO</span>
+                  <label style={S.campo}><span style={S.label}>Número</span>
                     <input style={S.input} value={cab.numero} onChange={e => setCab(c => ({ ...c, numero: e.target.value }))} placeholder="Opcional" />
                   </label>
-                  <label style={S.campo}><span style={S.label}>TOTAL DEL COMPROBANTE</span>
+                  <label style={S.campo}><span style={S.label}>Total del comprobante</span>
                     <input style={S.input} inputMode="decimal" value={cab.total} onChange={e => setCab(c => ({ ...c, total: e.target.value }))} placeholder="Para controlar" />
                   </label>
                 </div>
@@ -281,7 +281,7 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
                         </>
                       ) : (
                         <>
-                          <span style={{ color: '#f59e0b', fontWeight: 700 }}>⚠️ No está en tu lista de artículos</span>
+                          <span style={{ color: 'var(--aviso)', fontWeight: 700 }}>⚠️ No está en tu lista de artículos</span>
                           <button style={S.crearBtn} onClick={() => setCreando(i)}>➕ Crear artículo</button>
                           <button style={S.linkBtn} onClick={() => { setEligiendo(i); setBusqueda('') }}>🔍 Elegir uno existente</button>
                         </>
@@ -311,16 +311,16 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
             </div>
 
             <div style={S.pago}>
-              <div style={S.label}>PAGO</div>
+              <div style={S.label}>Pago</div>
               <div style={S.opcionesPago}>
                 {[['pagado', '✅ Pagado'], ['pendiente', '⏳ Pendiente'], ['parcial', '➗ Pago parcial']].map(([k, t]) => (
                   <button key={k} style={{ ...S.optPago, ...(pago.tipo === k ? S.optPagoActivo : {}) }} onClick={() => setPago(p => ({ ...p, tipo: k }))}>{t}</button>
                 ))}
               </div>
               <div style={S.grid2}>
-                {pago.tipo === 'parcial' && <label style={S.campo}><span style={S.label}>MONTO PAGADO</span><input style={S.input} inputMode="decimal" value={pago.monto} onChange={e => setPago(p => ({ ...p, monto: e.target.value }))} placeholder={`de ${fmt$(vista.totalCosto)}`} aria-label="Monto pagado" /></label>}
-                {pago.tipo !== 'pendiente' && <label style={S.campo}><span style={S.label}>FECHA DE PAGO</span><input style={S.input} type="date" value={aInput(pago.fechaPago)} onChange={e => setPago(p => ({ ...p, fechaPago: deInput(e.target.value) }))} /></label>}
-                <label style={S.campo}><span style={S.label}>FECHA DE INGRESO DE LA MERCADERÍA</span><input style={S.input} type="date" value={aInput(pago.fechaIngreso)} onChange={e => setPago(p => ({ ...p, fechaIngreso: deInput(e.target.value) }))} /></label>
+                {pago.tipo === 'parcial' && <label style={S.campo}><span style={S.label}>Monto pagado</span><input style={S.input} inputMode="decimal" value={pago.monto} onChange={e => setPago(p => ({ ...p, monto: e.target.value }))} placeholder={`de ${fmt$(vista.totalCosto)}`} aria-label="Monto pagado" /></label>}
+                {pago.tipo !== 'pendiente' && <label style={S.campo}><span style={S.label}>Fecha de pago</span><input style={S.input} type="date" value={aInput(pago.fechaPago)} onChange={e => setPago(p => ({ ...p, fechaPago: deInput(e.target.value) }))} /></label>}
+                <label style={S.campo}><span style={S.label}>Fecha de ingreso de la mercadería</span><input style={S.input} type="date" value={aInput(pago.fechaIngreso)} onChange={e => setPago(p => ({ ...p, fechaIngreso: deInput(e.target.value) }))} /></label>
               </div>
             </div>
 
@@ -342,13 +342,13 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
             <div style={S.resumen}>{vista.incluidos.length} {vista.incluidos.length === 1 ? 'producto' : 'productos'} · <b>{fmt$(vista.totalCosto)}</b></div>
             <button style={S.cancelBtn} onClick={() => setPaso('elegir')}>Otra foto</button>
             <button style={{ ...S.saveBtn, opacity: vista.incluidos.length ? 1 : 0.5 }} disabled={!vista.incluidos.length} onClick={() => guardar(false)}>
-              {vista.sinArticulo ? `CREAR ARTÍCULO (${vista.sinArticulo})` : `CARGAR ${vista.incluidos.length} ${vista.incluidos.length === 1 ? 'PRODUCTO' : 'PRODUCTOS'}`}
+              {vista.sinArticulo ? `Crear artículo (${vista.sinArticulo})` : `Cargar ${vista.incluidos.length} ${vista.incluidos.length === 1 ? 'Producto' : 'Productos'}`}
             </button>
           </div>
         )}
       </div>
 
-      {escaneandoQr && <BarcodeScanner titulo="QR DE LA FACTURA (ARCA)" autoCerrarMs={1200} zIndex={600} onDetected={aplicarQr} onClose={() => setEscaneandoQr(false)} />}
+      {escaneandoQr && <BarcodeScanner titulo="QR de la factura (ARCA)" autoCerrarMs={1200} zIndex={600} onDetected={aplicarQr} onClose={() => setEscaneandoQr(false)} />}
 
       {creando != null && (
         <ModalArticulo
@@ -370,61 +370,61 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
 }
 
 const S = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.85)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 400, backdropFilter: 'blur(6px)' },
-  modal: { background: 'var(--surface)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 980, height: '94dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px 12px', borderBottom: '1px solid var(--border)', flexShrink: 0 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, color:'var(--accent-text)', letterSpacing: 2 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 400, backdropFilter: 'blur(6px)' },
+  modal: { background: 'var(--surface)', borderRadius: '6px 6px 0 0', width: '100%', maxWidth: 980, height: '94dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px 12px', borderBottom: 'none', flexShrink: 0 },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' },
   cuerpo: { flex: 1, display: 'flex', flexDirection: 'column', gap: 14, padding: 20, overflowY: 'auto' },
   cuerpoScroll: { flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 },
   ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', lineHeight: 1.4 },
-  ayudaChica: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  tips: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', background: 'var(--surface2)', borderRadius: 10, padding: '10px 14px', lineHeight: 1.4 },
+  ayudaChica: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  tips: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', background: 'var(--surface2)', borderRadius: 6, padding: '10px 14px', lineHeight: 1.4 },
   botonesGrandes: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 },
-  botonGrande: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '26px 10px', background: 'var(--surface2)', border: '2px solid var(--accent)', borderRadius: 14, color:'var(--accent-text)', fontSize: 36, cursor: 'pointer', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800 },
+  botonGrande: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '26px 10px', background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 6, color:'var(--accent-text)', fontSize: 36, cursor: 'pointer', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700 },
   spinner: { width: 44, height: 44, border: '4px solid var(--border)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'spin 0.9s linear infinite' },
   estado: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 20, color: 'var(--text)', marginTop: 10 },
-  barra: { width: 260, height: 8, background: 'var(--surface2)', borderRadius: 4, overflow: 'hidden' },
+  barra: { width: 260, height: 8, background: 'var(--surface2)', borderRadius: 3, overflow: 'hidden' },
   barraFill: { height: '100%', background: 'var(--accent)' },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: '#ef4444', background: 'rgba(239,68,68,0.1)', borderRadius: 8, padding: '8px 12px' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--mal)', background: 'color-mix(in srgb, var(--mal) 10%, transparent)', borderRadius: 6, padding: '8px 12px' },
   filaTop: { display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' },
-  vista: { width: 'min(220px, 40vw)', maxHeight: 260, objectFit: 'contain', objectPosition: 'top', borderRadius: 8, border: '1px solid var(--border)', background: '#fff', cursor: 'zoom-in' },
-  origen: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginBottom: 6 },
+  vista: { width: 'min(220px, 40vw)', maxHeight: 260, objectFit: 'contain', objectPosition: 'top', borderRadius: 6, border: '1px solid var(--border)', background: '#fff', cursor: 'zoom-in' },
+  origen: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginBottom: 6 },
   grid2: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 },
   campo: { display: 'flex', flexDirection: 'column', gap: 4 },
-  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 12, color:'var(--accent-text)', letterSpacing: 1, fontWeight: 700 },
-  input: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '8px 10px', outline: 'none', minWidth: 0 },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.35)', borderRadius: 8, padding: '6px 10px', marginTop: 8 },
+  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', fontWeight: 700 },
+  input: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '8px 10px', outline: 'none', minWidth: 0 },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', background: 'rgba(169,193,255,0.1)', border: '1px solid rgba(169,193,255,0.35)', borderRadius: 6, padding: '6px 10px', marginTop: 8 },
   check: { display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', marginTop: 6 },
-  linkBtn: { background: 'none', border: 'none', color: '#60a5fa', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer', padding: '4px 6px', textDecoration: 'underline' },
-  texto: { fontFamily: 'monospace', fontSize: 11, color: 'var(--muted)', background: 'var(--bg)', borderRadius: 8, padding: 10, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap' },
-  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'rgba(245,158,11,0.12)', border: '1.5px solid #f59e0b', borderRadius: 8, padding: '8px 12px' },
-  okBox: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'rgba(34,197,94,0.1)', border: '1.5px solid #22c55e', borderRadius: 8, padding: '8px 12px' },
+  linkBtn: { background: 'none', border: 'none', color: 'var(--info)', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer', padding: '4px 6px', textDecoration: 'underline' },
+  texto: { fontFamily: 'monospace', fontSize:13, color: 'var(--muted)', background: 'var(--bg)', borderRadius: 6, padding: 10, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap' },
+  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'color-mix(in srgb, var(--aviso) 12%, transparent)', border: '1px solid var(--aviso)', borderRadius: 6, padding: '8px 12px' },
+  okBox: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'color-mix(in srgb, var(--success) 10%, transparent)', border: '1px solid var(--success)', borderRadius: 6, padding: '8px 12px' },
   lista: { display: 'flex', flexDirection: 'column', gap: 8 },
-  renglon: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 },
-  renglonRevisar: { borderColor: '#f59e0b' },
+  renglon: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 },
+  renglonRevisar: { borderColor: 'var(--aviso)' },
   renglonTop: { display: 'flex', alignItems: 'center', gap: 8 },
   descFactura: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, color: 'var(--text)' },
-  codigo: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  badgeOk: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: '#22c55e', whiteSpace: 'nowrap' },
-  badgeRevisar: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: '#f59e0b', whiteSpace: 'nowrap' },
-  motivo: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: '#f59e0b' },
+  codigo: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  badgeOk: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--success)', whiteSpace: 'nowrap' },
+  badgeRevisar: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--aviso)', whiteSpace: 'nowrap' },
+  motivo: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--aviso)' },
   numeros: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 },
-  mini: { display: 'flex', flexDirection: 'column', gap: 2, fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)' },
-  inputMini: { background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 8px', outline: 'none', minWidth: 0 },
+  mini: { display: 'flex', flexDirection: 'column', gap: 2, fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  inputMini: { background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 8px', outline: 'none', minWidth: 0 },
   articulo: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
   artChip: { display: 'inline-flex', alignItems: 'center', gap: 6 },
-  artFoto: { width: 28, height: 28, objectFit: 'cover', borderRadius: 4 },
-  origenChip: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', background: 'var(--bg)', borderRadius: 10, padding: '1px 8px' },
-  crearBtn: { background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, padding: '6px 12px', cursor: 'pointer' },
-  buscador: { display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg)', borderRadius: 8, padding: 8 },
-  opcion: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', textAlign: 'left', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 10px', cursor: 'pointer' },
-  pago: { display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--surface2)', borderRadius: 10, padding: '10px 12px', marginTop: 4 },
+  artFoto: { width: 28, height: 28, objectFit: 'cover', borderRadius: 3 },
+  origenChip: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', background: 'var(--bg)', borderRadius: 6, padding: '1px 8px' },
+  crearBtn: { background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 14, padding: '6px 12px', cursor: 'pointer' },
+  buscador: { display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg)', borderRadius: 6, padding: 8 },
+  opcion: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', textAlign: 'left', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 10px', cursor: 'pointer' },
+  pago: { display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px', marginTop: 4 },
   opcionesPago: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  optPago: { flex: 1, minWidth: 120, padding: '10px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  optPagoActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)' },
+  optPago: { flex: 1, minWidth: 120, padding: '10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  optPagoActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
   footer: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px calc(12px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid var(--border)', flexShrink: 0, flexWrap: 'wrap' },
   resumen: { flex: '1 1 160px', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
-  cancelBtn: { padding: '12px 16px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
-  saveBtn: { flex: '1 1 220px', padding: '12px 18px', background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 17, cursor: 'pointer', letterSpacing: 1 },
+  cancelBtn: { padding: '12px 16px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
+  saveBtn: { flex: '1 1 220px', padding: '12px 18px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 17, cursor: 'pointer' },
 }

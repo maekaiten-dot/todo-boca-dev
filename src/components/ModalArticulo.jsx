@@ -44,7 +44,7 @@ function MargenArticulo({ precio, costo, precioAntes, costoAntes }) {
   const m = pctMargen(p, c)
   const mAntes = precioAntes != null ? pctMargen(numArs(precioAntes), numArs(costoAntes)) : null
   const cambio = mAntes != null && m != null && Math.round(mAntes * 100) !== Math.round(m * 100)
-  const color = m == null ? 'var(--muted)' : m < 0 ? '#ef4444' : m < 0.3 ? '#f59e0b' : '#22c55e'
+  const color = m == null ? 'var(--muted)' : m < 0 ? 'var(--mal)' : m < 0.3 ? 'var(--aviso)' : 'var(--success)'
   return (
     <div style={S.margen} aria-label="Margen del artículo">
       {m == null
@@ -52,7 +52,7 @@ function MargenArticulo({ precio, costo, precioAntes, costoAntes }) {
         : <span>
             Margen {cambio && <>{Math.round(mAntes * 100)}% → </>}<b style={{ color }}>{Math.round(m * 100)}%</b>
             <span style={{ color: 'var(--muted)' }}> · ganancia {p - c < 0 ? '-' : ''}${Math.abs(Math.round(p - c)).toLocaleString('es-AR')} por unidad</span>
-            {m < 0 && <b style={{ color: '#ef4444' }}> · el costo es mayor que el precio</b>}
+            {m < 0 && <b style={{ color: 'var(--mal)' }}> · el costo es mayor que el precio</b>}
           </span>}
     </div>
   )
@@ -121,7 +121,7 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
         <div style={S.overlay} onClick={() => !saving && !ocupado && onCerrar()}>
             <div style={S.modal} onClick={e => e.stopPropagation()}>
               <div style={S.modalHeader}>
-                <div style={S.modalTitle}>{editando ? 'EDITAR ARTÍCULO' : 'NUEVO ARTÍCULO'}</div>
+                <div style={S.modalTitle}>{editando ? 'Editar artículo' : 'Nuevo artículo'}</div>
                 <button style={S.closeBtn} onClick={() => onCerrar()}>✕</button>
               </div>
   
@@ -130,22 +130,22 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
               {error && <div style={S.error}>{error}</div>}
   
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>ID ARTÍCULO *</label>
+                  <label style={S.label}>Id artículo *</label>
                   <input style={S.input} value={form.id} onChange={e => setForm(f => ({...f, id: e.target.value}))} />
                 </div>
   
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>NOMBRE *</label>
+                  <label style={S.label}>Nombre *</label>
                   <input style={S.input} value={form.nombre} onChange={e => setForm(f => ({...f, nombre: e.target.value}))} />
                 </div>
   
                 <div style={S.fieldRow}>
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>PRECIO UNITARIO</label>
+                    <label style={S.label}>Precio unitario</label>
                     <input style={S.input} type="text" inputMode="numeric" value={form.precioUnitario} onChange={e => setForm(f => ({...f, precioUnitario: e.target.value}))} />
                   </div>
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>COSTO UNITARIO</label>
+                    <label style={S.label}>Costo unitario</label>
                     <input style={S.input} type="text" inputMode="numeric" value={form.costoUnitario} onChange={e => setForm(f => ({...f, costoUnitario: e.target.value}))} />
                   </div>
                 </div>
@@ -153,11 +153,11 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
                 <MargenArticulo precio={form.precioUnitario} costo={form.costoUnitario} precioAntes={editando ? inicial?.precioUnitario : null} costoAntes={editando ? inicial?.costoUnitario : null} />
 
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>TIPO DE PRODUCTO</label>
+                  <label style={S.label}>Tipo de producto</label>
                   <div style={S.dispBtns} role="group" aria-label="Tipo de producto">
                     {['', ...TIPOS].map(t => (
                       <button key={t || 'auto'} style={{ ...S.dispBtnOpt, fontSize: 13, padding: '8px 4px', ...((form.tipoManual || '') === t ? S.dispBtnOptActive : {}) }} onClick={() => setForm(f => ({ ...f, tipoManual: t }))}>
-                        {t ? NOMBRE_TIPO[t].toUpperCase() : 'AUTOMÁTICO'}
+                        {t ? NOMBRE_TIPO[t] : 'Automático'}
                       </button>
                     ))}
                   </div>
@@ -169,7 +169,7 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
   
                 {/* STOCK INICIAL y CANT. A REPONER venían de la app anterior: ya no se muestran (se guardan sin cambios) */}
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>DISPONIBILIDAD</label>
+                  <label style={S.label}>Disponibilidad</label>
                   <div style={S.dispBtns}>
                     {['ACTIVO','INACTIVO'].map(d => (
                       <button key={d} style={{...S.dispBtnOpt, ...(form.disponibilidad === d ? S.dispBtnOptActive : {})}} onClick={() => setForm(f => ({...f, disponibilidad: d}))}>
@@ -180,7 +180,7 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
                 </div>
   
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>GRUPO</label>
+                  <label style={S.label}>Grupo</label>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input style={{ ...S.input, flex: 1 }} list="tb-grupos-articulo" value={form.grupo} placeholder="Ej: Bufanda $22.000 (vacío = sin grupo)"
                       onChange={e => setForm(f => ({...f, grupo: e.target.value}))} />
@@ -199,13 +199,13 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
                 </div>
 
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>INFO</label>
+                  <label style={S.label}>Info</label>
                   <textarea style={S.textarea} value={form.info} onChange={e => setForm(f => ({...f, info: e.target.value}))} rows={2} />
                 </div>
   
                 {/* FOTO */}
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>FOTO</label>
+                  <label style={S.label}>Foto</label>
   
                   {/* Preview */}
                   <div style={S.fotoPreviewWrap}>
@@ -297,31 +297,31 @@ export default function ModalArticulo({ inicial, editando = null, empleado = '',
 }
 
 const S = {
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.85)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:500, backdropFilter:'blur(6px)' },
-  modal: { background:'var(--surface)', borderRadius:'20px 20px 0 0', width:'100%', maxWidth:600, maxHeight:'90vh', display:'flex', flexDirection:'column', overflow:'hidden' },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:500 },
+  modal: { background:'var(--surface)', borderRadius:'6px 6px 0 0', width:'100%', maxWidth:600, maxHeight:'90vh', display:'flex', flexDirection:'column', overflow:'hidden' },
   modalHeader: { display:'flex', justifyContent:'space-between', alignItems:'center', padding:'20px 24px 14px', borderBottom:'1px solid var(--border)', flexShrink:0 },
-  modalTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)', letterSpacing:1 },
+  modalTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, color:'var(--accent-text)' },
   closeBtn: { background:'none', border:'none', color:'var(--muted)', fontSize:20, cursor:'pointer' },
   formScroll: { flex:1, overflowY:'auto', padding:'16px 24px', display:'flex', flexDirection:'column', gap:14 },
   fieldGroup: { display:'flex', flexDirection:'column', gap:6 },
-  label: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', letterSpacing:1, fontWeight:700 },
-  input: { background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', minWidth:0, width:'100%', boxSizing:'border-box' },
+  label: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', fontWeight:700 },
+  input: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', minWidth:0, width:'100%', boxSizing:'border-box' },
   fieldRow: { display:'grid', gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)', gap:12 },
   dispBtns: { display:'flex', gap:8 },
-  dispBtnOpt: { flex:1, padding:'10px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer', letterSpacing:1 },
-  dispBtnOptActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
-  textarea: { background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 12px', outline:'none', resize:'vertical' },
-  fotoPreviewWrap: { width:'100%', height:220, borderRadius:10, overflow:'hidden', background:'var(--surface2)', border:'1.5px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'center' },
+  dispBtnOpt: { flex:1, padding:'10px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer' },
+  dispBtnOptActive: { background:'color-mix(in srgb, var(--accent) 7%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
+  textarea: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 12px', outline:'none', resize:'vertical' },
+  fotoPreviewWrap: { width:'100%', height:220, borderRadius:6, overflow:'hidden', background:'var(--surface2)', border:'1px solid transparent', display:'flex', alignItems:'center', justifyContent:'center' },
   fotoPreviewImg: { width:'100%', height:'100%', objectFit:'contain' },
   fotoPreviewVacio: { display:'flex', alignItems:'center', justifyContent:'center', width:'100%', height:'100%' },
   fotoBtns: { display:'flex', gap:8, marginTop:6 },
-  fotoBtn: { flex:1, padding:'10px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer', letterSpacing:0.5 },
-  fotoBtnBorrar: { flex:'0 0 auto', padding:'10px 14px', color:'#ef4444', border:'1.5px solid rgba(239,68,68,0.4)' },
+  fotoBtn: { flex:1, padding:'10px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer' },
+  fotoBtnBorrar: { flex:'0 0 auto', padding:'10px 14px', color:'var(--mal)', border:'1px solid color-mix(in srgb, var(--mal) 40%, transparent)' },
   modalFooter: { display:'flex', gap:10, padding:'14px 24px', borderTop:'1px solid var(--border)', flexShrink:0 },
-  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
-  saveBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:8, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer', letterSpacing:1 },
-  aviso: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', background:'rgba(245,200,0,0.1)', border:'1px solid var(--accent)', borderRadius:8, padding:'8px 12px', marginBottom:10 },
-  margen: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--text)', padding:'8px 12px', background:'var(--surface2)', border:'1.5px dashed var(--border)', borderRadius:8, marginTop:-4 },
-  ayuda: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', lineHeight:1.35 },
-  error: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'#ef4444', marginBottom:8 },
+  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
+  saveBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
+  aviso: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', background:'color-mix(in srgb, var(--accent) 6%, transparent)', border:'1px solid var(--accent)', borderRadius:6, padding:'8px 12px', marginBottom:10 },
+  margen: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--text)', padding:'8px 12px', background:'var(--surface2)', border:'1px dashed var(--border)', borderRadius:6, marginTop:-4 },
+  ayuda: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', lineHeight:1.35 },
+  error: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--mal)', marginBottom:8 },
 }

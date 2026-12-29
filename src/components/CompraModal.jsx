@@ -64,7 +64,7 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Compra">
         <div style={S.header}>
           <div>
-            <div style={S.titulo}>{compra.compra ? `COMPRA ${compra.compra}` : 'COMPRA SIN NÚMERO'}</div>
+            <div style={S.titulo}>{compra.compra ? `Compra ${compra.compra}` : 'Compra sin número'}</div>
             <div style={S.sub}>{compra.proveedor || 'Sin proveedor'}{compra.fechaIngreso ? ` · ingresó ${compra.fechaIngreso}` : ''}{compra.comprobante ? ` · Nº ${compra.comprobante}` : ''}</div>
           </div>
           <button style={S.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
@@ -72,8 +72,8 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
         <div style={S.cuerpo}>
           <div style={S.resumen}>
             <div><div style={S.num}>{fmt$(compra.total)}</div><div style={S.lbl}>Total ({textoRenglones(compra)})</div></div>
-            <div><div style={{ ...S.num, color: '#22c55e' }}>{fmt$(compra.pagado)}</div><div style={S.lbl}>Pagado</div></div>
-            <div><div style={{ ...S.num, color: compra.saldo > 0 ? '#f59e0b' : '#22c55e' }}>{fmt$(compra.saldo)}</div><div style={S.lbl}>Falta pagar</div></div>
+            <div><div style={{ ...S.num, color: 'var(--success)' }}>{fmt$(compra.pagado)}</div><div style={S.lbl}>Pagado</div></div>
+            <div><div style={{ ...S.num, color: compra.saldo > 0 ? 'var(--aviso)' : 'var(--success)' }}>{fmt$(compra.saldo)}</div><div style={S.lbl}>Falta pagar</div></div>
           </div>
 
           <table style={S.tabla}>
@@ -81,10 +81,10 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
             <tbody>
               {reparto.map(r => (
                 <tr key={r.rowNum} data-renglon-compra={r.idPago}>
-                  <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}>{r.tipo === 'GASTO' && <span style={S.gastoTag}>GASTO</span>}{r.articuloNombre || r.descripcion}<div style={S.chico}>{r.idPago}{r.tipo === 'GASTO' && r.proveedor ? ` · ${r.proveedor}` : ''}</div></td>
+                  <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}>{r.tipo === 'GASTO' && <span style={S.gastoTag}>Gasto</span>}{r.articuloNombre || r.descripcion}<div style={S.chico}>{r.idPago}{r.tipo === 'GASTO' && r.proveedor ? ` · ${r.proveedor}` : ''}</div></td>
                   <td style={S.td}>{r.cantidad}</td>
                   <td style={S.td}>{fmt$(r.costoTotal)}</td>
-                  <td style={{ ...S.td, color: compra.renglones.find(x => x.rowNum === r.rowNum)?.pagado ? '#22c55e' : 'var(--text)' }}>{fmt$(compra.renglones.find(x => x.rowNum === r.rowNum)?.montoPagado)}</td>
+                  <td style={{ ...S.td, color: compra.renglones.find(x => x.rowNum === r.rowNum)?.pagado ? 'var(--success)' : 'var(--text)' }}>{fmt$(compra.renglones.find(x => x.rowNum === r.rowNum)?.montoPagado)}</td>
                   {compra.saldo > 0 && m > 0 && <td style={{ ...S.td, color:'var(--accent-text)', fontWeight: 700 }}>{r.parte > 0 ? `+${fmt$(r.parte)}` : '–'}</td>}
                 </tr>
               ))}
@@ -97,29 +97,29 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
 
           {compra.saldo > 0 ? (
             <div style={S.caja}>
-              <div style={S.cajaTitulo}>PAGAR LA COMPRA</div>
+              <div style={S.cajaTitulo}>Pagar la compra</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div><label style={S.label}>MONTO</label><input style={S.input} inputMode="numeric" value={monto} onChange={e => setMonto(e.target.value)} aria-label="Monto a pagar" /></div>
-                <div><label style={S.label}>FECHA DE PAGO</label><input style={S.input} type="date" value={aInput(fecha)} onChange={e => setFecha(deInput(e.target.value))} /></div>
+                <div><label style={S.label}>Monto</label><input style={S.input} inputMode="numeric" value={monto} onChange={e => setMonto(e.target.value)} aria-label="Monto a pagar" /></div>
+                <div><label style={S.label}>Fecha de pago</label><input style={S.input} type="date" value={aInput(fecha)} onChange={e => setFecha(deInput(e.target.value))} /></div>
               </div>
               <div style={S.chico}>{cubre ? 'Cubre todo lo que falta: todos los renglones quedan pagados.' : m > 0 ? `Pago parcial: se reparte según lo que le falta a cada renglón. Quedan ${fmt$(compra.saldo - m)} por pagar.` : ''}</div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button style={S.btnSec} disabled={guardando} onClick={() => { setMonto(String(Math.round(compra.saldo))); pagar(compra.saldo) }}>Pagar todo ({fmt$(compra.saldo)})</button>
-                <button style={S.btn} disabled={guardando || !(m > 0)} onClick={() => pagar(Math.min(m, compra.saldo))}>{guardando ? 'Guardando…' : cubre ? 'REGISTRAR PAGO TOTAL' : 'REGISTRAR PAGO PARCIAL'}</button>
+                <button style={S.btn} disabled={guardando || !(m > 0)} onClick={() => pagar(Math.min(m, compra.saldo))}>{guardando ? 'Guardando…' : cubre ? 'Registrar pago total' : 'Registrar pago parcial'}</button>
               </div>
             </div>
-          ) : <div style={{ ...S.chico, color: '#22c55e', fontSize: 14 }}>✓ Compra pagada completa.</div>}
+          ) : <div style={{ ...S.chico, color: 'var(--success)', fontSize: 14 }}>✓ Compra pagada completa.</div>}
 
           {compra.compra ? (
             <div style={S.caja}>
-              <label style={S.label}>Nº DE FACTURA O REMITO</label>
+              <label style={S.label}>Nº de factura o remito</label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input style={{ ...S.input, flex: 1 }} value={comprobante} onChange={e => setComprobante(e.target.value)} placeholder="Opcional" aria-label="Comprobante" />
                 <button style={{ ...S.btnSec, flex: '0 0 auto' }} disabled={guardando || comprobante.trim() === (compra.comprobante || '')} onClick={guardarComprobante}>Guardar</button>
               </div>
             </div>
           ) : <div style={S.chico}>Compra cargada antes de que existieran los números de compra: se agrupa por proveedor y fecha de ingreso.</div>}
-          {error && <div style={{ color: '#ef4444', fontFamily: 'Barlow, sans-serif', fontSize: 13 }}>{error}</div>}
+          {error && <div style={{ color: 'var(--mal)', fontFamily: 'Barlow, sans-serif', fontSize: 13 }}>{error}</div>}
         </div>
       </div>
     </div>
@@ -127,25 +127,25 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
 }
 
 const S = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.85)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 300, backdropFilter: 'blur(6px)' },
-  modal: { background: 'var(--surface)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 680, maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '18px 22px 12px', borderBottom: '1px solid var(--border)' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, color:'var(--accent-text)', letterSpacing: 1 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 300, backdropFilter: 'blur(6px)' },
+  modal: { background: 'var(--surface)', borderRadius: '6px 6px 0 0', width: '100%', maxWidth: 680, maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '18px 22px 12px', borderBottom: 'none' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   sub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', marginTop: 2 },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' },
   cuerpo: { overflowY: 'auto', padding: '14px 22px 22px', display: 'flex', flexDirection: 'column', gap: 12 },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 },
-  num: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color:'var(--accent-text)' },
-  lbl: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
+  num: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 24, color:'var(--accent-text)' },
+  lbl: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
   tabla: { width: '100%', borderCollapse: 'collapse' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: '6px 8px', borderBottom: '1.5px solid var(--border)', textAlign: 'right' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '7px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
-  chico: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.4 },
-  caja: { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1.5px solid var(--border)', borderRadius: 10, background: 'var(--surface2)' },
-  cajaTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, color:'var(--accent-text)', letterSpacing: 1 },
-  label: { display: 'block', fontFamily: 'Barlow Condensed, sans-serif', fontSize: 12, color:'var(--accent-text)', letterSpacing: 1, fontWeight: 700, marginBottom: 4 },
-  input: { width: '100%', boxSizing: 'border-box', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', outline: 'none', colorScheme: 'dark' },
-  btn: { flex: 2, padding: '12px', background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, letterSpacing: 1, cursor: 'pointer' },
-  gastoTag: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 11, color: '#a78bfa', border: '1px solid #a78bfa', borderRadius: 4, padding: '0 5px', marginRight: 6 },
-  btnSec: { flex: 1, padding: '10px 12px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
+  chico: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.4 },
+  caja: { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border:'1px solid transparent', borderRadius: 6, background: 'var(--surface2)' },
+  cajaTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 14, color:'var(--accent-text)' },
+  label: { display: 'block', fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', fontWeight: 700, marginBottom: 4 },
+  input: { width: '100%', boxSizing: 'border-box', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', outline: 'none', colorScheme: 'dark' },
+  btn: { flex: 2, padding: '12px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, cursor: 'pointer' },
+  gastoTag: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color: '#a78bfa', border: '1px solid #a78bfa', borderRadius: 3, padding: '0 5px', marginRight: 6 },
+  btnSec: { flex: 1, padding: '10px 12px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
 }

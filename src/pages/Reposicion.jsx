@@ -1,6 +1,7 @@
 // src/pages/Reposicion.jsx
 // Lista de reposición (solo Admin): qué pedir para que alcance hasta la próxima revisión más lo que
 // tarda en llegar el pedido. Cada X días (CONFIG) la app avisa a los admin que toca revisarla.
+import { Esqueleto, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { aModelo } from '../lib/talles.js'
 import { useEffect, useMemo, useState } from 'react'
@@ -10,9 +11,9 @@ import { calcularReposicion, REPOSICION_DEFAULT, CLAVES_REPOSICION, hoyDia, diaD
 const $ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const n1 = n => n.toLocaleString('es-AR', { maximumFractionDigits: 1 })
 const URG = {
-  sin: { titulo: 'Sin stock', color: '#f87171' },
+  sin: { titulo: 'Sin stock', color: 'var(--mal)' },
   antes: { titulo: 'Se terminan antes de que llegue el pedido', color: '#fb923c' },
-  revision: { titulo: 'No llegan a la próxima revisión', color: '#fbbf24' },
+  revision: { titulo: 'No llegan a la próxima revisión', color: 'var(--aviso)' },
 }
 
 export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre = '', onRevisado }) {
@@ -75,11 +76,11 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
   }, [items, vista])
 
   if (error) return <div style={S.page}><div style={S.wrap}><div style={S.error}>⚠ {error}</div><button style={S.btnChico} onClick={cargar}>Reintentar</button></div></div>
-  if (!datos) return <div style={S.page}><div style={S.wrap}><div style={S.muted}>Calculando la reposición…</div></div></div>
+  if (!datos) return <Esqueleto titulo="Reposición" tipo="tarjetas" />
 
   return (
     <div style={S.page}>
-    <div style={S.wrap}>
+    <div className={clasePagina(cargando)} style={S.wrap}>
       <div style={S.filaTit}>
         <div>
           <div style={S.tit}>Reposición</div>
@@ -90,7 +91,7 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={S.btnChico} onClick={() => { setBorrador(valores); setEditando(e => !e) }}>{editando ? 'Cancelar' : 'Valores'}</button>
-          <button style={S.refreshBtn} onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Volver a leer las ventas">{cargando ? '…' : '↻'}</button>
+          <button style={S.refreshBtn} onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Volver a leer las ventas"><span className="giro">↻</span></button>
         </div>
       </div>
 
@@ -139,10 +140,10 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
                         <div><div style={S.nombre}>{i.nombre}</div><div style={S.codigo}>{i.id}{i.ultimoIngreso != null ? ` · último ingreso ${fechaDeDia(i.ultimoIngreso)}` : ''}</div></div>
                       </div>
                     </td>
-                    <td style={{ ...S.td, ...(i.negativo ? { color: '#f87171', fontWeight: 700 } : {}) }}>{i.stock ?? '–'}{i.negativo ? ' ⚠' : ''}</td>
+                    <td style={{ ...S.td, ...(i.negativo ? { color: 'var(--mal)', fontWeight: 700 } : {}) }}>{i.stock ?? '–'}{i.negativo ? ' ⚠' : ''}</td>
                     <td style={S.td}>{n1(i.porSemana)}</td>
                     <td style={S.td}>{i.stock > 0 ? `${n1(i.alcanza)} d` : '—'}</td>
-                    <td style={{ ...S.td, fontWeight: 800, fontSize: 16, color: 'var(--accent-text)' }}>{i.pedir}</td>
+                    <td style={{ ...S.td, fontWeight:700, fontSize: 16, color: 'var(--accent-text)' }}>{i.pedir}</td>
                     <td style={{ ...S.td, textAlign: 'left' }}>{vista === 'urgencia' ? (i.proveedor || '–') : <span style={{ color: URG[i.urgencia].color }}>{URG[i.urgencia].titulo}</span>}</td>
                     <td style={S.td}>{i.ultimoCosto ? $(i.pedir * i.ultimoCosto) : '–'}</td>
                   </tr>
@@ -159,33 +160,33 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
 }
 
 const S = {
-  refreshBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  refreshBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   page: { flex: 1, minHeight: 0, overflowY: 'auto', width: '100%', paddingBottom: 24 },
   // la solapa tiene alto fijo: el scroll lo hace page
   wrap: { padding: 16, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1100, margin: '0 auto' },
   filaTit: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' },
-  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color: 'var(--accent-text)' },
+  tit: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color: 'var(--accent-text)' },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', lineHeight: 1.4 },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: '#f87171' },
-  btn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 10, padding: '8px 14px', cursor: 'pointer' },
-  btnChico: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1.5px solid var(--accent)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer' },
-  form: { display: 'flex', gap: 10, flexWrap: 'wrap', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 12 },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--mal)' },
+  btn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--accent)', color:'var(--on-accent)', border: 'none', borderRadius: 6, padding: '8px 14px', cursor: 'pointer' },
+  btnChico: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 6, padding: '8px 14px', cursor: 'pointer' },
+  form: { display: 'flex', gap: 10, flexWrap: 'wrap', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 12 },
   campo: { display: 'flex', flexDirection: 'column', gap: 4 },
   lbl: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  input: { fontFamily: 'Barlow, sans-serif', fontSize: 16, padding: '8px 10px', width: 140, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)' },
+  input: { fontFamily: 'Barlow, sans-serif', fontSize: 16, padding: '8px 10px', width: 140, borderRadius: 6, border:'1px solid transparent', background: 'var(--surface2)', color: 'var(--text)' },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 },
-  chip: { display: 'flex', flexDirection: 'column', gap: 2, background: 'var(--surface)', border: '1px solid var(--border)', borderLeftWidth: 1, borderRadius: 12, padding: '10px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  aviso: { background: '#fbbf24', color: '#000', borderRadius: 12, padding: '10px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 14, lineHeight: 1.4 },
+  chip: { display: 'flex', flexDirection: 'column', gap: 2, background: 'var(--surface)', border:'1px solid transparent', borderLeftWidth: 1, borderRadius: 6, padding: '10px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
+  aviso: { background: 'var(--surface2)', color:'var(--text)', borderRadius: 6, padding: '10px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 14, lineHeight: 1.4 },
   toggle: { display: 'flex', gap: 6 },
-  toggleBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--surface)', color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 14px', cursor: 'pointer' },
-  toggleOn: { background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' },
-  grupo: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 12 },
-  grupoTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--text)', marginBottom: 6 },
+  toggleBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--surface)', color: 'var(--muted)', border:'1px solid transparent', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' },
+  toggleOn: { background: 'var(--accent)', color:'var(--on-accent)', borderColor: 'var(--accent)' },
+  grupo: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 12 },
+  grupoTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color: 'var(--text)', marginBottom: 6 },
   tablaWrap: { overflowX: 'auto' },
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 640 },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--muted)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textTransform: 'uppercase', whiteSpace: 'nowrap' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '6px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
   foto: { width: 36, height: 36, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 160, fontWeight: 600 },
-  codigo: { fontSize: 12, color: 'var(--muted)' },
+  codigo: { fontSize:13, color: 'var(--muted)' },
 }

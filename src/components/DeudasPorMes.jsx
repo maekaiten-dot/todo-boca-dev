@@ -40,7 +40,7 @@ export default function DeudasPorMes({ pagos }) {
   return (
     <div style={S.card}>
       <button style={S.barra} onClick={alternar} aria-expanded={visible}>
-        <span style={S.titulo}>DEUDA POR MES</span>
+        <span style={S.titulo}>Deuda por mes</span>
         <span style={S.total}>{fmt$(total)}</span>
         <span style={S.sub}>{meses.length} {meses.length === 1 ? 'mes' : 'meses'}</span>
         <span style={S.toggle}>{visible ? 'Ocultar ▴' : 'Detalle ▾'}</span>
@@ -70,15 +70,15 @@ export default function DeudasPorMes({ pagos }) {
 }
 
 const S = {
-  card: { margin: '0 20px 10px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '10px 14px', flexShrink: 0 },
+  card: { margin: '0 20px 10px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 14px', flexShrink: 0 },
   barra: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, letterSpacing: 1, color: 'var(--muted)' },
-  total: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, color: '#f59e0b', fontSize: 20 },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 14, color: 'var(--muted)' },
+  total: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, color: 'var(--aviso)', fontSize: 20 },
   toggle: { marginLeft: 'auto', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
   fila: { width: '100%', display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 10, alignItems: 'center', background: 'none', border: 'none', borderTop: '1px solid var(--border)', padding: '9px 0', cursor: 'pointer', color: 'var(--text)', textAlign: 'left' },
   mes: { fontFamily: 'Barlow, sans-serif', fontWeight: 700, fontSize: 15 },
-  sub: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  monto: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, color: '#f59e0b', minWidth: 90, textAlign: 'right' },
+  sub: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  monto: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color: 'var(--aviso)', minWidth: 90, textAlign: 'right' },
   detalle: { padding: '0 0 8px 18px' },
   prov: { display: 'flex', justifyContent: 'space-between', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '3px 0', color: 'var(--text)' },
   provMonto: { fontWeight: 700 },

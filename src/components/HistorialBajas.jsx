@@ -80,18 +80,18 @@ export default function HistorialBajas({ movimientos = [], precioDe = {}, costoD
       </div>
 
       <div style={S.resumen}>
-        <div style={S.resItem}><div style={{ ...S.resValor, color: '#ef4444' }}>{fmt$(valor(perdidas))}</div><div style={S.resLabel}>Pérdidas al costo · {unid(perdidas)} u.</div></div>
+        <div style={S.resItem}><div style={{ ...S.resValor, color: 'var(--mal)' }}>{fmt$(valor(perdidas))}</div><div style={S.resLabel}>Pérdidas al costo · {unid(perdidas)} u.</div></div>
         <div style={S.resItem}><div style={S.resValor}>{fmt$(valor(traspasos))}</div><div style={S.resLabel}>Pasado a Mitad de cuadra · {unid(traspasos)} u.</div></div>
         <div style={S.resItem}><div style={S.resValor}>{activas.length}</div><div style={S.resLabel}>Bajas en el período</div></div>
       </div>
 
       {porMotivo.length > 0 && (<>
-        <div style={S.subt}>POR MOTIVO</div>
+        <div style={S.subt}>Por motivo</div>
         <div style={S.lista}>
           {porMotivo.map(x => (
             <div key={x.motivo} style={S.motRow}>
               <div style={S.motNombre}>{x.motivo}{x.traspaso && <span style={S.badge}>se cobra</span>}</div>
-              <div style={S.pista}><div style={{ ...S.barra, width: `${x.v / maxMotivo * 100}%`, background: x.traspaso ? '#2dd4bf' : '#ef4444' }} /></div>
+              <div style={S.pista}><div style={{ ...S.barra, width: `${x.v / maxMotivo * 100}%`, background: x.traspaso ? 'var(--info)' : 'var(--mal)' }} /></div>
               <div style={S.motNum}><b>{fmt$(x.v)}</b><div style={S.chico}>{x.u} u. · {x.n} bajas</div></div>
             </div>
           ))}
@@ -99,27 +99,27 @@ export default function HistorialBajas({ movimientos = [], precioDe = {}, costoD
       </>)}
 
       {porMes.length > 1 && (<>
-        <div style={S.subt}>POR MES</div>
+        <div style={S.subt}>Por mes</div>
         <div style={S.tablaWrap}><table style={S.tabla}><thead><tr><th style={{ ...S.th, textAlign: 'left' }}>Mes</th><th style={S.th}>Pérdidas</th><th style={S.th}>A Mitad de cuadra</th><th style={S.th}>Unidades</th></tr></thead>
-          <tbody>{porMes.map(([k, x]) => <tr key={k}><td style={{ ...S.td, textAlign: 'left', fontWeight: 700 }}>{k === '?' ? 'Sin fecha' : `${MESES[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`}</td><td style={{ ...S.td, color: '#ef4444' }}>{fmt$(x.perd)}</td><td style={S.td}>{fmt$(x.trasp)}</td><td style={S.td}>{x.u}</td></tr>)}</tbody></table></div>
+          <tbody>{porMes.map(([k, x]) => <tr key={k}><td style={{ ...S.td, textAlign: 'left', fontWeight: 700 }}>{k === '?' ? 'Sin fecha' : `${MESES[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`}</td><td style={{ ...S.td, color: 'var(--mal)' }}>{fmt$(x.perd)}</td><td style={S.td}>{fmt$(x.trasp)}</td><td style={S.td}>{x.u}</td></tr>)}</tbody></table></div>
       </>)}
 
       {porArticulo.length > 0 && (<>
-        <div style={S.subt}>ARTÍCULOS CON MÁS PÉRDIDAS</div>
-        <div style={S.lista}>{porArticulo.map(x => <div key={x.id} style={S.artRow}><div style={{ minWidth: 0, flex: 1 }}><div style={S.itemNombre}>{x.nombre}</div><div style={S.chico}>{x.id}</div></div><div style={{ textAlign: 'right' }}><b style={{ color: '#ef4444' }}>{fmt$(x.v)}</b><div style={S.chico}>{x.u} u.</div></div></div>)}</div>
+        <div style={S.subt}>Artículos con más pérdidas</div>
+        <div style={S.lista}>{porArticulo.map(x => <div key={x.id} style={S.artRow}><div style={{ minWidth: 0, flex: 1 }}><div style={S.itemNombre}>{x.nombre}</div><div style={S.chico}>{x.id}</div></div><div style={{ textAlign: 'right' }}><b style={{ color: 'var(--mal)' }}>{fmt$(x.v)}</b><div style={S.chico}>{x.u} u.</div></div></div>)}</div>
       </>)}
 
-      <div style={S.subt}>DETALLE ({filtradas.length})</div>
+      <div style={S.subt}>Detalle ({filtradas.length})</div>
       {filtradas.length === 0 ? <div style={S.muted}>No hay bajas con estos filtros.</div> : (
         <div style={S.lista}>
           {vis.map(m => (
             <div key={m.id} style={{ ...S.difRow, ...(m.anulado ? { opacity: 0.45 } : {}) }}>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>ANULADO</span>}{m.nombre}{precioDe[m.articuloId] > 0 && <span style={S.precio}>{fmt$(precioDe[m.articuloId])}</span>}</div>
+                <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>Anulado</span>}{m.nombre}{precioDe[m.articuloId] > 0 && <span style={S.precio}>{fmt$(precioDe[m.articuloId])}</span>}</div>
                 <div style={S.chico}>{m.fecha} {String(m.hora || '').slice(0, 5)} · {m.empleado || '—'} · {m.motivo || 'Sin motivo'}{m.notas && !esTraspaso(m) ? ` (${m.notas})` : ''} · {m.articuloId}</div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <div style={{ fontWeight: 800, color: esTraspaso(m) ? '#2dd4bf' : '#ef4444' }}>−{Math.abs(Number(m.cantidad) || 0)} u.</div>
+                <div style={{ fontWeight:700, color: esTraspaso(m) ? 'var(--info)' : 'var(--mal)' }}>−{Math.abs(Number(m.cantidad) || 0)} u.</div>
                 <div style={S.chico}>{fmt$(-Math.abs(Number(m.valorDiferencia) || 0))}{m.valorEstimado && m.valorDiferencia > 0 ? ' *' : ''}</div>
                 {!m.anulado && onAnular && <button style={S.anularBtn} disabled={anulando === m.id} onClick={() => onAnular(m)}>{anulando === m.id ? '...' : 'Anular'}</button>}
               </div>
@@ -137,33 +137,33 @@ const BC = 'Barlow Condensed, sans-serif', B = 'Barlow, sans-serif'
 const S = {
   ayuda: { fontFamily: B, fontSize: 13, color: 'var(--muted)', lineHeight: 1.45, marginBottom: 10 },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
-  chip: { fontFamily: BC, fontWeight: 700, fontSize: 15, padding: '6px 12px', minHeight: 38, borderRadius: 18, border: '1.5px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer' },
-  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#000' },
-  search: { flex: 1, minWidth: 200, fontFamily: B, fontSize: 16, padding: '10px 12px', borderRadius: 10, border: '1.5px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
+  chip: { fontFamily: BC, fontWeight: 700, fontSize: 15, padding: '6px 12px', minHeight: 38, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer' },
+  chipOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color:'var(--on-accent)' },
+  search: { flex: 1, minWidth: 200, fontFamily: B, fontSize: 16, padding: '10px 12px', borderRadius: 6, border:'1px solid transparent', background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box' },
   check: { fontFamily: B, fontSize: 14, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6, minHeight: 40 },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 },
-  resItem: { background: 'var(--surface)', borderRadius: 12, padding: '12px 14px', border: '1px solid var(--border)' },
-  resValor: { fontFamily: BC, fontWeight: 800, fontSize: 26, color: 'var(--text)', lineHeight: 1.1 },
+  resItem: { background: 'var(--surface)', borderRadius: 6, padding: '12px 14px', border:'1px solid transparent' },
+  resValor: { fontFamily: BC, fontWeight:700, fontSize: 26, color: 'var(--text)', lineHeight: 1.1 },
   resLabel: { fontFamily: B, fontSize: 13, color: 'var(--muted)', marginTop: 2 },
-  subt: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--accent-text)', letterSpacing: 1.5, margin: '14px 0 6px' },
+  subt: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--accent-text)', margin: '14px 0 6px' },
   lista: { display: 'flex', flexDirection: 'column', gap: 6 },
-  motRow: { display: 'grid', gridTemplateColumns: 'minmax(110px, 200px) 1fr auto', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 10, padding: '8px 12px' },
+  motRow: { display: 'grid', gridTemplateColumns: 'minmax(110px, 200px) 1fr auto', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 6, padding: '8px 12px' },
   motNombre: { fontFamily: B, fontWeight: 600, fontSize: 15, color: 'var(--text)' },
   pista: { height: 12, borderRadius: 6, background: 'var(--surface2)', overflow: 'hidden' },
   barra: { height: '100%', borderRadius: 6 },
   motNum: { fontFamily: B, fontSize: 15, color: 'var(--text)', textAlign: 'right', minWidth: 96 },
-  badge: { marginLeft: 6, fontSize: 11, fontWeight: 700, color: '#2dd4bf', border: '1px solid #2dd4bf', borderRadius: 8, padding: '1px 6px' },
+  badge: { marginLeft: 6, fontSize:13, fontWeight: 700, color: 'var(--info)', border: '1px solid var(--info)', borderRadius: 6, padding: '1px 6px' },
   tablaWrap: { overflowX: 'auto' },
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 380 },
-  th: { fontFamily: BC, fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' },
+  th: { fontFamily: BC, fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', textAlign: 'right' },
   td: { fontFamily: B, fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
-  artRow: { display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 10, padding: '8px 12px' },
-  difRow: { display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 10, padding: '10px 12px' },
+  artRow: { display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 6, padding: '8px 12px' },
+  difRow: { display: 'flex', gap: 10, alignItems: 'center', background: 'var(--surface)', borderRadius: 6, padding: '10px 12px' },
   itemNombre: { fontFamily: B, fontWeight: 600, fontSize: 15, color: 'var(--text)' },
   precio: { marginLeft: 6, fontSize: 13, color: 'var(--muted)', fontWeight: 400 },
-  chico: { fontFamily: B, fontSize: 12, color: 'var(--muted)', marginTop: 2 },
-  badgeAnulado: { fontSize: 11, fontWeight: 700, color: '#ef4444', border: '1px solid #ef4444', borderRadius: 6, padding: '1px 5px', marginRight: 6 },
-  anularBtn: { marginTop: 4, fontFamily: BC, fontWeight: 700, fontSize: 13, background: 'none', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', minHeight: 32 },
-  masBtn: { fontFamily: BC, fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1.5px solid var(--accent)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', minHeight: 44 },
+  chico: { fontFamily: B, fontSize:13, color: 'var(--muted)', marginTop: 2 },
+  badgeAnulado: { fontSize:13, fontWeight: 700, color: 'var(--mal)', border: '1px solid var(--mal)', borderRadius: 6, padding: '1px 5px', marginRight: 6 },
+  anularBtn: { marginTop: 4, fontFamily: BC, fontWeight: 700, fontSize: 13, background: 'none', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', minHeight: 32 },
+  masBtn: { fontFamily: BC, fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 6, padding: '8px 14px', cursor: 'pointer', minHeight: 44 },
   muted: { fontFamily: B, fontSize: 14, color: 'var(--muted)', padding: '8px 0' },
 }

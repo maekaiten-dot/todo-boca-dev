@@ -1,4 +1,6 @@
 // src/pages/LogVentas.jsx
+import { R, Renglon, useCelular } from '../components/Renglones.jsx'
+import { Esqueleto, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useMemo, useEffect } from 'react'
 import { getHistoricoVentas, getVentasDesde, registrarLog, metodosDe, coincideCodigoProv, idCanonico } from '../api/sheets.js'
@@ -27,6 +29,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
   const [rango, setRango] = useState('12m') // '12m' | 'todo'
   const [diasVisibles, setDiasVisibles] = useState(DIAS_POR_TANDA)
   const [loading, setLoading] = useState(false)
+  const celular = useCelular()
   const [error, setError] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [ventaSeleccionada, setVentaSeleccionada] = useState(null)
@@ -101,12 +104,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
     </div>
   )
 
-  if (loading) return (
-    <div style={S.center}>
-      <div style={S.loadingText}>Cargando historial...</div>
-      <div style={S.loadingSub}>Esto puede tardar unos segundos</div>
-    </div>
-  )
+  if (loading && !ventas.length) return <Esqueleto titulo="Historial de ventas" tipo="tarjetas" />
 
   if (error) return (
     <div style={S.center}>
@@ -116,13 +114,18 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
   )
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(loading)} style={S.page}>
       <div style={S.header}>
-        <div style={S.headerTitle}>REGISTRO DE VENTAS HISTÓRICO</div>
-        <button style={S.refreshBtn} onClick={() => cargar()}>↻</button>
+        <div style={S.headerTitle}>Historial de ventas</div>
+        <button style={S.refreshBtn} onClick={() => cargar()}><span className="giro">↻</span></button>
       </div>
 
-      <div style={S.statsRow}>
+      {celular ? (
+        <div style={{ padding:'0 20px 16px' }}>
+          <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:48, lineHeight:1 }}>${Math.round(totalGeneral).toLocaleString('es-AR')}</div>
+          <div style={{ color:'var(--muted)', fontSize:16, paddingTop:4 }}>{cantTotal.toLocaleString('es-AR')} ventas {rango === 'todo' ? 'desde que abrió el local' : 'en los últimos 12 meses'}, {cantAnuladas} anuladas</div>
+        </div>
+      ) : <div style={S.statsRow}>
         <div style={S.statCard}>
           <div style={S.statValue}>${Math.round(totalGeneral).toLocaleString('es-AR')}</div>
           <div style={S.statLabel}>{rango === 'todo' ? 'Total histórico' : 'Total últimos 12 meses'}</div>
@@ -132,10 +135,10 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
           <div style={S.statLabel}>Ventas</div>
         </div>
         <div style={S.statCard}>
-          <div style={{...S.statValue, color:'#ef4444'}}>{cantAnuladas}</div>
+          <div style={{...S.statValue, color:'var(--mal)'}}>{cantAnuladas}</div>
           <div style={S.statLabel}>Anuladas</div>
         </div>
-      </div>
+      </div>}
 
       <div style={S.searchWrap}>
         <span style={S.searchIcon}>⌕</span>
@@ -148,10 +151,33 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
         {busqueda && <button style={S.clearBtn} onClick={() => setBusqueda('')}>✕</button>}
       </div>
 
-      <div style={S.tableWrap}>
+      <div style={celular ? R.lista : S.tableWrap}>
         {ventasFiltradas.length === 0 ? (
           <div style={S.emptyText}>Sin resultados para "{busqueda}"</div>
-        ) : (
+        ) : celular ? diasMostrados.map(([fecha, vs]) => {
+          const ok = vs.filter(v => !v.anulado), [d, m, a] = String(fecha).split('/').map(Number)
+          const dia = d && m && a ? new Date(a, m - 1, d).toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'numeric' }).replace('-', '/') : fecha
+          return (
+            <section key={fecha} style={{ paddingBottom:18 }}>
+              <h2 style={S.diaCab}><span style={{ textTransform:'capitalize' }}>{dia}</span><span style={{ textAlign:'right' }}>{m$(ok.reduce((s, v) => s + v.total, 0))}<span style={{ display:'block', fontWeight:400, fontSize:14, color:'var(--muted)' }}>{ok.length} {ok.length === 1 ? 'venta' : 'ventas'}</span></span></h2>
+              {vs.map(v => {
+                const abrir = () => { setVentaSeleccionada(v); registrarLog({ accion: 'MODAL_HISTORIAL_ABIERTO', detalle: `Venta ${v.idVenta}`, idReferencia: v.idVenta, resultado: 'OK' }) }
+                const marcas = [v.anulado ? 'Anulada' : v.items.some(i => i.anulado) ? 'Anulada en parte' : '', v.items.some(i => i.cantidad < 0) ? 'Cambio' : ''].filter(Boolean).join(', ')
+                return (
+                  <div key={v.idVenta} style={{ borderTop:'1px solid var(--border)' }}>
+                    {v.items.map((it, i) => (
+                      <Renglon key={i} linea={false} foto={it.foto} nombre={`${Number(it.cantidad) !== 1 ? `${it.cantidad} × ` : ''}${it.nombre}`} tachado={it.anulado} apagado={v.anulado} onClick={abrir} label={`Venta ${v.idVenta}, ${it.nombre}`}
+                        sub={i === 0 ? [String(v.hora || '').slice(0, 5), v.metodoPago, v.empleado].filter(Boolean).join(', ') : ''} monto={m$(it.precioTotalFinal || it.precioTotal || 0)}
+                        nota={i === 0 ? marcas : ''} colorNota="var(--mal)" />
+                    ))}
+                    {v.items.length > 1 && !v.anulado && <div style={S.totalVenta}><span>Total de la venta</span><b style={{ color:'var(--text)', fontWeight:600 }}>{m$(v.total)}</b></div>}
+                    {esAdmin && <MarcaDtoExcepcional items={v.items} />}
+                  </div>
+                )
+              })}
+            </section>
+          )
+        }) : (
           <table style={S.table}>
             <thead>
               <tr>
@@ -185,9 +211,9 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
                         {/* Header de venta */}
                         <tr key={`h-${v.idVenta}`} style={{...S.ventaHeaderRow, ...(v.anulado ? S.ventaHeaderAnulada : {})}} onClick={() => { setVentaSeleccionada(v); registrarLog({ accion: 'MODAL_HISTORIAL_ABIERTO', detalle: `Venta ${v.idVenta} · ${v.fecha}`, idReferencia: v.idVenta, resultado: 'OK' }) }}>
                           <td colSpan={6} style={S.ventaHeaderId}>
-                            {v.anulado && <span style={S.badge_anulada}>ANULADA</span>}
-                            {tieneParcial && <span style={S.badge_parcial}>PARCIAL</span>}
-                            <span>{v.idVenta}</span>{v.items.some(i => i.cantidad < 0) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: 4, padding: '0 5px' }}>🔄 CAMBIO</span>}
+                            {v.anulado && <span style={S.badge_anulada}>Anulada</span>}
+                            {tieneParcial && <span style={S.badge_parcial}>Parcial</span>}
+                            <span>{v.idVenta}</span>{v.items.some(i => i.cantidad < 0) && <span style={{ marginLeft: 8, fontSize:13, fontWeight:700, color: 'var(--aviso)', border: '1px solid var(--aviso)', borderRadius: 3, padding: '0 5px' }}>🔄 Cambio</span>}
                             {esAdmin && <MarcaDtoExcepcional items={v.items} />}
                           </td>
                           <td colSpan={2} style={S.ventaHeaderTotal}>
@@ -219,7 +245,7 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
                             </td>
                             <td style={{...S.td, textAlign:'center'}}>{item.cantidad}</td>
                             <td style={S.td}>${(item.precioUnitario || 0).toLocaleString('es-AR')}</td>
-                            <td style={{...S.td, color: item.anulado ? 'var(--muted)' : 'var(--accent)', fontWeight:700, textDecoration: item.anulado ? 'line-through' : 'none'}}>
+                            <td style={{...S.td, color: item.anulado ? 'var(--muted)' : 'var(--accent-text)', fontWeight:700, textDecoration: item.anulado ? 'line-through' : 'none'}}>
                               {m$(item.precioTotalFinal || item.precioTotal || 0)}
                             </td>
                             <td style={S.td}>{metodosDe(item.metodoPago).map(m => METODO_ICONS[m] || (/^Transferencia/.test(m) ? '🏦' : '💰')).join('') || '💰'} {item.metodoPago}</td>
@@ -265,40 +291,42 @@ export default function LogVentas({ esAdmin = false, soloLectura = false, articu
 }
 
 const S = {
+  diaCab: { display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12, padding:'6px 0 12px', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, lineHeight:1.25 },
+  totalVenta: { display:'flex', justifyContent:'space-between', padding:'0 0 12px 68px', fontSize:14, color:'var(--muted)' },
   page: { display:'flex', flexDirection:'column', height:'100%', overflowY:'auto', position:'relative' },
   center: { display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:'100%', gap:12 },
   loadingText: { fontFamily:'Barlow Condensed, sans-serif', fontSize:22, color:'var(--muted)' },
   loadingSub: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)' },
-  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'#ef4444', textAlign:'center' },
-  retryBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
-  loadBtn: { background:'var(--accent)', border:'none', borderRadius:12, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, padding:'16px 40px', cursor:'pointer', letterSpacing:1 },
-  header: { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'2px solid var(--accent)', flexShrink:0 },
-  headerTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--accent-text)', textTransform:'uppercase', letterSpacing:2 },
-  refreshBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontSize:24, width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
+  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--mal)', textAlign:'center' },
+  retryBtn: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
+  loadBtn: { background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, padding:'16px 40px', cursor:'pointer' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'none', flexShrink:0 },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  refreshBtn: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontSize:24, width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
   statsRow: { display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:10, padding:'14px 20px 10px' },
-  statCard: { background:'var(--surface)', borderRadius:12, padding:'12px 14px', border:'1.5px solid var(--border)' },
-  statValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)' },
-  statLabel: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:2 },
-  searchWrap: { display:'flex', alignItems:'center', margin:'0 20px 10px', background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'0 12px' },
+  statCard: { background:'var(--surface)', borderRadius:6, padding:'12px 14px', border:'1px solid transparent' },
+  statValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, color:'var(--accent-text)' },
+  statLabel: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:2 },
+  searchWrap: { display:'flex', alignItems:'center', margin:'0 20px 10px', background:'var(--surface)', border:'1px solid transparent', borderRadius:6, padding:'0 12px' },
   searchIcon: { fontSize:20, color:'var(--muted)' },
   searchInput: { flex:1, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 6px' },
   clearBtn: { background:'none', border:'none', color:'var(--muted)', cursor:'pointer', fontSize:14 },
   tableWrap: { flex:1, overflowX:'auto', padding:'0 20px 20px' },
   table: { width:'100%', borderCollapse:'collapse' },
-  th: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:12, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', padding:'8px 10px', borderBottom:'2px solid var(--border)', textAlign:'left', background:'var(--surface)', position:'sticky', top:0, zIndex:1, whiteSpace:'nowrap' },
-  td: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'7px 10px', borderBottom:'1px solid rgba(13,48,128,0.3)', verticalAlign:'middle', whiteSpace:'nowrap' },
+  th: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', padding:'8px 10px', borderBottom:'1px solid var(--border)', textAlign:'left', background:'var(--surface)', position:'sticky', top:0, zIndex:1, whiteSpace:'nowrap' },
+  td: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'7px 10px', borderBottom:'1px solid var(--border)', verticalAlign:'middle', whiteSpace:'nowrap' },
   tdArticulo: { maxWidth:200, whiteSpace:'normal' },
   articuloCell: { display:'flex', alignItems:'center', gap:8 },
-  fotoBox: { width:32, height:32, borderRadius:5, overflow:'hidden', flexShrink:0, background:'var(--surface2)', border:'1px solid var(--border)', position:'relative', display:'flex', alignItems:'center', justifyContent:'center' },
+  fotoBox: { width:32, height:32, borderRadius:3, overflow:'hidden', flexShrink:0, background:'var(--surface2)', border:'1px solid transparent', position:'relative', display:'flex', alignItems:'center', justifyContent:'center' },
   foto: { position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' },
-  fechaSep: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', padding:'14px 10px 6px', borderTop:'2px solid var(--border)', display:'flex', justifyContent:'space-between' },
+  fechaSep: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', padding:'14px 10px 6px', borderTop:'1px solid var(--border)', display:'flex', justifyContent:'space-between' },
   fechaSepTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--accent-text)', float:'right' },
   ventaHeaderRow: { background:'var(--surface2)', cursor:'pointer' },
-  ventaHeaderAnulada: { background:'rgba(239,68,68,0.08)' },
-  ventaHeaderId: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, color:'var(--muted)', letterSpacing:1, padding:'8px 10px 5px', borderTop:'1.5px solid var(--border)' },
-  ventaHeaderTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:16, color:'var(--accent-text)', padding:'8px 10px 5px', borderTop:'1.5px solid var(--border)', textAlign:'right' },
-  badge_anulada: { fontFamily:'Barlow Condensed, sans-serif', fontSize:10, fontWeight:800, color:'#ef4444', background:'rgba(239,68,68,0.15)', borderRadius:4, padding:'2px 5px', marginRight:7, letterSpacing:1 },
-  badge_parcial: { fontFamily:'Barlow Condensed, sans-serif', fontSize:10, fontWeight:800, color:'#f59e0b', background:'rgba(245,158,11,0.15)', borderRadius:4, padding:'2px 5px', marginRight:7, letterSpacing:1 },
+  ventaHeaderAnulada: { background:'color-mix(in srgb, var(--mal) 8%, transparent)' },
+  ventaHeaderId: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', padding:'8px 10px 5px', borderTop:'1px solid var(--border)' },
+  ventaHeaderTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, color:'var(--accent-text)', padding:'8px 10px 5px', borderTop:'1px solid var(--border)', textAlign:'right' },
+  badge_anulada: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fontWeight:700, color:'var(--mal)', background:'color-mix(in srgb, var(--mal) 15%, transparent)', borderRadius:3, padding:'2px 5px', marginRight:7 },
+  badge_parcial: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fontWeight:700, color:'var(--aviso)', background:'color-mix(in srgb, var(--aviso) 15%, transparent)', borderRadius:3, padding:'2px 5px', marginRight:7 },
   itemRow: { cursor:'pointer' },
   itemRowAnulado: { opacity:0.4 },
   emptyText: { fontFamily:'Barlow, sans-serif', color:'var(--muted)', textAlign:'center', padding:40, fontSize:16 },

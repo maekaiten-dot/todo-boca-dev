@@ -77,8 +77,8 @@ export default function FicharTablet({ onFichada, recordar }) {
 
   return (
     <>
-      <button style={S.btn} onClick={abrir}>⏱ Fichar</button>
-      {abierto && <BarcodeScanner titulo="FICHAR" onDetected={procesar} onClose={cerrar} autoCerrarMs={4000}
+      <button style={S.btn} onClick={abrir} aria-label="Fichar">⏱<span className="aviso-texto corto"> Fichar</span></button>
+      {abierto && <BarcodeScanner titulo="Fichar" onDetected={procesar} onClose={cerrar} autoCerrarMs={4000}
         ayuda={{ desdeMs: 8000, texto: 'Todavía no leí ningún QR. Si tu celular ya muestra el ✓, tu fichada está guardada y podés cerrar. Si no, acercá el QR y subí el brillo.' }} cerrarSinLeerMs={60_000}
         onErrorCamara={m => { sonar('error'); intento.current.anotado = true; anotarFichada({ accion: 'FICHADA_ERROR', detalle: `No se pudo usar la cámara (${m})`, resultado: 'ERROR' }) }} />}
       {sinFichar && !abierto && (
@@ -104,11 +104,11 @@ export default function FicharTablet({ onFichada, recordar }) {
 }
 
 const S = {
-  btn: { background: 'var(--accent)', border: 'none', borderRadius: 20, padding: '5px 14px', color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', cursor: 'pointer' },
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 16 },
-  box: { background: 'var(--surface)', border: '2px solid var(--border)', borderRadius: 16, padding: 24, maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 16 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color: 'var(--accent-text)', lineHeight: 1.15 },
-  despues: { minHeight: 44, background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btn: { height:44, minWidth:44, padding:'0 12px', border:'none', borderRadius:6, background:'var(--surface2)', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 500, padding: 16 },
+  box: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 24, maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 16 },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color: 'var(--accent-text)', lineHeight: 1.15 },
+  despues: { minHeight: 44, background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   texto: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', lineHeight: 1.5 },
-  ok: { padding: 12, background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer' },
+  ok: { padding: 12, background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, cursor: 'pointer' },
 }

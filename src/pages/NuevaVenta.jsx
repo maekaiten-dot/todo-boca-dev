@@ -235,6 +235,17 @@ function XXXLControl({ item, estado, onCambiar }) {
   )
 }
 
+// Botones por tipo de producto: filtran la grilla sin cambiar el orden
+const TIPOS_VENTA = [
+  ['Llaveros', /llavero/], ['Camisetas', /camiseta|conjunto|short/], ['Remeras', /remera|chomba|body|vestido|musculosa/], ['Abrigo', /buzo|campera|bufanda|medias|guante/],
+  ['Gorros', /gorr|piluso|visera|vincha/], ['Imanes', /iman/], ['Mates', /\bmates?\b|bombilla|termo|yerba/],
+  ['Vasos y tazas', /vaso|taza|chop|jarra|botella (?!x)|copon/], ['Billeteras y bolsos', /billetera|rinonera|bolsito|bolsa|mochila|porta /], ['Comida y bebida', /agua|coca|cerveza|seven up|sprite|levite|jugo|alfajor/],
+]
+const sinTildes = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const tipoVenta = nombre => { const n = sinTildes(nombre || ''); return TIPOS_VENTA.find(([, re]) => re.test(n))?.[0] || 'Otros' }
+const CLAVE_VENDEDOR = 'tb_ultimo_vendedor'
+const ultimoVendedor = () => { try { return localStorage.getItem(CLAVE_VENDEDOR) } catch { return null } }
+
 export default function NuevaVenta({ promos = [], articulos, loadingArticulos, onVentaRegistrada, usuarios: usuariosProp, stockMap = {}, empleadoFijo = null, esAdmin = false, cargadoPor = '', modoPartido = false, masVendidos = [] }) {
   // Fecha de la venta (solo Admin): por defecto es "ahora". Se cambia a mano para cargar una venta de
   // otro día, y después de guardarla vuelve sola a "ahora".
@@ -247,7 +258,8 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   // Si no eligió, se usa el que corresponde por regla (crédito blanco; débito y QR amarillo).
   const [posnetElegido, setPosnetElegido] = useState({})
   const [busqueda, setBusqueda] = useState('')
-  const [metodoPago, setMetodoPago] = useState('Efectivo Pesos')
+  const [tipo, setTipo] = useState('Todos')
+  const [metodoPago, setMetodoPago] = useState('')   // '' = todavía no se eligió: hay que elegirlo en cada venta
   // Cambio de producto: lo que devuelve el cliente (al precio actual) entra en negativo.
   // Si queda saldo a favor del cliente no se devuelve: tiene que llevar algo más en el momento.
   const [modoCambio, setModoCambio] = useState(false)
@@ -318,11 +330,11 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   }, [])
 
   const DIVISA_INFO = {
-    'Efectivo Dólares': { code: 'USD', simbolo: 'US$', label: 'MONTO EN DÓLARES' },
-    'Efectivo Euros':   { code: 'EUR', simbolo: '€',   label: 'MONTO EN EUROS' },
-    'Efectivo Reales':  { code: 'BRL', simbolo: 'R$',  label: 'MONTO EN REALES' },
+    'Efectivo Dólares': { code: 'USD', simbolo: 'US$', label: 'Monto en dólares' },
+    'Efectivo Euros':   { code: 'EUR', simbolo: '€',   label: 'Monto en euros' },
+    'Efectivo Reales':  { code: 'BRL', simbolo: 'R$',  label: 'Monto en reales' },
     // Pix: se cobra en reales pero no entra a la caja. Se anota "PIX BRL 150" para no sumarlo a las divisas en efectivo
-    'Pix':              { code: 'BRL', simbolo: 'R$',  label: 'MONTO EN REALES (PIX)', prefijo: 'PIX ' },
+    'Pix':              { code: 'BRL', simbolo: 'R$',  label: 'Monto en reales (Pix)', prefijo: 'PIX ' },
   }
   const divisaActual = DIVISA_INFO[metodoPago] || null
   const divisa2 = dividido ? DIVISA_INFO[metodo2] || null : null
@@ -339,7 +351,9 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   useEffect(() => {
     if (usuariosProp && usuariosProp.length > 0) {
       setUsuarios(usuariosProp)
-      setEmpleado(empleadoFijo || usuariosProp[0].nombre)
+      // En la tablet queda marcado el último que vendió, también si se recarga la página
+      const existe = n => n && usuariosProp.some(u => u.nombre === n)
+      setEmpleado(actual => empleadoFijo || (existe(actual) ? actual : [ultimoVendedor(), usuariosProp[0].nombre].find(existe)))
     }
   }, [usuariosProp, empleadoFijo])
 
@@ -354,7 +368,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   }
   const articulosFiltrados = articulos.filter(a => {
     if (esVariante(a.id)) return !!busqueda.trim() && normalizr(a.id) === normalizr(busqueda.trim())
-    if (!busqueda.trim()) return true
+    if (!busqueda.trim()) return tipo === 'Todos' || tipoVenta(a.nombre) === tipo
     const q = normalizr(busqueda)
     // El código viejo de un artículo unificado encuentra el que quedó
     return normalizr(a.nombre).includes(q) || normalizr(a.id).includes(q) || coincideCodigoProv(a.id, busqueda) || (busqueda.trim().length >= 5 && idCanonico(busqueda) === a.id && idCanonico(busqueda) !== busqueda.trim())
@@ -484,7 +498,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   function reiniciarCarrito() {
     registrarLog({ accion:'CARRITO_REINICIADO', detalle:`${carrito.length} producto(s)`, empleado, resultado:'OK' })
     setModoCambio(false); setDevueltos([])
-    setCarrito([]); setRegalos([])
+    setCarrito([]); setRegalos([]); setMetodoPago('')
     setSocio(false)
     setPosnetElegido({})
     setConfirmarReinicio(false)
@@ -508,12 +522,13 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   // Pago con 2 medios: monto del primero (en pesos, sin decimales) y el resto para el segundo
   const monto1Num = Number(String(monto1).replace(/[^\d]/g, '')) || 0
   const resto2 = Math.round(aCobrar) - monto1Num
+  const faltaMetodo = cobraAlgo && !metodoPago && carrito.length > 0
   const errorDividido = !dividido || !cobraAlgo ? '' : !metodo2 ? 'Elegí el segundo medio de pago'
     : !monto1Num ? `Poné cuánto se cobró con ${labelMetodo(metodoPago)}`
     : resto2 <= 0 ? 'El monto tiene que ser menor que el total' : ''
   // Aclaración en el renglón de socio cuando hay remeras del 2x1 (que quedan afuera)
   const notaBaseDescuentos = totales.descuentoXXXL > 0 ? (
-    <span style={{display:'block',fontSize:12,color:'var(--muted)'}}>
+    <span style={{display:'block',fontSize:13,color:'var(--muted)'}}>
       {totales.baseDescuentos > 0 ? `sobre $${Math.round(totales.baseDescuentos).toLocaleString('es-AR')} · no aplica a la promo 2x1` : 'No aplica a la promo 2x1'}
     </span>
   ) : null
@@ -546,6 +561,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
   useEffect(() => { if (modoPartido) { setModoCambio(false); setDevueltos([]); setFechaOtra(null) } }, [modoPartido])
 
   function limpiarDespuesDeCerrar() {
+    setMetodoPago('')
     setFechaOtra(null)
     setDtoExc(null); setModalExc(null)
     setPosnetElegido({})
@@ -561,6 +577,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     // Descuento excepcional: antes de cerrar se pide el motivo
     if (montoExc > 0 && typeof motivoExc !== 'string') { setModalExc('motivo'); return }
     if (errorCambio) { showToast(errorCambio, 'error'); return }
+    if (faltaMetodo) { showToast('Elegí con qué paga', 'error'); return }
     if (errorDividido) { showToast(errorDividido, 'error'); return }
     if (modoPartido) {
       // Se cobra y se sigue: la venta queda en la cola y se guarda sola en segundo plano
@@ -578,7 +595,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
     setSaving(true)
     try {
       const idVenta = await registrarVenta(armarVenta(motivoExc))
-      showToast((modoCambio ? 'Cambio ' : 'Venta ') + idVenta + ' registrado ✓' + (fechaOtra ? ` con fecha ${fechaOtraTexto}` : ''), 'success')
+      showToast((modoCambio ? 'Cambio ' + idVenta + ' registrado ✓' : 'Venta ' + idVenta + ' registrada ✓') + (fechaOtra ? ` con fecha ${fechaOtraTexto}` : ''), 'success')
       const habiaXXXL = totales.promoXXXL.totalMarcadas > 0
       limpiarDespuesDeCerrar()
       if (habiaXXXL) actualizarPromoXXXL()
@@ -706,10 +723,6 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 
       {/* PRODUCTOS */}
       <div style={isMobile ? S.blockMobile : S.col}>
-        <div style={S.colHeader}>
-          <span style={S.colTitle}>PRODUCTOS</span>
-          {loadingArticulos && <span style={{color:'var(--accent-text)',fontSize:12}}>●</span>}
-        </div>
         <div style={S.searchWrap}>
           <span style={S.searchIcon}>⌕</span>
           <input style={S.searchInput} value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar nombre o SKU..." disabled={loadingArticulos} />
@@ -727,9 +740,14 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             </svg>
           </button>
         </div>
+        {!busqueda && !loadingArticulos && (
+          <div style={S.tipos} className="sin-barra" role="group" aria-label="Tipo de producto">
+            {['Todos', ...TIPOS_VENTA.map(t => t[0]), 'Otros'].map(t => <button key={t} aria-pressed={tipo === t} style={{ ...S.tipoBtn, ...(tipo === t ? S.metodoBtnActive : {}) }} onClick={() => setTipo(t)}>{t}</button>)}
+          </div>
+        )}
         {modoPartido && botonesRapidos.length > 0 && !busqueda && (
           <div style={S.rapidosWrap}>
-            <div style={S.rapidosTitulo}>⚡ MÁS VENDIDOS</div>
+            <div style={S.rapidosTitulo}>⚡ Más vendidos</div>
             <div style={{...S.rapidosGrid, gridTemplateColumns: `repeat(${isMobile ? 3 : 4}, minmax(0, 1fr))`}}>
               {botonesRapidos.map(art => {
                 const enCarrito = carrito.find(i => i.id === art.id)?.cantidad || 0
@@ -745,36 +763,23 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             </div>
           </div>
         )}
-        <div style={isMobile ? S.scrollListMobile : S.scrollList}>
+        <div style={{ ...(isMobile ? S.grillaMobile : S.grilla) }}>
+          {loadingArticulos && Array.from({ length: 9 }, (_, i) => <span key={i} style={S.tarjeta} aria-hidden="true"><span className="hueso" style={{ aspectRatio:'1 / 1', width:'100%' }} /><span className="hueso" style={{ height:22, width:'60%', marginTop:6 }} /></span>)}
           {articulosFiltrados.map(art => {
             const stock = tallesDe[art.id]?.length ? tallesDe[art.id].reduce((t, v) => t + (Number(stockMap[v.id]) || 0), 0) : stockMap[art.id]   // modelo por talle: suma de sus talles
             const promo = ((promoVigente || ALFAJORES_PROMO.has(art.id)) ? badgePromo(art.id, cantLlavCarrito) : null) || promoDeArticulo[art.id] || null
             return (
-              <button key={art.id} style={isMobile ? S.artRowMobile : S.artRow} onClick={() => tocarArticulo(art)}>
-                {art.foto
-                  ? <img src={urlLiviana(art.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e => e.target.style.display='none'} />
-                  : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>
-                }
-                <div style={S.artInfo}>
-                  <div style={isMobile ? S.artNombreMobile : S.artNombre}>{art.nombre}</div>
-                  <div style={{display:'flex', alignItems:'center', gap:6, flexWrap:'wrap'}}>
-                    <div style={S.artSku}>{art.id}</div>
-                    {tallesDe[art.id]?.length > 0 && (
-                      <span style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:12, color:'#60a5fa', background:'rgba(96,165,250,0.12)', borderRadius:4, padding:'1px 6px' }}>talles {tallesDe[art.id].map(v => v.id.split('-').pop()).join(' · ')}</span>
-                    )}
-                    {stock !== undefined && !tallesDe[art.id]?.length && (
-                      <span style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13,
-                        color: stock <= 0 ? '#ef4444' : stock <= 3 ? '#f59e0b' : '#22c55e',
-                        background: stock <= 0 ? 'rgba(239,68,68,0.1)' : stock <= 3 ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
-                        borderRadius:4, padding:'1px 6px' }}>stock: {stock}</span>
-                    )}
-                    {promo && (
-                      <span style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:12,
-                        color:'#f59e0b', background:'rgba(245,158,11,0.15)', borderRadius:4, padding:'1px 6px' }}>{promo}</span>
-                    )}
-                  </div>
-                </div>
-                <div style={S.artPrecio}>${art.precioUnitario.toLocaleString('es-AR')}</div>
+              <button key={art.id} className="tarjeta" style={S.tarjeta} onClick={() => tocarArticulo(art)}>
+                <span style={S.tarjetaFoto}>
+                  <span aria-hidden="true">🏷</span>
+                  {art.foto && <img src={urlLiviana(art.foto, 300)} alt="" loading="lazy" style={S.tarjetaImg} onError={e => e.target.style.display='none'} />}
+                </span>
+                <span style={{ ...S.tarjetaPrecio, fontSize: isMobile ? 22 : 26 }}>${art.precioUnitario.toLocaleString('es-AR')}</span>
+                <span style={{ ...S.tarjetaNombre, fontSize: isMobile ? 14 : 16 }}>{art.nombre}</span>
+                {tallesDe[art.id]?.length > 0
+                  ? <span style={S.tarjetaSub}>Talles {tallesDe[art.id].map(v => v.id.split('-').pop()).join(', ')}</span>
+                  : stock !== undefined && <span style={{ ...S.tarjetaSub, ...(stock <= 3 ? { color:'var(--mal)', fontWeight:600 } : {}) }}>{stock <= 0 ? 'Sin stock' : stock === 1 ? 'Queda 1' : `Quedan ${stock}`}</span>}
+                {promo && <span style={{ ...S.tarjetaSub, color:'var(--text)', fontWeight:600 }}>{promo}</span>}
               </button>
             )
           })}
@@ -783,16 +788,16 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       </div>
 
       {/* CARRITO */}
-      <div style={isMobile ? S.blockMobile : S.col}>
+      <div style={{ ...(isMobile ? S.blockMobile : S.col), background:'var(--surface)' }}>
         <div style={S.colHeader}>
-          <span style={S.colTitle}>{modoCambio ? '🔄 CAMBIO' : 'DETALLE ÚLTIMA VENTA'}</span>
-          {carrito.length > 0 && <span style={S.badge}>{carrito.reduce((s,i)=>s+i.cantidad,0)}</span>}
+          <span style={S.colTitle}>{modoCambio ? 'Es un cambio' : 'Carrito'}</span>
+          {carrito.length > 0 && <span style={S.badge}>{carrito.reduce((s,i)=>s+i.cantidad,0) === 1 ? '1 producto' : `${carrito.reduce((s,i)=>s+i.cantidad,0)} productos`}</span>}
           {!modoPartido && <button style={{...S.cambioBtn, ...(modoCambio ? S.cambioBtnActivo : {})}} onClick={() => activarCambio(!modoCambio)} aria-pressed={modoCambio}>
-            {modoCambio ? '✕ Salir de cambio' : '🔄 Cambio'}
+            {modoCambio ? 'Salir de cambio' : 'Es un cambio'}
           </button>}
           {esAdmin && !modoPartido && (
             <button style={{...S.cambioBtn, marginLeft: 0, ...(fechaOtra ? S.fechaBtnActivo : {})}} onClick={() => setFechaOtra(f => f ? null : { dia: hoyInput(), hora: horaAhora() })} aria-pressed={!!fechaOtra} title="Fecha de la venta (para cargar una venta de otro día)">
-              📅 {fechaOtra ? '✕ Volver a hoy' : 'Hoy'}
+              {fechaOtra ? 'Volver a hoy' : 'Otro día'}
             </button>
           )}
         </div>
@@ -814,10 +819,10 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
         <div style={isMobile ? S.scrollListMobile : S.scrollList}>
           {modoCambio && (
             <>
-              <div style={{...S.seccionCambio, color:'#ef4444'}}>↩ DEVUELVE (precio actual)</div>
+              <div style={{...S.seccionCambio, color:'var(--mal)'}}>↩ DEVUELVE (precio actual)</div>
               {devueltos.length === 0 && <div style={S.cambioVacio}>Tocá o escaneá lo que trae el cliente.</div>}
               {devueltos.map((item, idx) => (
-                <div key={'d' + item.id} style={{...(isMobile ? S.artRowMobile : S.cartItem), background:'rgba(239,68,68,0.07)'}}>
+                <div key={'d' + item.id} style={{...(isMobile ? S.artRowMobile : S.cartItem), background:'color-mix(in srgb, var(--mal) 7%, transparent)'}}>
                   {item.foto
                     ? <img src={urlLiviana(item.foto, 300)} alt="" style={isMobile ? S.thumbMobile : S.thumb} onError={e=>e.target.style.display='none'} />
                     : <div style={isMobile ? S.thumbPHMobile : S.thumbPH}>📦</div>}
@@ -831,15 +836,15 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                       <span style={S.qty}>{item.cantidad}</span>
                       <button style={S.qtyBtn} onClick={()=>cambiarDevuelto(idx,+1)}>+</button>
                     </div>
-                    <div style={{...S.cartTotal, color:'#ef4444'}}>−${(item.precioUnitario * item.cantidad).toLocaleString('es-AR')}</div>
+                    <div style={{...S.cartTotal, color:'var(--mal)'}}>−${(item.precioUnitario * item.cantidad).toLocaleString('es-AR')}</div>
                   </div>
                 </div>
               ))}
-              <div style={{...S.seccionCambio, color:'#22c55e'}}>🛍 SE LLEVA</div>
+              <div style={{...S.seccionCambio, color:'var(--success)'}}>🛍 Se lleva</div>
             </>
           )}
           {carrito.length === 0 ? (modoCambio ? <div style={S.cambioVacio}>Elegí “Se lleva” y agregá lo que se lleva.</div> :
-            <div style={S.emptyCarrito}><div style={{fontSize:48}}>🛒</div><div>El carrito está vacío</div></div>
+            <div style={S.emptyCarrito}><div>Tocá un producto o escaneá la etiqueta para empezar.</div></div>
           ) : carrito.map((item, idx) => {
             const precioEfectivo = precioEfectivoItem(item, totales)
             const tieneDesc = precioEfectivo < item.precioUnitario
@@ -854,7 +859,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                   <div style={S.artSku}>{item.id}{item.variante && <span style={S.varianteTag}> · {item.variante}</span>}</div>
                   <div style={{display:'flex', alignItems:'center', gap:6, marginTop:2}}>
                     {tieneDesc && <span style={{...S.artSku, textDecoration:'line-through', opacity:0.5}}>${item.precioUnitario.toLocaleString('es-AR')}</span>}
-                    <span style={{...S.artSku, color: tieneDesc ? '#22c55e' : 'var(--muted)'}}>${Math.round(precioEfectivo).toLocaleString('es-AR')} c/u</span>
+                    <span style={{...S.artSku, color: tieneDesc ? 'var(--success)' : 'var(--muted)'}}>${Math.round(precioEfectivo).toLocaleString('es-AR')} c/u</span>
                   </div>
                 </div>
                 <div style={S.cartRight}>
@@ -863,7 +868,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                     <span style={S.qty}>{item.cantidad}</span>
                     <button style={S.qtyBtn} onClick={()=>cambiarCantidad(idx,+1)}>+</button>
                   </div>
-                  <div style={{...S.cartTotal, color: tieneDesc ? '#22c55e' : 'var(--accent)'}}>
+                  <div style={{...S.cartTotal, color: tieneDesc ? 'var(--success)' : 'var(--accent)'}}>
                     ${(precioEfectivo * item.cantidad).toLocaleString('es-AR')}
                   </div>
                   <button style={S.removeBtn} onClick={()=>quitarDelCarrito(idx)}>✕</button>
@@ -927,109 +932,107 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
       {eligiendoRegalo && <ElegirRegalo articulos={articulos} stockMap={stockMap} onElegir={agregarRegalo} onCerrar={() => setEligiendoRegalo(false)} />}
 
       {/* TOTAL */}
-      <div style={{...(isMobile ? S.blockMobile : S.col), borderRight:'none'}}>
-        <div style={S.colHeader}><span style={S.colTitle}>TOTAL VENTA</span></div>
-        <div style={S.totalPanel}>
+      <div style={{ ...(isMobile ? { display:'contents' } : S.col), background:'var(--surface)', borderLeft:'1px solid var(--border)' }}>
+        <div style={{ ...S.colHeader, ...(isMobile ? { background:'var(--surface)' } : {}) }}><span style={S.colTitle}>Total</span></div>
+        <div style={{ ...S.totalPanel, ...(isMobile ? { flex:'none', background:'var(--surface)' } : {}) }} className="panel-total">
           {modoCambio ? (
             <>
-              <div style={{...S.totalNeto, ...(aCobrar < 0 ? { color:'#f59e0b' } : {})}}>${Math.round(Math.abs(aCobrar)).toLocaleString('es-AR')}</div>
-              <div style={S.totalNetoLabel}>{aCobrar < 0 ? 'SALDO A FAVOR DEL CLIENTE' : cobraAlgo ? 'DIFERENCIA A COBRAR' : 'SIN DIFERENCIA'}</div>
+              <div style={{...S.totalNeto, ...(aCobrar < 0 ? { color:'var(--aviso)' } : {})}}>${Math.round(Math.abs(aCobrar)).toLocaleString('es-AR')}</div>
+              <div style={S.totalNetoLabel}>{aCobrar < 0 ? 'Saldo a favor del cliente' : cobraAlgo ? 'Diferencia a cobrar' : 'Sin diferencia'}</div>
               <div style={S.totalBrutoRow}>
                 <span style={{fontFamily:'Barlow,sans-serif',fontSize:16,color:'var(--muted)'}}>Se lleva</span>
                 <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:18,color:'var(--text)'}}>${Math.round(totalFinal).toLocaleString('es-AR')}</span>
               </div>
               <div style={S.totalBrutoRow}>
                 <span style={{fontFamily:'Barlow,sans-serif',fontSize:16,color:'var(--muted)'}}>Devuelve</span>
-                <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:18,color:'#ef4444'}}>−${Math.round(totalDevuelto).toLocaleString('es-AR')}</span>
+                <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:18,color:'var(--mal)'}}>−${Math.round(totalDevuelto).toLocaleString('es-AR')}</span>
               </div>
               {aCobrar < 0 && carrito.length + devueltos.length > 0 && (
                 <div style={S.saldoAviso}>El saldo a favor no se devuelve. Decile al cliente que todavía tiene <b>${Math.round(-aCobrar).toLocaleString('es-AR')}</b> y que tiene que completarlo llevando algo más ahora.</div>
               )}
-              <div style={{...S.totalNetoLabel, marginTop:8}}>LO QUE SE LLEVA</div>
+              <div style={{...S.totalNetoLabel, marginTop:8}}>Lo que se lleva</div>
             </>
           ) : (
             <>
-              <div style={S.totalNeto}>${Math.round(totalFinal).toLocaleString('es-AR')}</div>
-              <div style={S.totalNetoLabel}>TOTAL NETO</div>
+              <div key={Math.round(totalFinal)} className="cambia" style={S.totalNeto}>${Math.round(totalFinal).toLocaleString('es-AR')}</div>
             </>
           )}
 
-          <div style={S.totalBrutoRow}>
-            <span style={{fontFamily:'Barlow,sans-serif',fontSize:16,color:'var(--muted)'}}>TOTAL BRUTO</span>
+          {Math.round(totales.totalBruto) !== Math.round(totalFinal) && <div style={S.totalBrutoRow}>
+            <span style={{fontFamily:'Barlow,sans-serif',fontSize:16,color:'var(--muted)'}}>Sin descuentos</span>
             <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:18,color:'var(--text)'}}>${totales.totalBruto.toLocaleString('es-AR')}</span>
-          </div>
+          </div>}
           {totales.descuentoImanes > 0 && (
             <div style={S.totalBrutoRow}>
-              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'#22c55e'}}>🧲 Descuento imanes</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${totales.descuentoImanes.toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--success)'}}>🧲 Descuento imanes</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--success)'}}>−${totales.descuentoImanes.toLocaleString('es-AR')}</span>
             </div>
           )}
           {totales.descuentoPromo > 0 && (
             <div style={S.totalBrutoRow}>
-              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'#f59e0b'}}>🏷️ Descuento promos</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#f59e0b'}}>−${Math.round(totales.descuentoPromo).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--aviso)'}}>🏷️ Descuento promos</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--aviso)'}}>−${Math.round(totales.descuentoPromo).toLocaleString('es-AR')}</span>
             </div>
           )}
           {totales.promosCfg.aplicadas.map(a => (
             <div key={a.id} style={S.totalBrutoRow}>
-              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'#f59e0b'}}>🏷️ {a.nombre}{a.veces > 1 ? ` ×${a.veces}` : ''}</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#f59e0b'}}>−${Math.round(a.descuento).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--aviso)'}}>🏷️ {a.nombre}{a.veces > 1 ? ` ×${a.veces}` : ''}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--aviso)'}}>−${Math.round(a.descuento).toLocaleString('es-AR')}</span>
             </div>
           ))}
           {totales.descuentoAlfajores > 0 && (
             <div style={S.totalBrutoRow}>
-              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'#f59e0b'}}>🥮 Descuento alfajores</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#f59e0b'}}>−${Math.round(totales.descuentoAlfajores).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--aviso)'}}>🥮 Descuento alfajores</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--aviso)'}}>−${Math.round(totales.descuentoAlfajores).toLocaleString('es-AR')}</span>
             </div>
           )}
           {totales.promoXXXL.totalMarcadas > 0 && (
             <div style={S.totalBrutoRow}>
-              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'#f59e0b'}}>
+              <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--aviso)'}}>
                 👕 2x1 remeras XXXL{totales.promoXXXL.unidadesEnPromo > 0 ? ` (${totales.promoXXXL.unidadesEnPromo} u.)` : ''}
                 {totales.promoXXXL.sueltas > 0 && (
-                  <span style={{display:'block',fontSize:12,color:'var(--muted)'}}>
+                  <span style={{display:'block',fontSize:13,color:'var(--muted)'}}>
                     {promoXXXLEstado && !promoXXXLEstado.activa
                       ? (promoXXXLEstado.vencida ? 'Promo terminada el 31/12' : 'Promo agotada')
                       : totales.promoXXXL.sueltas === 1 ? '1 XXXL sin par: va a precio de lista' : `${totales.promoXXXL.sueltas} XXXL sin promo disponible`}
                   </span>
                 )}
               </span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#f59e0b'}}>−${Math.round(totales.descuentoXXXL).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--aviso)'}}>−${Math.round(totales.descuentoXXXL).toLocaleString('es-AR')}</span>
             </div>
           )}
           {descAplicado > 0 && (
             <div style={S.totalBrutoRow}>
               <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:socio?'var(--accent)':'var(--muted)'}}>{`⭐ Descuento socio ${DTO_SOCIO}%`}{notaBaseDescuentos}</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${Math.round(totales.descCarritoMonto).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--success)'}}>−${Math.round(totales.descCarritoMonto).toLocaleString('es-AR')}</span>
             </div>
           )}
           {montoExc > 0 && (
             <div style={S.totalBrutoRow}>
               <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--muted)'}}>Descuento{dtoExc.tipo === '%' ? ` ${dtoExc.valor}%` : ''}</span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${montoExc.toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--success)'}}>−${montoExc.toLocaleString('es-AR')}</span>
             </div>
           )}
           {redondeoCalc.aplica && Math.round(redondeoCalc.redondeo) > 0 && (
             <div style={S.totalBrutoRow}>
               <span style={{fontFamily:'Barlow,sans-serif',fontSize:14,color:'var(--accent-text)'}}>
                 🪙 Redondeo
-                <span style={{display:'block',fontSize:12,color:'var(--muted)'}}>${Math.round(redondeoCalc.antesRedondeo).toLocaleString('es-AR')} → ${Math.round(redondeoCalc.total).toLocaleString('es-AR')}</span>
+                <span style={{display:'block',fontSize:13,color:'var(--muted)'}}>${Math.round(redondeoCalc.antesRedondeo).toLocaleString('es-AR')} → ${Math.round(redondeoCalc.total).toLocaleString('es-AR')}</span>
               </span>
-              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'#22c55e'}}>−${Math.round(redondeoCalc.redondeo).toLocaleString('es-AR')}</span>
+              <span style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:15,color:'var(--success)'}}>−${Math.round(redondeoCalc.redondeo).toLocaleString('es-AR')}</span>
             </div>
           )}
 
-          <div style={S.divider}/>
 
           {cobraAlgo && (<>
-          <div style={S.fieldLabel}>{modoCambio ? 'MEDIO DE PAGO DE LA DIFERENCIA' : 'MÉTODO DE PAGO'}</div>
+          <div style={S.fieldLabel}>{modoCambio ? 'Con qué paga la diferencia' : 'Con qué paga'}</div>
           <div style={S.metodosGrid}>
             {METODOS_PAGO.map(m => (
               <button key={m.valor} style={{...S.metodoBtn,...(metodoPago===m.valor?S.metodoBtnActive:{})}} onClick={()=>elegirMetodo1(m.valor)}>
-                <span style={S.metodoBtnIcon}>{m.icon}</span>
                 <span style={S.metodoBtnLabel}>{m.label}</span>
               </button>
             ))}
+            <button style={{ ...S.metodoBtn, ...S.metodoBtnLabel, ...(dividido ? S.metodoBtnActive : {}) }} onClick={() => cambiarDividido(!dividido)} aria-pressed={dividido}>{dividido ? 'Un solo medio' : 'Dos medios'}</button>
           </div>
 
           {divisaActual && (
@@ -1042,24 +1045,21 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
             </>
           )}
 
-          <button style={{...S.dividirBtn, ...(dividido ? S.dividirBtnActivo : {})}} onClick={() => cambiarDividido(!dividido)} aria-pressed={dividido}>
-            {dividido ? '✕ Cobrar con un solo medio' : '➗ Cobrar con 2 medios de pago'}
-          </button>
+
 
           {dividido && (
             <>
-              <div style={S.fieldLabel}>COBRADO CON {labelMetodo(metodoPago).toUpperCase()} (EN PESOS)</div>
+              <div style={S.fieldLabel}>Cobrado con {labelMetodo(metodoPago).toLowerCase()}, en pesos</div>
               <div style={S.divisaInputWrap}>
                 <span style={S.divisaSimbolo}>$</span>
                 <input type="text" inputMode="numeric" placeholder="0" aria-label="Monto del primer medio de pago"
                   value={monto1} onChange={e => { const d = e.target.value.replace(/[^\d]/g, ''); setMonto1(d ? Number(d).toLocaleString('es-AR') : '') }} style={S.divisaInput} />
               </div>
-              <div style={S.fieldLabel}>SEGUNDO MEDIO DE PAGO</div>
+              <div style={S.fieldLabel}>Segundo medio de pago</div>
               <div style={S.metodosGrid}>
                 {METODOS_PAGO.filter(m => m.valor !== metodoPago).map(m => (
                   <button key={m.valor} style={{...S.metodoBtn,...(metodo2===m.valor?S.metodoBtnActive:{})}} onClick={()=>{ setMetodo2(m.valor); if (!DIVISA_INFO[m.valor]) setMontoDivisa2('') }} aria-label={`Segundo medio: ${m.label}`}>
-                    <span style={S.metodoBtnIcon}>{m.icon}</span>
-                    <span style={S.metodoBtnLabel}>{m.label}</span>
+                        <span style={S.metodoBtnLabel}>{m.label}</span>
                   </button>
                 ))}
               </div>
@@ -1073,7 +1073,7 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
                 </>
               )}
               <div style={S.resumenDividido}>
-                {errorDividido && monto1Num > 0 && resto2 <= 0 ? <span style={{color:'#ef4444'}}>{errorDividido}</span> : (
+                {errorDividido && monto1Num > 0 && resto2 <= 0 ? <span style={{color:'var(--mal)'}}>{errorDividido}</span> : (
                   <>
                     <span>{labelMetodo(metodoPago)}: <b>${monto1Num.toLocaleString('es-AR')}</b></span>
                     <span>{metodo2 ? labelMetodo(metodo2) : 'Segundo medio'}: <b>${Math.max(0, resto2).toLocaleString('es-AR')}</b></span>
@@ -1086,33 +1086,24 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
           {/* Posnet: lo elige el vendedor. Viene marcado el que corresponde por regla y, si elige
               el otro, aparece un aviso (no bloquea). Con 2 medios, uno por medio. */}
           {usaPosnet && carrito.length > 0 && posnetsPorMedio.map(x => (
-            <div key={x.metodo} style={{ marginTop: 8 }}>
-              <div style={S.posnetTit}>POSNET{posnetsPorMedio.length > 1 ? ` · ${labelMetodo(x.metodo)}` : ''}</div>
-              <div style={S.posnetGrid} role="radiogroup" aria-label={`Posnet para ${labelMetodo(x.metodo)}`}>
+            <div key={x.metodo} style={{ marginTop: 4 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+              <span style={S.posnetTit}>Posnet{posnetsPorMedio.length > 1 ? ` · ${labelMetodo(x.metodo)}` : ''}</span>
+              <div style={{ ...S.posnetGrid, flex:1 }} role="radiogroup" aria-label={`Posnet para ${labelMetodo(x.metodo)}`}>
                 {['AMARILLO', 'BLANCO'].map(op => (
                   <button key={op} role="radio" aria-checked={x.posnet === op}
-                    style={{ ...S.posnetBtn, ...(x.posnet === op ? (op === 'AMARILLO' ? S.posnetAmarilloActivo : S.posnetBlancoActivo) : {}) }}
+                    style={{ ...S.posnetBtn, ...(x.posnet === op ? S.metodoBtnActive : {}) }}
                     onClick={() => setPosnetElegido(p => ({ ...p, [x.metodo]: op }))}>
-                    {op === 'AMARILLO' ? 'AMARILLO' : 'BLANCO'}
-                    <span style={S.posnetSub}>{op === 'AMARILLO' ? 'Mercado Pago' : 'Payway'}</span>
+                    <span style={{ display:'flex', alignItems:'center', gap:8 }}><span aria-hidden="true" style={{ width:14, height:14, borderRadius:'50%', background: op === 'AMARILLO' ? '#F5C800' : '#FFFFFF', boxShadow:'0 0 0 1.5px var(--barra)' }} />{op === 'AMARILLO' ? 'Amarillo' : 'Blanco'}</span>
+                    <span style={{ ...S.posnetSub, lineHeight:1.1 }}>{op === 'AMARILLO' ? 'Mercado Pago' : 'Payway'}</span>
                   </button>
                 ))}
+              </div>
               </div>
               {avisoPosnet(x) && <div style={S.posnetAvisoFuerte} role="alert">⚠ {avisoPosnet(x)}</div>}
             </div>
           ))}
           </>)}
-
-          <div style={S.fieldLabel}>EMPLEADO</div>
-          <div style={S.metodosGrid}>
-            {empleadoFijo
-              ? <div style={{...S.empleadoBtn,...S.metodoBtnActive,gridColumn:'span 4'}}>{empleadoFijo}</div>
-              : usuarios.filter(u=>u.nombre!=='Tablet').map(u => (
-                  <button key={u.id} style={{...S.empleadoBtn,...(empleado===u.nombre?S.metodoBtnActive:{})}} onClick={()=>setEmpleado(u.nombre)}>{u.nombre}</button>
-                ))
-            }
-            {!empleadoFijo && usuarios.length===0 && <span style={{color:'var(--muted)',fontSize:13}}>Sin usuarios</span>}
-          </div>
 
           {/* Descuentos: chips chicos y de bajo contraste, para que no llamen la atención del cliente */}
           <div style={S.dtoDiscretoRow}>
@@ -1146,21 +1137,30 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
               onCerrar={() => setModalExc(null)} />
           )}
 
-          <div style={S.divider}/>
 
-          <button style={{...S.cerrarBtn,opacity:(saving||carrito.length===0||errorDividido||errorCambio)?0.5:1}} onClick={() => cerrarVenta()} disabled={saving||carrito.length===0}>
-            {saving?'Guardando...':modoCambio ? (errorCambio && aCobrar < 0 ? 'FALTA COMPLETAR EL SALDO' : `CERRAR CAMBIO · $${Math.round(Math.max(0, aCobrar)).toLocaleString('es-AR')}`) : `CERRAR VENTA · $${Math.round(totalFinal).toLocaleString('es-AR')}`}
-          </button>
+
           <button style={{...S.reiniciarBtn,opacity:carrito.length===0?0.4:1}} onClick={()=>setConfirmarReinicio(true)} disabled={carrito.length===0}>
-            REINICIAR CARRITO
+            Vaciar el carrito
           </button>
         </div>
+        {/* Quién vende: siempre a la vista, pegado a "Cerrar venta", para confirmarlo antes de tocar */}
+        <div style={{ ...S.vende, ...(isMobile ? { position:'sticky', bottom:68, zIndex:5 } : {}) }} role="group" aria-label="Quién vende">
+          <span style={S.vendeTxt}>Vende</span>
+          {empleadoFijo ? <b style={{ fontWeight:600, fontSize:17 }}>{empleadoFijo}</b> : usuarios.filter(u => u.nombre !== 'Tablet').map(u => (
+            <button key={u.id} aria-pressed={empleado === u.nombre} style={{ ...S.empleadoBtn, flex:1, minWidth:0, ...(empleado === u.nombre ? S.metodoBtnActive : {}) }}
+              onClick={() => { setEmpleado(u.nombre); try { localStorage.setItem(CLAVE_VENDEDOR, u.nombre) } catch {} }}>{u.nombre}</button>
+          ))}
+        </div>
+        <button style={{ ...S.cerrarBtn, ...(isMobile ? { position:'sticky', bottom:0, zIndex:5, minHeight:68, fontSize:28 } : {}), ...((saving||carrito.length===0||faltaMetodo||errorDividido||errorCambio) ? { color:'color-mix(in srgb, var(--on-accent) 62%, transparent)' } : {}) }} onClick={() => cerrarVenta()} disabled={saving||carrito.length===0}>
+          <span>{saving ? 'Guardando…' : modoCambio ? (errorCambio && aCobrar < 0 ? 'Falta completar el saldo' : 'Cerrar cambio') : faltaMetodo ? 'Elegí con qué paga' : 'Cerrar venta'}</span>
+          <span>{saving ? '' : `$${Math.round(modoCambio ? Math.max(0, aCobrar) : totalFinal).toLocaleString('es-AR')}`}</span>
+        </button>
       </div>
 
       {confirmarReinicio && (
         <div style={S.overlay} onClick={()=>setConfirmarReinicio(false)}>
           <div style={S.confirmBox} onClick={e=>e.stopPropagation()}>
-            <div style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:800,fontSize:24,color:'var(--text)',marginBottom:10}}>¿Reiniciar carrito?</div>
+            <div style={{fontFamily:'Barlow Condensed,sans-serif',fontWeight:700,fontSize:24,color:'var(--text)',marginBottom:10}}>¿Reiniciar carrito?</div>
             <div style={{fontFamily:'Barlow,sans-serif',fontSize:16,color:'var(--muted)',marginBottom:24}}>Se van a borrar {carrito.length} producto{carrito.length!==1?'s':''}.</div>
             <div style={{display:'flex',gap:10}}>
               <button style={S.confirmCancel} onClick={()=>setConfirmarReinicio(false)}>Cancelar</button>
@@ -1180,120 +1180,131 @@ export default function NuevaVenta({ promos = [], articulos, loadingArticulos, o
 }
 
 const S = {
-  varianteBtn: { margin:'4px 0', padding:'8px 12px', borderRadius:8, border:'1.5px dashed var(--accent)', background:'none', color:'var(--accent-text)', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:16, cursor:'pointer' },
+  tipos: { display:'flex', gap:8, overflowX:'auto', padding:'0 20px 14px', flexShrink:0 },
+  tipoBtn: { flexShrink:0, minHeight:44, padding:'0 14px', background:'var(--surface2)', border:'none', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer' },
+  vende: { display:'flex', alignItems:'center', gap:8, flexShrink:0, padding:'10px 20px', background:'var(--surface)', borderTop:'1px solid var(--border)' },
+  vendeTxt: { color:'var(--muted)', fontSize:16, marginRight:4 },
+  grilla: { flex:1, overflowY:'auto', padding:'0 20px 20px', display:'grid', gridTemplateColumns:'repeat(3, minmax(0, 1fr))', columnGap:14, rowGap:18, alignContent:'start' },
+  grillaMobile: { maxHeight:'46dvh', overflowY:'auto', padding:'0 20px 12px', display:'grid', gridTemplateColumns:'repeat(3, minmax(0, 1fr))', columnGap:10, rowGap:16, alignContent:'start' },
+  tarjeta: { display:'flex', flexDirection:'column', gap:3, minWidth:0, padding:0, background:'none', border:'none', color:'var(--text)', textAlign:'left', cursor:'pointer', fontFamily:'Barlow, sans-serif' },
+  tarjetaFoto: { position:'relative', width:'100%', aspectRatio:'1 / 1', borderRadius:6, overflow:'hidden', background:'var(--surface2)', color:'var(--info)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:30 },
+  tarjetaImg: { position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' },
+  tarjetaPrecio: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, lineHeight:1.1, marginTop:6 },
+  tarjetaNombre: { fontWeight:500, lineHeight:1.25, overflowWrap:'anywhere' },
+  tarjetaSub: { fontSize:14, color:'var(--muted)' },
+  varianteBtn: { margin:'4px 0', padding:'8px 12px', borderRadius:6, border:'1px dashed var(--accent)', background:'none', color:'var(--accent-text)', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:16, cursor:'pointer' },
   varianteTag: { color:'var(--accent-text)', fontWeight:700 },
   regaloBtn: { margin:'6px 3px', padding:'9px 12px', border:'none', background:'none', color:'var(--muted)', opacity:0.55, fontFamily:'Barlow, sans-serif', fontSize:19.5, cursor:'pointer' },
-  rapidosWrap: { padding:'8px 10px 10px', borderBottom:'1px solid var(--border)', background:'rgba(249,115,22,0.07)', flexShrink:0 },
-  rapidosTitulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:13, letterSpacing:1.5, color:'#f97316', marginBottom:6 },
+  rapidosWrap: { padding:'0 20px 12px', flexShrink:0 },
+  rapidosTitulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--aviso)', marginBottom:6 },
   rapidosGrid: { display:'grid', gap:6 },
-  rapidoBtn: { position:'relative', display:'flex', flexDirection:'column', alignItems:'center', gap:2, padding:'6px 4px', minHeight:96, background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:10, cursor:'pointer', color:'var(--text)' },
+  rapidoBtn: { position:'relative', display:'flex', flexDirection:'column', alignItems:'center', gap:2, padding:'6px 4px', minHeight:96, background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, cursor:'pointer', color:'var(--text)' },
   rapidoBtnActivo: { borderColor:'var(--accent)' },
   rapidoFoto: { width:44, height:44, objectFit:'contain', borderRadius:6 },
   rapidoFotoPH: { width:44, height:44, display:'flex', alignItems:'center', justifyContent:'center', fontSize:24 },
-  rapidoNombre: { fontFamily:'Barlow, sans-serif', fontSize:12, lineHeight:1.15, textAlign:'center', overflowWrap:'anywhere', maxWidth:'100%', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' },
+  rapidoNombre: { fontFamily:'Barlow, sans-serif', fontSize:13, lineHeight:1.15, textAlign:'center', overflowWrap:'anywhere', maxWidth:'100%', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' },
   rapidoPrecio: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, color:'var(--accent-text)' },
-  rapidoCant: { position:'absolute', top:-7, right:-7, boxShadow:'0 0 0 2px var(--bg)', minWidth:22, height:22, borderRadius:11, background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:14, display:'flex', alignItems:'center', justifyContent:'center' },
-  layout: { display:'grid', gridTemplateColumns:'1fr 1fr 1fr', height:'100%', width:'100%', overflow:'hidden', position:'relative' },
+  rapidoCant: { position:'absolute', top:-7, right:-7, boxShadow:'0 0 0 2px var(--bg)', minWidth:22, height:22, borderRadius:6, background:'var(--accent)', color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, display:'flex', alignItems:'center', justifyContent:'center' },
+  layout: { display:'grid', gridTemplateColumns:'minmax(0, 1.4fr) minmax(300px, .95fr) minmax(320px, 1fr)', height:'100%', width:'100%', overflow:'hidden', position:'relative' },
   layoutMobile: { display:'flex', flexDirection:'column', height:'100%', width:'100%', overflowY:'auto', position:'relative' },
-  blockMobile: { display:'flex', flexDirection:'column', borderBottom:'2px solid var(--border)', flexShrink:0 },
-  toast: { position:'fixed', top:16, left:'50%', transform:'translateX(-50%)', zIndex:300, padding:'12px 28px', borderRadius:10, fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:18, whiteSpace:'nowrap', boxShadow:'0 4px 20px rgba(0,0,0,0.5)' },
-  toastSuccess: { background:'#22c55e', color:'#000' },
-  toastError: { background:'#ef4444', color:'#fff' },
-  col: { display:'flex', flexDirection:'column', borderRight:'2px solid var(--border)', overflow:'hidden' },
-  colHeader: { display:'flex', alignItems:'center', gap:8, padding:'12px 16px 10px', borderBottom:'2px solid var(--accent)', background:'var(--surface2)', flexShrink:0 },
-  colTitle: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:16, color:'var(--accent-text)', textTransform:'uppercase', letterSpacing:2 },
-  badge: { background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:14, borderRadius:20, padding:'2px 10px' },
-  searchWrap: { display:'flex', alignItems:'stretch', margin:'10px 12px 4px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, padding:'0 0 0 12px', flexShrink:0 },
-  searchIcon: { fontSize:20, color:'var(--muted)', display:'flex', alignItems:'center' },
-  searchInput: { flex:1, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow,sans-serif', fontSize:16, padding:'10px 6px' },
+  blockMobile: { display:'flex', flexDirection:'column', flexShrink:0 },
+  toast: { position:'fixed', top:16, left:'50%', transform:'translateX(-50%)', zIndex:300, padding:'12px 28px', borderRadius:6, fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:18, whiteSpace:'nowrap', boxShadow:'0 4px 20px rgba(0,0,0,0.5)' },
+  toastSuccess: { background:'var(--success)', color:'var(--on-accent)' },
+  toastError: { background:'var(--mal)', color:'var(--on-accent)' },
+  col: { display:'flex', flexDirection:'column', minWidth:0, overflow:'hidden' },
+  colHeader: { display:'flex', alignItems:'center', gap:14, minHeight:52, padding:'4px 20px 0', flexShrink:0 },
+  colTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--text)' },
+  badge: { fontFamily:'Barlow, sans-serif', color:'var(--muted)', fontWeight:500, fontSize:16 },
+  searchWrap: { display:'flex', alignItems:'stretch', minHeight:52, margin:'4px 20px 14px', background:'var(--campo)', borderRadius:6, padding:'0 0 0 16px', flexShrink:0 },
+  searchIcon: { fontSize:22, color:'var(--muted)', display:'flex', alignItems:'center' },
+  searchInput: { flex:1, minWidth:0, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:17, padding:'10px 12px' },
   clearBtn: { background:'none', border:'none', color:'var(--muted)', cursor:'pointer', fontSize:16, padding:'0 10px', display:'flex', alignItems:'center' },
-  scanBtn: { background:'none', border:'none', borderLeft:'1.5px solid var(--border)', color:'var(--accent-text)', cursor:'pointer', padding:'0 14px', display:'flex', alignItems:'center', justifyContent:'center' },
+  scanBtn: { background:'none', border:'none', color:'var(--text)', cursor:'pointer', padding:'0 16px', display:'flex', alignItems:'center', justifyContent:'center' },
   scrollList: { flex:1, overflowY:'auto' },
   scrollListMobile: { maxHeight:280, overflowY:'auto' },
   artRow: { width:'100%', display:'flex', alignItems:'center', gap:12, padding:'10px 14px', background:'none', border:'none', borderBottom:'1px solid var(--border)', cursor:'pointer', color:'var(--text)', textAlign:'left' },
-  artRowMobile: { width:'100%', display:'flex', alignItems:'center', gap:10, padding:'8px 12px', background:'none', border:'none', borderBottom:'1px solid var(--border)', cursor:'pointer', color:'var(--text)', textAlign:'left' },
-  thumb: { width:88, height:88, objectFit:'cover', borderRadius:8, flexShrink:0, border:'1px solid var(--border)' },
-  thumbMobile: { width:52, height:52, objectFit:'cover', borderRadius:6, flexShrink:0, border:'1px solid var(--border)' },
-  thumbPH: { width:88, height:88, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface2)', borderRadius:8, fontSize:32, flexShrink:0, border:'1px solid var(--border)' },
-  thumbPHMobile: { width:52, height:52, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface2)', borderRadius:6, fontSize:22, flexShrink:0, border:'1px solid var(--border)' },
+  artRowMobile: { display:'flex', alignItems:'center', gap:12, padding:'12px 0', margin:'0 20px', borderTop:'1px solid var(--border)', color:'var(--text)', textAlign:'left' },
+  thumb: { width:72, height:72, objectFit:'cover', borderRadius:6, flexShrink:0 },
+  thumbMobile: { width:60, height:60, objectFit:'cover', borderRadius:6, flexShrink:0 },
+  thumbPH: { width:72, height:72, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface2)', color:'var(--info)', borderRadius:6, fontSize:26, flexShrink:0 },
+  thumbPHMobile: { width:60, height:60, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface2)', color:'var(--info)', borderRadius:6, fontSize:22, flexShrink:0 },
   artInfo: { flex:1, minWidth:0 },
   // El nombre completo, en varias líneas si hace falta (antes se cortaba con "…")
-  artNombre: { fontFamily:'Barlow,sans-serif', fontWeight:600, fontSize:20, lineHeight:1.2, color:'var(--text)', whiteSpace:'normal', overflowWrap:'anywhere' },
-  artNombreMobile: { fontFamily:'Barlow,sans-serif', fontWeight:600, fontSize:15, lineHeight:1.2, color:'var(--text)', whiteSpace:'normal', overflowWrap:'anywhere' },
-  artSku: { fontFamily:'Barlow Condensed,sans-serif', fontSize:17, color:'var(--muted)' },
-  artPrecio: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)', flexShrink:0 },
+  artNombre: { fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, lineHeight:1.25, color:'var(--text)', whiteSpace:'normal', overflowWrap:'anywhere' },
+  artNombreMobile: { fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, lineHeight:1.25, color:'var(--text)', whiteSpace:'normal', overflowWrap:'anywhere' },
+  artSku: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)' },
+  artPrecio: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:22, color:'var(--accent-text)', flexShrink:0 },
   emptyMsg: { padding:28, textAlign:'center', color:'var(--muted)', fontFamily:'Barlow,sans-serif', fontSize:16 },
-  emptyCarrito: { display:'flex', flexDirection:'column', alignItems:'center', gap:12, padding:40, color:'var(--muted)', fontFamily:'Barlow,sans-serif', fontSize:16 },
-  cartItem: { display:'flex', alignItems:'center', gap:12, padding:'10px 14px', borderBottom:'1px solid var(--border)' },
+  emptyCarrito: { padding:'16px 20px', color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:16, lineHeight:1.4 },
+  cartItem: { display:'flex', alignItems:'center', gap:14, padding:'14px 0', margin:'0 20px', borderTop:'1px solid var(--border)' },
   cartRight: { display:'flex', flexDirection:'column', alignItems:'flex-end', gap:6, flexShrink:0 },
-  qtyRow: { display:'flex', alignItems:'center', gap:6 },
-  qtyBtn: { width:32, height:32, background:'var(--border)', border:'none', borderRadius:6, color:'var(--text)', fontSize:20, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700 },
-  qty: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:20, minWidth:26, textAlign:'center', color:'var(--text)' },
-  cartTotal: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:18, color:'var(--accent-text)' },
-  removeBtn: { background:'none', border:'none', color:'var(--muted)', cursor:'pointer', fontSize:16, padding:'2px 6px' },
-  totalPanel: { flex:1, overflowY:'auto', padding:'16px', display:'flex', flexDirection:'column', gap:10 },
-  totalNeto: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:52, color:'var(--accent-text)', lineHeight:1 },
-  totalNetoLabel: { fontFamily:'Barlow Condensed,sans-serif', fontSize:14, color:'var(--muted)', letterSpacing:2, marginBottom:4 },
+  qtyRow: { display:'flex', alignItems:'center', background:'var(--surface2)', borderRadius:6 },
+  qtyBtn: { width:42, height:42, background:'none', border:'none', color:'var(--text)', fontSize:22, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:600 },
+  qty: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, minWidth:26, textAlign:'center', color:'var(--text)' },
+  cartTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:26, lineHeight:1, color:'var(--text)' },
+  removeBtn: { background:'none', border:'none', color:'var(--muted)', cursor:'pointer', fontSize:20, padding:'8px 0 8px 8px' },
+  totalPanel: { flex:1, overflowY:'auto', padding:'0 20px 16px', display:'flex', flexDirection:'column', gap:8 },
+  totalNeto: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:64, color:'var(--text)', lineHeight:0.95 },
+  totalNetoLabel: { fontFamily:'Barlow Condensed,sans-serif', fontSize:14, color:'var(--muted)', marginBottom:4 },
   totalBrutoRow: { display:'flex', justifyContent:'space-between', alignItems:'center' },
-  divider: { height:1, background:'var(--border)', margin:'6px 0' },
-  fieldLabel: { fontFamily:'Barlow Condensed,sans-serif', fontSize:14, color:'var(--accent-text)', letterSpacing:1, marginBottom:4, marginTop:4 },
-  metodosGrid: { display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6, marginBottom:2 },
-  metodoBtn: { display:'flex', flexDirection:'column', alignItems:'center', gap:3, padding:'8px 4px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, cursor:'pointer', color:'var(--muted)' },
-  metodoBtnActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
+  divider: { height:0 },
+  fieldLabel: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--muted)', marginTop:6 },
+  metodosGrid: { display:'grid', gridTemplateColumns:'repeat(3, minmax(0, 1fr))', gap:8 },
+  metodoBtn: { minHeight:48, display:'flex', alignItems:'center', justifyContent:'center', padding:'4px', background:'var(--surface2)', border:'none', borderRadius:6, cursor:'pointer', color:'var(--text)' },
+  metodoBtnActive: { background:'var(--accent)', border:'none', color:'var(--on-accent)', fontWeight:600 },
   metodoBtnIcon: { fontSize:20 },
-  metodoBtnLabel: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:15, letterSpacing:0.5, textAlign:'center', lineHeight:1.2 },
-  empleadoBtn: { padding:'8px 6px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, cursor:'pointer', color:'var(--muted)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:15, letterSpacing:0.5, textAlign:'center' },
-  fechaBtnActivo: { border:'1.5px solid var(--accent)', color:'var(--accent-text)', background:'rgba(245,200,0,0.12)' },
-  fechaRow: { display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, padding:'8px 16px', background:'rgba(245,200,0,0.08)', borderBottom:'1.5px solid var(--accent)' },
-  fechaInput: { background:'var(--surface)', border:'1.5px solid var(--accent)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'6px 8px', colorScheme:'dark' },
-  cambioBtn: { marginLeft:'auto', padding:'4px 10px', background:'none', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:14, cursor:'pointer', whiteSpace:'nowrap' },
-  cambioBtnActivo: { borderColor:'#ef4444', color:'#ef4444' },
+  metodoBtnLabel: { fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, textAlign:'center', lineHeight:1.15 },
+  empleadoBtn: { minHeight:48, display:'flex', alignItems:'center', justifyContent:'center', padding:'4px', background:'var(--surface2)', border:'none', borderRadius:6, cursor:'pointer', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16 },
+  fechaBtnActivo: { color:'var(--text)' },
+  fechaRow: { display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, padding:'8px 16px', background:'color-mix(in srgb, var(--accent) 5%, transparent)', borderBottom:'1px solid var(--border)' },
+  fechaInput: { background:'var(--surface)', border:'1px solid var(--accent)', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'6px 8px', colorScheme:'dark' },
+  cambioBtn: { marginLeft:'auto', minHeight:44, padding:0, background:'none', border:'none', color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
+  cambioBtnActivo: { color:'var(--mal)' },
   destinoRow: { display:'flex', alignItems:'center', gap:6, padding:'8px 12px', borderBottom:'1px solid var(--border)', flexWrap:'wrap' },
   destinoTxt: { fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--muted)', marginRight:'auto' },
-  destinoBtn: { padding:'8px 14px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:16, cursor:'pointer' },
-  destinoDevuelve: { borderColor:'#ef4444', color:'#ef4444', background:'rgba(239,68,68,0.12)' },
-  destinoLleva: { borderColor:'#22c55e', color:'#22c55e', background:'rgba(34,197,94,0.12)' },
-  seccionCambio: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:14, letterSpacing:1, padding:'10px 14px 4px' },
+  destinoBtn: { padding:'8px 14px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
+  destinoDevuelve: { borderColor:'var(--mal)', color:'var(--mal)', background:'color-mix(in srgb, var(--mal) 12%, transparent)' },
+  destinoLleva: { borderColor:'var(--success)', color:'var(--success)', background:'color-mix(in srgb, var(--success) 12%, transparent)' },
+  seccionCambio: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:14, padding:'10px 14px 4px' },
   cambioVacio: { fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--muted)', padding:'4px 14px 10px' },
-  saldoAviso: { marginTop:8, padding:'10px 12px', borderRadius:8, background:'rgba(245,158,11,0.12)', border:'1.5px solid #f59e0b', color:'var(--text)', fontFamily:'Barlow,sans-serif', fontSize:14, lineHeight:1.35 },
-  dividirBtn: { width:'100%', marginTop:6, padding:'9px 8px', background:'none', border:'1.5px dashed var(--border)', borderRadius:8, cursor:'pointer', color:'var(--muted)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:15, letterSpacing:0.5 },
-  dividirBtnActivo: { borderStyle:'solid', color:'var(--text)' },
-  resumenDividido: { display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap', marginTop:6, padding:'8px 10px', background:'var(--surface2)', borderRadius:8, fontFamily:'Barlow,sans-serif', fontSize:14, color:'var(--muted)' },
-  divisaInputWrap: { display:'flex', alignItems:'center', background:'var(--surface2)', border:'1.5px solid var(--accent)', borderRadius:8, marginBottom:2 },
-  divisaSimbolo: { padding:'0 10px', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:18, color:'var(--accent-text)', borderRight:'1.5px solid var(--border)' },
+  saldoAviso: { marginTop:8, padding:'10px 12px', borderRadius:6, background:'color-mix(in srgb, var(--aviso) 12%, transparent)', border:'1px solid var(--aviso)', color:'var(--text)', fontFamily:'Barlow,sans-serif', fontSize:14, lineHeight:1.35 },
+  dividirBtn: { width:'100%', minHeight:48, background:'var(--surface2)', border:'none', borderRadius:6, cursor:'pointer', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16 },
+  dividirBtnActivo: { background:'var(--accent)', color:'var(--on-accent)' },
+  resumenDividido: { display:'flex', justifyContent:'space-between', gap:8, flexWrap:'wrap', marginTop:6, padding:'8px 10px', background:'var(--surface2)', borderRadius:6, fontFamily:'Barlow,sans-serif', fontSize:14, color:'var(--muted)' },
+  divisaInputWrap: { display:'flex', alignItems:'center', background:'var(--surface2)', border:'1px solid var(--accent)', borderRadius:6, marginBottom:2 },
+  divisaSimbolo: { padding:'0 10px', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:18, color:'var(--accent-text)', borderRight:'1px solid var(--border)' },
   divisaInput: { flex:1, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:20, padding:'10px 12px' },
-  select: { width:'100%', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow,sans-serif', fontSize:16, padding:'10px 12px', outline:'none', cursor:'pointer' },
-  cerrarBtn: { width:'100%', padding:'16px 8px', background:'var(--accent)', border:'none', borderRadius:10, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:18, color:'#000', textTransform:'uppercase', letterSpacing:1, marginTop:4, boxShadow:'0 3px 12px rgba(245,200,0,0.3)' },
-  // Control XXXL 50% más grande que el resto de los chips, para tocarlo fácil en la tablet
+  select: { width:'100%', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow,sans-serif', fontSize:16, padding:'10px 12px', outline:'none', cursor:'pointer' },
+  cerrarBtn: { width:'100%', minHeight:84, flexShrink:0, padding:'0 20px', display:'flex', alignItems:'center', justifyContent:'space-between', background:'var(--oro)', border:'none', cursor:'pointer', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:34, color:'var(--on-accent)' },
   xxxlWrap: { display:'flex', alignItems:'center', flexWrap:'wrap', gap:'4px 12px', marginTop:-2 },
-  xxxlBtn: { display:'inline-flex', alignItems:'center', gap:12, whiteSpace:'nowrap', padding:'6px 15px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:12, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:21, letterSpacing:0.5, color:'var(--muted)' },
-  xxxlBtnActivo: { background:'rgba(245,158,11,0.15)', border:'1.5px solid #f59e0b', color:'#f59e0b' },
-  xxxlStep: { width:36, height:36, background:'var(--bg)', border:'1.5px solid var(--border)', borderRadius:9, color:'var(--text)', fontWeight:800, fontSize:23, lineHeight:1, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 },
-  xxxlSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:12, color:'var(--muted)', letterSpacing:0 },
-  xxxlInfo: { marginTop:6, fontFamily:'Barlow,sans-serif', fontSize:11, color:'var(--muted)' },
-  socioBtn: { width:'100%', display:'flex', flexDirection:'column', alignItems:'flex-start', gap:1, padding:'10px 14px', marginBottom:8, background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:10, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:17, letterSpacing:0.5, color:'var(--text)', textAlign:'left' },
+  xxxlBtn: { display:'inline-flex', alignItems:'center', gap:12, whiteSpace:'nowrap', padding:'6px 15px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:21, color:'var(--muted)' },
+  xxxlBtnActivo: { background:'color-mix(in srgb, var(--aviso) 15%, transparent)', border:'1px solid var(--aviso)', color:'var(--aviso)' },
+  xxxlStep: { width:36, height:36, background:'var(--bg)', border:'1px solid var(--border)', borderRadius:6, color:'var(--text)', fontWeight:700, fontSize:23, lineHeight:1, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 },
+  xxxlSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:13, color:'var(--muted)' },
+  xxxlInfo: { marginTop:6, fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--muted)' },
+  socioBtn: { width:'100%', display:'flex', flexDirection:'column', alignItems:'flex-start', gap:1, padding:'10px 14px', marginBottom:8, background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:17, color:'var(--text)', textAlign:'left' },
   // Indicador de posnet: solo un rectángulo del color del posnet, del ancho de un botón de método de pago
   posnetGrid4: { display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6, marginTop:8 },
-  posnetRect: { height:36, borderRadius:10 },
-  posnetDiscreto: { display:'flex', alignItems:'center', gap:6, marginTop:6, fontFamily:'Barlow,sans-serif', fontSize:12, color:'var(--muted)', opacity:0.7, userSelect:'none' },
+  posnetRect: { height:36, borderRadius:6 },
+  posnetDiscreto: { display:'flex', alignItems:'center', gap:6, marginTop:6, fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--muted)', opacity:0.7, userSelect:'none' },
   posnetPunto: { display:'inline-block', width:7, height:7, borderRadius:'50%', opacity:0.6 },
-  dtoDiscretoRow: { display:'flex', gap:6, marginTop:10 },
-  dtoDiscreto: { padding:'6px 12px', background:'transparent', border:'1px solid var(--border)', borderRadius:8, cursor:'pointer', fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--muted)', opacity:0.8 },
+  dtoDiscretoRow: { display:'flex', gap:6, marginTop:2 },
+  dtoDiscreto: { minHeight:44, padding:'0 14px', background:'none', border:'1px solid var(--border)', borderRadius:6, cursor:'pointer', fontFamily:'Barlow, sans-serif', fontSize:15, color:'var(--muted)' },
   dtoDiscretoActivo: { border:'1px solid var(--muted)', color:'var(--text)', background:'var(--surface2)', opacity:1 },
   posnetGrid: { display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 },
-  posnetBtn: { display:'flex', flexDirection:'column', alignItems:'center', gap:2, padding:'12px 8px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:10, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:800, fontSize:18, letterSpacing:0.5, color:'var(--muted)' },
-  posnetAmarilloActivo: { background:'#f5c800', border:'1.5px solid #f5c800', color:'#000' },
-  posnetBlancoActivo: { background:'#f0f4ff', border:'1.5px solid #f0f4ff', color:'#000' },
-  posnetSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:11, letterSpacing:0, opacity:0.75 },
-  posnetTit: { fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:13, letterSpacing:1, color:'var(--muted)', marginBottom:4 },
-  posnetAvisoFuerte: { fontFamily:'Barlow,sans-serif', fontSize:14, fontWeight:600, color:'#000', background:'#fbbf24', borderRadius:8, padding:'6px 10px', marginTop:6 },
-  posnetAviso: { fontFamily:'Barlow,sans-serif', fontSize:12, color:'#f59e0b', marginTop:4 },
-  efectivoBtnActivo: { background:'rgba(34,197,94,0.15)', border:'1.5px solid #22c55e', color:'#22c55e' },
-  socioBtnActivo: { background:'rgba(245,200,0,0.15)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
-  socioBtnSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:12, color:'var(--muted)', letterSpacing:0 },
-  reiniciarBtn: { width:'100%', padding:'13px', background:'none', border:'1.5px solid var(--border)', borderRadius:10, cursor:'pointer', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:15, color:'var(--muted)', textTransform:'uppercase', letterSpacing:1 },
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.8)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:200, backdropFilter:'blur(6px)' },
-  confirmBox: { background:'var(--surface)', border:'2px solid var(--border)', borderRadius:16, padding:32, width:320, textAlign:'center' },
-  confirmCancel: { flex:1, padding:'13px', background:'none', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow,sans-serif', fontSize:15, cursor:'pointer' },
-  confirmOk: { flex:1, padding:'13px', background:'#ef4444', border:'none', borderRadius:8, color:'#fff', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
+  posnetBtn: { minHeight:48, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:1, padding:'0 8px', background:'var(--surface2)', border:'none', borderRadius:6, cursor:'pointer', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:16, color:'var(--text)' },
+  posnetAmarilloActivo: { background:'#E5C558', color:'var(--on-accent)' },
+  posnetBlancoActivo: { background:'var(--text)', color:'var(--on-accent)' },
+  posnetSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:13, opacity:0.75 },
+  posnetTit: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--muted)' },
+  posnetAvisoFuerte: { fontFamily:'Barlow,sans-serif', fontSize:14, fontWeight:600, color:'var(--on-accent)', background:'var(--aviso)', borderRadius:6, padding:'6px 10px', marginTop:6 },
+  posnetAviso: { fontFamily:'Barlow,sans-serif', fontSize:13, color:'var(--aviso)', marginTop:4 },
+  efectivoBtnActivo: { background:'color-mix(in srgb, var(--success) 15%, transparent)', border:'1px solid var(--success)', color:'var(--success)' },
+  socioBtnActivo: { background:'color-mix(in srgb, var(--accent) 9%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
+  socioBtnSub: { fontFamily:'Barlow,sans-serif', fontWeight:400, fontSize:13, color:'var(--muted)' },
+  reiniciarBtn: { minHeight:44, padding:0, background:'none', border:'none', cursor:'pointer', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, color:'var(--muted)' },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:200 },
+  confirmBox: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, padding:32, width:320, textAlign:'center' },
+  confirmCancel: { flex:1, padding:'13px', background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow,sans-serif', fontSize:15, cursor:'pointer' },
+  confirmOk: { flex:1, padding:'13px', background:'var(--mal)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed,sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
 }

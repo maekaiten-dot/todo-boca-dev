@@ -2,6 +2,7 @@
 // Conteo de stock (todos los usuarios): lista del día, conteo completo de lo que nunca se contó,
 // contar cualquier artículo y registrar bajas. Los Admin además ven las diferencias.
 // El conteo es "a ciegas": la app no muestra cuánto espera. Si no coincide, pide contar de nuevo.
+import { ListaHuesos, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useMemo } from 'react'
 import BarcodeScanner from '../components/BarcodeScanner.jsx'
@@ -74,7 +75,7 @@ function ItemConteo({ art, info, clase, onGuardar, guardando, recuento, resultad
         {hecho && (
           <div style={S.okTxt}>
             ✓ Contado{resultado?.contado != null ? `: ${resultado.contado}` : ''}
-            {esAdmin && resultado?.diferencia != null && resultado.diferencia !== 0 && <span style={{ color: resultado.diferencia < 0 ? '#ef4444' : '#22c55e' }}> · dif {resultado.diferencia > 0 ? '+' : ''}{resultado.diferencia}</span>}
+            {esAdmin && resultado?.diferencia != null && resultado.diferencia !== 0 && <span style={{ color: resultado.diferencia < 0 ? 'var(--mal)' : 'var(--success)' }}> · dif {resultado.diferencia > 0 ? '+' : ''}{resultado.diferencia}</span>}
             <button style={S.recontarBtn} onClick={() => { setValor(''); setReabierto(resultado || 'hoy') }}>Contar de nuevo</button>
           </div>
         )}
@@ -332,19 +333,19 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
   )
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(loading)} style={S.page}>
       {toast && <div style={{ ...S.toast, ...(toast.type === 'error' ? S.toastError : S.toastSuccess) }}>{toast.msg}</div>}
 
       <div style={S.header}>
         <div>
-          <div style={S.headerTitle}>CONTEO DE STOCK</div>
+          <div style={S.headerTitle}>Conteo de stock</div>
           <div style={S.headerSub}>Contá lo que hay en el salón y en el depósito, y cargá el total</div>
         </div>
-        <button style={S.refreshBtn} onClick={cargar} aria-label="Actualizar">↻</button>
+        <button style={S.refreshBtn} onClick={cargar} aria-label="Actualizar"><span className="giro">↻</span></button>
       </div>
 
       <div style={S.body}>
-        <div style={S.fieldLabel}>QUIÉN CUENTA</div>
+        <div style={S.fieldLabel}>Quién cuenta</div>
         <div style={S.grid4}>
           {empleados.map(u => (
             <button key={u.id} style={{ ...S.optBtn, ...(empleado === u.nombre ? S.optBtnActivo : {}) }} onClick={() => setEmpleado(u.nombre)}>{u.nombre}</button>
@@ -357,7 +358,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
           ))}
         </div>
 
-        {loading && !datos ? <div style={S.muted}>Cargando stock...</div>
+        {loading && !datos ? <ListaHuesos filas={4} />
           : error ? <div><div style={S.errorText}>{error}</div><button style={S.retryBtn} onClick={cargar}>Reintentar</button></div>
           : (
           <>
@@ -399,7 +400,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
             {modo === 'baja' && (
               <div style={S.card}>
                 <div style={S.ayuda}>Registrá lo que sale del stock sin venderse: roturas, faltantes, uso del local o regalos.</div>
-                <div style={S.fieldLabel}>ARTÍCULO</div>
+                <div style={S.fieldLabel}>Artículo</div>
                 {bajaArt ? (
                   <div style={S.bajaSel}>
                     {fotoArt(bajaArt, 64)}
@@ -435,21 +436,21 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                     )}
                   </>
                 )}
-                <div style={S.fieldLabel}>CANTIDAD</div>
+                <div style={S.fieldLabel}>Cantidad</div>
                 <input style={{ ...S.input, width: 120 }} type="text" inputMode="numeric" value={bajaCant} onChange={e => setBajaCant(e.target.value.replace(/[^\d]/g, ''))} />
-                <div style={S.fieldLabel}>MOTIVO</div>
+                <div style={S.fieldLabel}>Motivo</div>
                 <div style={S.motivos}>
                   {MOTIVOS_BAJA.map(m => (
                     <button key={m} style={{ ...S.optBtn, ...(bajaMotivo === m ? S.optBtnActivo : {}) }} onClick={() => setBajaMotivo(m)}>{m}</button>
                   ))}
                 </div>
-                <div style={S.fieldLabel}>DETALLE {bajaMotivo === 'Otro' ? '' : <span style={{ fontWeight: 400 }}>(opcional)</span>}</div>
+                <div style={S.fieldLabel}>Detalle {bajaMotivo === 'Otro' ? '' : <span style={{ fontWeight: 400 }}>(opcional)</span>}</div>
                 <input style={S.search} placeholder="Ej: se cayó y se rompió el vidrio" value={bajaDetalle} maxLength={120} onChange={e => setBajaDetalle(e.target.value)} />
                 <button
                   style={{ ...S.bajaBtn, opacity: bajaArt && Number(bajaCant) > 0 && bajaMotivo && !(bajaMotivo === 'Otro' && !bajaDetalle.trim()) && !guardandoBaja ? 1 : 0.45 }}
                   disabled={!bajaArt || !(Number(bajaCant) > 0) || !bajaMotivo || (bajaMotivo === 'Otro' && !bajaDetalle.trim()) || guardandoBaja}
                   onClick={guardarBaja}
-                >{guardandoBaja ? 'Guardando...' : 'REGISTRAR BAJA'}</button>
+                >{guardandoBaja ? 'Guardando...' : 'Registrar baja'}</button>
               </div>
             )}
 
@@ -468,7 +469,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                       {lista.map(av => (
                         <div key={av.id} style={{ ...S.difRow, alignItems: 'flex-start', ...(av.estado === 'RESUELTO' ? { opacity: 0.55 } : {}) }}>
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={S.itemNombre}>{av.estado === 'RESUELTO' && <span style={S.badgeResuelto}>RESUELTO</span>}{av.nombre} <Precio valor={precioDe[av.articuloId]} /> <span style={{ ...S.itemMeta, display: 'inline' }}>· {av.articuloId}</span></div>
+                            <div style={S.itemNombre}>{av.estado === 'RESUELTO' && <span style={S.badgeResuelto}>Resuelto</span>}{av.nombre} <Precio valor={precioDe[av.articuloId]} /> <span style={{ ...S.itemMeta, display: 'inline' }}>· {av.articuloId}</span></div>
                             <div style={{ ...S.itemMeta, color:'var(--accent-text)', fontWeight: 600 }}>{av.tipo}</div>
                             {av.detalle && <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', marginTop: 2 }}>{av.detalle}</div>}
                             <div style={S.itemMeta}>{av.fecha} {String(av.hora).slice(0, 5)} · {av.empleado}</div>
@@ -527,7 +528,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                   <div style={S.resItem}><div style={S.resValor}>{contadosTotal}/{articulos.length}</div><div style={S.resLabel}>Contados alguna vez</div></div>
                   <div style={S.resItem}><div style={S.resValor}>{articulos.length ? Math.round(alDia / articulos.length * 100) : 0}%</div><div style={S.resLabel}>Al día según su frecuencia</div></div>
                   <div style={S.resItem}><div style={S.resValor}>{exactitud == null ? '—' : `${exactitud}%`}</div><div style={S.resLabel}>Conteos sin diferencia (30 días)</div></div>
-                  <div style={S.resItem}><div style={{ ...S.resValor, color: '#ef4444' }}>{fmt$(valorFaltante + valorBajas)}</div><div style={S.resLabel}>Faltantes + bajas al costo (30 días)</div></div>
+                  <div style={S.resItem}><div style={{ ...S.resValor, color: 'var(--mal)' }}>{fmt$(valorFaltante + valorBajas)}</div><div style={S.resLabel}>Faltantes + bajas al costo (30 días)</div></div>
                 </div>
                 <div style={S.ayuda}>
                   Faltantes en conteos {fmt$(valorFaltante)} · sobrantes {fmt$(valorSobrante)} · bajas {fmt$(valorBajas)}.
@@ -538,13 +539,13 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                     {difs.map(m => (
                       <div key={m.id} style={{ ...S.difRow, ...(m.anulado ? { opacity: 0.45 } : {}) }}>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>ANULADO</span>}{m.nombre} <Precio valor={precioDe[m.articuloId]} /></div>
+                          <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>Anulado</span>}{m.nombre} <Precio valor={precioDe[m.articuloId]} /></div>
                           <div style={S.itemMeta}>
                             {m.fecha} {String(m.hora).slice(0, 5)} · {m.empleado} · {m.tipo === 'BAJA' ? `Baja: ${m.motivo}${m.notas ? ` (${m.notas})` : ''}` : `Esperado ${m.esperado} → contado ${m.cantidad}${m.notas ? ` · ${m.notas}` : ''}`}
                           </div>
                         </div>
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div style={{ ...S.difValor, color: m.diferencia < 0 ? '#ef4444' : '#22c55e' }}>{m.diferencia > 0 ? '+' : ''}{m.diferencia} u.</div>
+                          <div style={{ ...S.difValor, color: m.diferencia < 0 ? 'var(--mal)' : 'var(--success)' }}>{m.diferencia > 0 ? '+' : ''}{m.diferencia} u.</div>
                           <div style={S.itemMeta}>{fmt$(m.valorDiferencia)}</div>
                           {!m.anulado && <button style={S.anularBtn} disabled={anulando === m.id} onClick={() => anular(m)}>{anulando === m.id ? '...' : 'Anular'}</button>}
                         </div>
@@ -557,84 +558,84 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
           </>
         )}
       </div>
-      {scannerBaja && <BarcodeScanner titulo="ESCANEAR ARTÍCULO" autoCerrarMs={900} onDetected={escanearBaja} onClose={() => setScannerBaja(false)} />}
+      {scannerBaja && <BarcodeScanner titulo="Escanear artículo" autoCerrarMs={900} onDetected={escanearBaja} onClose={() => setScannerBaja(false)} />}
     </div>
   )
 }
 
 const S = {
   page: { display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto', position: 'relative' },
-  toast: { position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 300, padding: '12px 28px', borderRadius: 10, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 18, maxWidth: 'calc(100% - 32px)', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' },
-  toastSuccess: { background: '#22c55e', color: '#000' },
-  toastError: { background: '#ef4444', color: '#fff' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px 12px', borderBottom: '2px solid var(--accent)', flexShrink: 0 },
-  headerTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color:'var(--accent-text)', letterSpacing: 2 },
+  toast: { position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 300, padding: '12px 28px', borderRadius: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 18, maxWidth: 'calc(100% - 32px)', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' },
+  toastSuccess: { background: 'var(--success)', color:'var(--on-accent)' },
+  toastError: { background: 'var(--mal)', color: 'var(--on-accent)' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px 12px', borderBottom: 'none', flexShrink: 0 },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   headerSub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  refreshBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', flexShrink: 0 },
+  refreshBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', flexShrink: 0 },
   body: { display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 20px 24px', maxWidth: 900, width: '100%', margin: '0 auto' },
-  fieldLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', letterSpacing: 1.5, marginTop: 4 },
+  fieldLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', marginTop: 4 },
   grid4: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 8 },
-  optBtn: { padding: '10px 8px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, textAlign: 'center' },
-  optBtnActivo: { background: 'rgba(245,200,0,0.12)', border: '1.5px solid var(--accent)', color:'var(--accent-text)' },
+  optBtn: { padding: '10px 8px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, textAlign: 'center' },
+  optBtnActivo: { background: 'color-mix(in srgb, var(--accent) 7%, transparent)', border: '1px solid var(--accent)', color:'var(--accent-text)' },
   modos: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 },
-  modoBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, padding: '8px 14px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 20, color: 'var(--muted)', cursor: 'pointer' },
-  modoBtnActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)' },
+  modoBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, padding: '8px 14px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--muted)', cursor: 'pointer' },
+  modoBtnActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
   ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', lineHeight: 1.4 },
   lista: { display: 'flex', flexDirection: 'column', gap: 8 },
-  item: { display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '10px 12px' },
-  itemRecuento: { borderColor: '#f59e0b', background: 'rgba(245,158,11,0.08)' },
+  item: { display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 12px' },
+  itemRecuento: { borderColor: 'var(--aviso)', background: 'color-mix(in srgb, var(--aviso) 8%, transparent)' },
   itemHecho: { opacity: 0.6 },
-  itemFoto: { width: 52, height: 52, borderRadius: 8, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 },
+  itemFoto: { width: 52, height: 52, borderRadius: 6, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 },
   img: { width: '100%', height: '100%', objectFit: 'cover' },
   itemNombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, color: 'var(--text)', lineHeight: 1.2 },
-  precio: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)', borderRadius: 6, padding: '0 6px', marginLeft: 4, whiteSpace: 'nowrap', verticalAlign: 'baseline' },
-  itemMeta: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
-  recontarBtn: { marginLeft: 10, background: 'none', border: 'none', color: 'var(--muted)', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif', fontSize: 12, cursor: 'pointer', padding: 0 },
-  otraTanda: { display: 'flex', flexDirection: 'column', gap: 8, background: 'rgba(245,200,0,0.07)', border: '1.5px dashed var(--accent)', borderRadius: 12, padding: 14 },
+  precio: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', borderRadius: 6, padding: '0 6px', marginLeft: 4, whiteSpace: 'nowrap', verticalAlign: 'baseline' },
+  itemMeta: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 2 },
+  recontarBtn: { marginLeft: 10, background: 'none', border: 'none', color: 'var(--muted)', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif', fontSize:13, cursor: 'pointer', padding: 0 },
+  otraTanda: { display: 'flex', flexDirection: 'column', gap: 8, background: 'color-mix(in srgb, var(--accent) 4%, transparent)', border: '1px dashed var(--accent)', borderRadius: 6, padding: 14 },
   otraTandaTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
-  otraTandaBtn: { padding: '13px', background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, cursor: 'pointer' },
-  anotarBtn: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontWeight: 600, fontSize: 22, padding: '8px 18px', cursor: 'pointer' },
-  avisoBadge: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)', borderRadius: 6, padding: '2px 8px' },
-  avisoForm: { marginTop: 8, background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 },
-  avisoTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase' },
+  otraTandaBtn: { padding: '13px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
+  anotarBtn: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontWeight: 600, fontSize: 22, padding: '8px 18px', cursor: 'pointer' },
+  avisoBadge: { fontFamily: 'Barlow, sans-serif', fontSize:13, color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', borderRadius: 6, padding: '2px 8px' },
+  avisoForm: { marginTop: 8, background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 },
+  avisoTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
   avisoTipos: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  avisoTipo: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 20, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 13, padding: '6px 12px', cursor: 'pointer' },
-  avisoTipoActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)' },
-  avisoCancelar: { flex: 1, background: 'none', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '9px', cursor: 'pointer' },
-  avisoEnviar: { flex: 2, background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, padding: '9px 14px', cursor: 'pointer' },
-  resolverBtn: { flexShrink: 0, background: 'none', border: '1px solid rgba(34,197,94,0.5)', borderRadius: 6, color: '#22c55e', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, padding: '4px 10px', cursor: 'pointer', textTransform: 'uppercase' },
-  badgeResuelto: { fontSize: 10, fontWeight: 800, color: '#22c55e', background: 'rgba(34,197,94,0.15)', borderRadius: 4, padding: '1px 5px', marginRight: 6, letterSpacing: 1 },
-  okTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#22c55e', fontWeight: 600, marginTop: 3 },
-  recuentoTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#f59e0b', fontWeight: 600, marginTop: 3 },
+  avisoTipo: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 13, padding: '6px 12px', cursor: 'pointer' },
+  avisoTipoActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  avisoCancelar: { flex: 1, background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '9px', cursor: 'pointer' },
+  avisoEnviar: { flex: 2, background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, padding: '9px 14px', cursor: 'pointer' },
+  resolverBtn: { flexShrink: 0, background: 'none', border: '1px solid color-mix(in srgb, var(--success) 50%, transparent)', borderRadius: 6, color: 'var(--success)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, padding: '4px 10px', cursor: 'pointer' },
+  badgeResuelto: { fontSize:13, fontWeight:700, color: 'var(--success)', background: 'color-mix(in srgb, var(--success) 15%, transparent)', borderRadius: 3, padding: '1px 5px', marginRight: 6 },
+  okTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--success)', fontWeight: 600, marginTop: 3 },
+  recuentoTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--aviso)', fontWeight: 600, marginTop: 3 },
   itemAccion: { display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 },
-  input: { width: 76, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, padding: '8px 10px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', textAlign: 'center' },
-  guardarBtn: { padding: '12px 14px', background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, cursor: 'pointer' },
-  search: { fontFamily: 'Barlow, sans-serif', fontSize: 16, padding: '11px 14px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', width: '100%' },
-  masBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '10px', cursor: 'pointer' },
+  input: { width: 76, fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22, padding: '8px 10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', textAlign: 'center' },
+  guardarBtn: { padding: '12px 14px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, cursor: 'pointer' },
+  search: { fontFamily: 'Barlow, sans-serif', fontSize: 16, padding: '11px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', width: '100%' },
+  masBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '10px', cursor: 'pointer' },
   progresoWrap: { display: 'flex', flexDirection: 'column', gap: 6 },
   progresoTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--text)' },
-  progresoBar: { height: 8, background: 'var(--surface2)', borderRadius: 4, overflow: 'hidden' },
+  progresoBar: { height: 8, background: 'var(--surface2)', borderRadius: 3, overflow: 'hidden' },
   progresoFill: { height: '100%', background: 'var(--accent)' },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 8 },
-  bajaSel: { display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 10, padding: '10px 12px' },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 16, display: 'flex', flexDirection: 'column', gap: 8 },
+  bajaSel: { display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px' },
   linkBtn: { background: 'none', border: 'none', color:'var(--accent-text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer', flexShrink: 0 },
-  resBtn: { display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer', width: '100%' },
+  resBtn: { display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: '8px 10px', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer', width: '100%' },
   resLista: { display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 420, overflowY: 'auto' },
   resNombre: { display: 'block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, lineHeight: 1.2 },
-  resCodigo: { display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
+  resCodigo: { display: 'block', fontSize:13, color: 'var(--muted)', marginTop: 2 },
   buscarFila: { display: 'flex', gap: 8, alignItems: 'stretch' },
-  qrBtn: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, background: 'var(--surface2)', border: '1.5px solid var(--accent)', borderRadius: 10, color:'var(--accent-text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 17, padding: '0 14px', cursor: 'pointer' },
+  qrBtn: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 6, color:'var(--accent-text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 17, padding: '0 14px', cursor: 'pointer' },
   motivos: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 },
-  bajaBtn: { marginTop: 10, padding: '15px', background: '#ef4444', border: 'none', borderRadius: 12, color: '#fff', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 19, letterSpacing: 1, cursor: 'pointer' },
+  bajaBtn: { marginTop: 10, padding: '15px', background: 'var(--mal)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 19, cursor: 'pointer' },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 },
-  resItem: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '10px 14px' },
-  resValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color:'var(--accent-text)' },
-  resLabel: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  difRow: { display: 'flex', gap: 12, alignItems: 'center', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px' },
-  difValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18 },
-  badgeAnulado: { fontSize: 10, fontWeight: 800, color: '#ef4444', background: 'rgba(239,68,68,0.15)', borderRadius: 4, padding: '1px 5px', marginRight: 6, letterSpacing: 1 },
-  anularBtn: { marginTop: 4, background: 'none', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 6, color: 'rgba(239,68,68,0.85)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 11, padding: '3px 8px', cursor: 'pointer', textTransform: 'uppercase' },
+  resItem: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 14px' },
+  resValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 24, color:'var(--accent-text)' },
+  resLabel: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  difRow: { display: 'flex', gap: 12, alignItems: 'center', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 12px' },
+  difValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18 },
+  badgeAnulado: { fontSize:13, fontWeight:700, color: 'var(--mal)', background: 'color-mix(in srgb, var(--mal) 15%, transparent)', borderRadius: 3, padding: '1px 5px', marginRight: 6 },
+  anularBtn: { marginTop: 4, background: 'none', border: '1px solid color-mix(in srgb, var(--mal) 40%, transparent)', borderRadius: 6, color: 'color-mix(in srgb, var(--mal) 85%, transparent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, padding: '3px 8px', cursor: 'pointer' },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', padding: '8px 0' },
-  errorText: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: '#ef4444', marginBottom: 8 },
-  retryBtn: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 18px', cursor: 'pointer' },
+  errorText: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--mal)', marginBottom: 8 },
+  retryBtn: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 18px', cursor: 'pointer' },
 }

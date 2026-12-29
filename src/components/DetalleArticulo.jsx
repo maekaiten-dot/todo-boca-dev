@@ -41,8 +41,8 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
   const codigos = esAdmin ? codigosDeArticulo(art.id) : []
   const talles = useMemo(() => variantesPorPadre(articulos)[art.id] || [], [articulos, art.id])
   const esTalle = esVariante(art.id)
-  const colorStock = n => (n ?? 0) <= 0 ? '#ef4444' : n <= 3 ? '#f59e0b' : '#22c55e'
-  const colorMargen = m => m < 0 ? '#ef4444' : m < 0.3 ? '#f59e0b' : '#22c55e'
+  const colorStock = n => (n ?? 0) <= 0 ? 'var(--mal)' : n <= 3 ? 'var(--aviso)' : 'var(--success)'
+  const colorMargen = m => m < 0 ? 'var(--mal)' : m < 0.3 ? 'var(--aviso)' : 'var(--success)'
 
   return (
     <div style={S.overlay} onClick={onCerrar}>
@@ -63,7 +63,7 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
           </div>
 
           <div style={S.chips}>
-            <span style={{ ...S.chip, ...(activo ? S.chipActivo : S.chipInactivo) }}>{activo ? 'ACTIVO' : 'INACTIVO'}</span>
+            <span style={{ ...S.chip, ...(activo ? S.chipActivo : S.chipInactivo) }}>{activo ? 'Activo' : 'Inactivo'}</span>
             {tipo && <span style={S.chip} title={art.tipoManual ? 'Elegido a mano' : 'Automático por precio'}>{NOMBRE_TIPO[tipo] || tipo}{art.tipoManual ? '' : ' · automático'}</span>}
           </div>
 
@@ -72,18 +72,18 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
           ) : null}
 
           <div style={S.grilla}>
-            <Dato label="PRECIO" valor={precio > 0 ? fmt$(precio) : '–'} grande />
-            <Dato label="STOCK" valor={art.unificadoEn ? `→ ${art.unificadoEn}` : stock ?? '—'} color={art.unificadoEn ? undefined : colorStock(stock)} grande
+            <Dato label="Precio" valor={precio > 0 ? fmt$(precio) : '–'} grande />
+            <Dato label="Stock" valor={art.unificadoEn ? `→ ${art.unificadoEn}` : stock ?? '—'} color={art.unificadoEn ? undefined : colorStock(stock)} grande
               nota={!art.unificadoEn && stockContado[art.id] === false ? 'sin contar: el número no es confiable' : ''}
               accion={esAdmin && stock != null && !art.unificadoEn ? { texto: '¿De dónde sale?', fn: () => onDesglose?.(art) } : null} />
-            {esAdmin && <Dato label="COSTO" valor={costo > 0 ? fmt$(costo) : 'Sin costo'} color={costo > 0 ? undefined : '#f59e0b'}
+            {esAdmin && <Dato label="Costo" valor={costo > 0 ? fmt$(costo) : 'Sin costo'} color={costo > 0 ? undefined : 'var(--aviso)'}
               nota={esCostoEstimado(art.origenCosto) ? 'estimado' : art.origenCosto || ''} />}
-            {esAdmin && <Dato label="MARGEN" valor={margen == null ? '–' : `${Math.round(margen * 100)}%`} color={margen == null ? undefined : colorMargen(margen)}
+            {esAdmin && <Dato label="Margen" valor={margen == null ? '–' : `${Math.round(margen * 100)}%`} color={margen == null ? undefined : colorMargen(margen)}
               nota={margen == null ? (precio > 0 ? 'falta el costo' : 'falta el precio') : `ganancia ${fmt$(precio - costo)} por unidad`} />}
           </div>
 
           {talles.length > 0 && (
-            <Seccion titulo="STOCK POR TALLE">
+            <Seccion titulo="Stock por talle">
               <div style={S.talles}>
                 {talles.map(v => (
                   <div key={v.id} style={S.talleCaja}>
@@ -96,10 +96,10 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
           )}
           {esTalle && <div style={S.aviso}>Talle {talleDe(art.id)} del modelo <b>{padreDe(art.id)}</b>. El precio, el costo y la foto se cambian desde el modelo.</div>}
 
-          {art.info && <Seccion titulo="INFO"><div style={S.texto}>{art.info}</div></Seccion>}
+          {art.info && <Seccion titulo="Info"><div style={S.texto}>{art.info}</div></Seccion>}
 
           {art.grupo && (
-            <Seccion titulo={`GRUPO · ${art.grupo}`}>
+            <Seccion titulo={`Grupo · ${art.grupo}`}>
               {otrosDelGrupo.length
                 ? <>
                     <div style={S.ayuda}>Se suma en Rotación con {otrosDelGrupo.length} {otrosDelGrupo.length === 1 ? 'modelo más' : 'modelos más'}:</div>
@@ -119,14 +119,14 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
           )}
 
           {unificados.length > 0 && (
-            <Seccion titulo="CÓDIGOS VIEJOS UNIFICADOS EN ESTE">
+            <Seccion titulo="Códigos viejos unificados en este">
               {unificados.map(a => <div key={a.id} style={S.fila}><span style={S.filaId}>{a.id}</span><span style={{ flex: 1 }}>{a.nombre}</span></div>)}
               <div style={S.ayuda}>Escanear o escribir cualquiera de estos códigos encuentra este artículo.</div>
             </Seccion>
           )}
 
           {esAdmin && (
-            <Seccion titulo="CÓDIGOS DEL PROVEEDOR">
+            <Seccion titulo="Códigos del proveedor">
               {codigos.length
                 ? codigos.map(c => <div key={`${c.proveedor}|${c.codigo}`} style={S.fila}><span style={S.filaId}>{c.codigo}</span><span style={{ flex: 1, color: 'var(--muted)' }}>{c.proveedor}</span></div>)
                 : <div style={S.ayuda}>Todavía no tiene. Se agregan desde Editar.</div>}
@@ -165,38 +165,38 @@ function Seccion({ titulo, children }) {
 }
 
 const S = {
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.75)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  modal: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 16, width: '100%', maxWidth: 560, maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' },
-  id: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(14), letterSpacing: 1, color: 'var(--muted)' },
-  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(24), color: 'var(--accent-text)', lineHeight: 1.15 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, width: '100%', maxWidth: 560, maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '16px 20px', borderBottom: 'none' },
+  id: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: px(14), color: 'var(--muted)' },
+  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: px(24), color: 'var(--accent-text)', lineHeight: 1.15 },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: px(22), cursor: 'pointer', padding: 4 },
   body: { padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 },
-  fotoWrap: { width: '100%', height: 240, flexShrink: 0, background: 'var(--surface2, var(--bg))', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  fotoWrap: { width: '100%', height: 240, flexShrink: 0, background: 'var(--surface2, var(--bg))', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   foto: { width: '100%', height: '100%', objectFit: 'contain' },
   chips: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), letterSpacing: 0.5, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', color: 'var(--text)' },
-  chipActivo: { color: '#22c55e', borderColor: '#22c55e' },
-  chipInactivo: { color: '#ef4444', borderColor: '#ef4444' },
-  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '8px 12px' },
+  chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', color: 'var(--text)' },
+  chipActivo: { color: 'var(--success)', borderColor: 'var(--success)' },
+  chipInactivo: { color: 'var(--mal)', borderColor: 'var(--mal)' },
+  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 6, padding: '8px 12px' },
   grilla: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 },
-  dato: { background: 'var(--surface2, var(--bg))', borderRadius: 10, padding: '10px 12px' },
-  datoLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), letterSpacing: 1, color: 'var(--muted)' },
-  datoValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, color: 'var(--text)', lineHeight: 1.2 },
+  dato: { background: 'var(--surface2, var(--bg))', borderRadius: 6, padding: '10px 12px' },
+  datoLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(12), color: 'var(--muted)' },
+  datoValor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, color: 'var(--text)', lineHeight: 1.2 },
   datoNota: { fontFamily: 'Barlow, sans-serif', fontSize: px(12), color: 'var(--muted)' },
   link: { background: 'none', border: 'none', padding: 0, marginTop: 2, color: 'var(--accent-text)', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif', fontSize: px(12), cursor: 'pointer' },
   seccion: { display: 'flex', flexDirection: 'column', gap: 6 },
-  seccionTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), letterSpacing: 1, color: 'var(--accent-text)' },
+  seccionTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(13), color: 'var(--accent-text)' },
   texto: { fontFamily: 'Barlow, sans-serif', fontSize: px(15), color: 'var(--text)', whiteSpace: 'pre-wrap' },
   ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: px(13), color: 'var(--muted)' },
-  fila: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '6px 10px' },
+  fila: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: px(14), color: 'var(--text)', background: 'var(--surface2, var(--bg))', borderRadius: 6, padding: '6px 10px' },
   filaId: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--muted)', minWidth: 64 },
   filaStock: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(16) },
   footer: { display: 'flex', gap: 10, padding: '12px 20px 16px', borderTop: '1px solid var(--border)' },
-  btnCerrar: { flex: 1, padding: px(12), background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
+  btnCerrar: { flex: 1, padding: px(12), background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
   talles: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6 },
-  talleCaja: { background: 'var(--surface2, var(--bg))', borderRadius: 8, padding: '6px 8px', textAlign: 'center' },
-  talleTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(18), color: 'var(--text)' },
-  btnTalles: { flex: 1, padding: px(12), background: 'none', border: '1.5px solid var(--accent)', borderRadius: 10, color: 'var(--accent-text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
-  btnEditar: { flex: 2, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: px(17), cursor: 'pointer' },
+  talleCaja: { background: 'var(--surface2, var(--bg))', borderRadius: 6, padding: '6px 8px', textAlign: 'center' },
+  talleTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: px(18), color: 'var(--text)' },
+  btnTalles: { flex: 1, padding: px(12), background: 'none', border: '1px solid var(--accent)', borderRadius: 6, color: 'var(--accent-text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: px(17), cursor: 'pointer' },
+  btnEditar: { flex: 2, padding: px(12), background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: px(17), cursor: 'pointer' },
 }

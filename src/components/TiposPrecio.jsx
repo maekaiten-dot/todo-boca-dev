@@ -9,7 +9,7 @@ import { metodosDe, getDiasConStock } from '../api/sheets.js'
 const $ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
 const pct = x => x == null ? '–' : Math.round(x * 100) + '%'
 const u1 = n => !n ? '–' : n < 0.1 ? '<0,1' : n.toLocaleString('es-AR', { maximumFractionDigits: 1 })
-const COLOR = { POPULAR: '#22c55e', ESTANDAR: '#60a5fa', PREMIUM: '#f5c800' }
+const COLOR = { POPULAR: 'var(--success)', ESTANDAR: 'var(--info)', PREMIUM: 'var(--accent)' }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 // Fila de un grupo (columna GRUPO de ARTICULOS): suma los modelos que pasaron los filtros
@@ -108,7 +108,7 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
       <div style={S.resumen}>
         {TIPOS.map(t => { const r = resumen[t]; return (
           <div key={t} style={{ ...S.card, borderColor: COLOR[t] }}>
-            <div style={{ ...S.cardTit, color: COLOR[t] }}>{NOMBRE_TIPO[t].toUpperCase()}</div>
+            <div style={{ ...S.cardTit, color: COLOR[t] }}>{NOMBRE_TIPO[t]}</div>
             <div style={S.cardBig}>{Math.round(r.fact * 100)}% <span style={S.cardSub}>de la facturación</span></div>
             <div style={S.cardLin}>{r.n} artículos · {u1(r.uSem)} u./semana</div>
             <div style={S.cardLin}>Margen típico {pct(r.margen)} · gana {$(r.ganSem)}/semana</div>
@@ -126,7 +126,7 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
             ...NIVELES.map(n => {
               const c = celda(t, n), activa = sel && sel.tipo === t && sel.nivel === n
               return (
-                <button key={t + n} style={{ ...S.mCelda, ...(activa ? { borderColor: COLOR[t], background: 'rgba(245,200,0,0.08)' } : {}) }}
+                <button key={t + n} style={{ ...S.mCelda, ...(activa ? { borderColor: COLOR[t], background: 'color-mix(in srgb, var(--accent) 5%, transparent)' } : {}) }}
                   onClick={() => setSel(activa ? null : { tipo: t, nivel: n })} aria-pressed={activa} aria-label={`${NOMBRE_TIPO[t]}, ${NOMBRE_NIVEL[n]}`}>
                   <div style={S.mN}>{c.n} <span style={S.mNsub}>art.</span></div>
                   <div style={S.mGan}>{$(c.gan)}/sem</div>
@@ -164,11 +164,11 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
           </tr></thead>
           <tbody>
             {filasTabla.slice(0, 300).flatMap(f => f.esGrupo ? [
-              <tr key={f.id} onClick={() => alternar(f.id)} style={{ cursor: 'pointer', background: 'rgba(96,165,250,0.06)' }} aria-expanded={abiertos.has(f.id)}>
+              <tr key={f.id} onClick={() => alternar(f.id)} style={{ cursor: 'pointer', background: 'color-mix(in srgb, var(--info) 6%, transparent)' }} aria-expanded={abiertos.has(f.id)}>
                 <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 180, fontWeight: 700 }}><span style={{ color: 'var(--muted)', marginRight: 6 }}>{abiertos.has(f.id) ? '▾' : '▸'}</span>🔗 {f.nombre}<div style={{ ...S.cod, fontWeight: 400 }}>{f.modelos.length} {f.modelos.length === 1 ? 'artículo' : 'artículos'}</div></td>
                 <td style={S.td}>{TIPOS.filter(t => f.tipos[t]).map(t => <div key={t} style={{ color: COLOR[t] }}>{f.tipos[t]} {NOMBRE_TIPO[t]}</div>)}</td>
                 <td style={S.td}>{f.precio === f.precioMax ? $(f.precio) : <>{$(f.precio)}<div style={S.cod}>a {$(f.precioMax)}</div></>}</td>
-                <td style={{ ...S.td, color: f.margen == null ? 'var(--muted)' : f.margen < 0.4 ? '#f59e0b' : 'var(--text)' }}>{pct(f.margen)}</td>
+                <td style={{ ...S.td, color: f.margen == null ? 'var(--muted)' : f.margen < 0.4 ? 'var(--aviso)' : 'var(--text)' }}>{pct(f.margen)}</td>
                 <td style={S.td}>{u1(f.uSem)}</td>
                 <td style={{ ...S.td, fontWeight: 700 }}>{f.ganSem == null ? '–' : $(f.ganSem)}</td>
                 <td style={S.td}>{pct(f.pctTurista)}</td>
@@ -186,21 +186,21 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
 
   function filaArticulo(f, modelo) {
     return (
-              <tr key={f.id} style={modelo ? { background: 'rgba(96,165,250,0.03)' } : undefined}>
+              <tr key={f.id} style={modelo ? { background: 'color-mix(in srgb, var(--info) 3%, transparent)' } : undefined}>
                 <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 180, ...(modelo ? { paddingLeft: 26 } : {}) }}>{modelo && <span style={{ color: 'var(--muted)' }}>└ </span>}{f.nombre}<div style={S.cod}>{f.id}{f.grupo && !modelo ? ` · ${f.grupo}` : ''}</div></td>
                 <td style={{ ...S.td, color: COLOR[f.tipo] }}>{NOMBRE_TIPO[f.tipo]}{f.manual && <span title={`Forzado a mano (por precio sería ${NOMBRE_TIPO[f.tipoAuto] || '–'})`}> ✋</span>}<div style={S.cod}>{NOMBRE_NIVEL[f.nivel]}</div>
-                  {f.cambioPrecio && <div style={{ ...S.cod, color: '#60a5fa', whiteSpace: 'normal', maxWidth: 190 }} title={`La rotación cuenta solo lo vendido al precio actual. "Antes" = hasta 8 semanas antes del cambio, sin las primeras 4 semanas del producto${f.cambioPrecio.sinStockAlgunosDias ? '; sin contar los días sin stock' : ''}.`}>
+                  {f.cambioPrecio && <div style={{ ...S.cod, color: 'var(--info)', whiteSpace: 'normal', maxWidth: 190 }} title={`La rotación cuenta solo lo vendido al precio actual. "Antes" = hasta 8 semanas antes del cambio, sin las primeras 4 semanas del producto${f.cambioPrecio.sinStockAlgunosDias ? '; sin contar los días sin stock' : ''}.`}>
                     {$(f.cambioPrecio.precioAntes)} → {$(f.precio)} hace {f.cambioPrecio.dias} d · {f.cambioPrecio.comparable
                       ? <>antes {u1(f.cambioPrecio.uSemAntes)}/sem ({f.cambioPrecio.diasAntes} d), ahora {u1(f.cambioPrecio.uSemDesde)}/sem ({f.cambioPrecio.diasDesde} d)</>
-                      : <>ahora {u1(f.cambioPrecio.uSemDesde)}/sem · <span style={{ color: '#f59e0b' }}>sin comparación: antes del cambio el producto era nuevo</span></>}
+                      : <>ahora {u1(f.cambioPrecio.uSemDesde)}/sem · <span style={{ color: 'var(--aviso)' }}>sin comparación: antes del cambio el producto era nuevo</span></>}
                   </div>}</td>
                 <td style={S.td}>{$(f.precio)}</td>
-                <td style={{ ...S.td, color: f.margen == null ? 'var(--muted)' : f.margen < 0.4 ? '#f59e0b' : 'var(--text)' }}>{pct(f.margen)}</td>
+                <td style={{ ...S.td, color: f.margen == null ? 'var(--muted)' : f.margen < 0.4 ? 'var(--aviso)' : 'var(--text)' }}>{pct(f.margen)}</td>
                 <td style={S.td}>{u1(f.uSem)}</td>
                 <td style={{ ...S.td, fontWeight: 700 }}>{f.ganSem == null ? '–' : $(f.ganSem)}</td>
                 <td style={S.td}>{pct(f.pctTurista)}</td>
                 <td style={S.td}>{pct(f.pctLocal)}</td>
-                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 170, ...(f.evaluacionCambio?.veredicto === 'volver' ? { color: '#ef4444', fontWeight: 700 } : {}) }}>{f.accion}{f.aviso && <div style={S.aviso}>{f.aviso}</div>}</td>
+                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 170, ...(f.evaluacionCambio?.veredicto === 'volver' ? { color: 'var(--mal)', fontWeight: 700 } : {}) }}>{f.accion}{f.aviso && <div style={S.aviso}>{f.aviso}</div>}</td>
               </tr>
     )
   }
@@ -208,34 +208,34 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
 
 const S = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 20px 20px' },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5 },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 3 },
-  cardTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, letterSpacing: 1.5 },
-  cardBig: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color: 'var(--text)' },
-  cardSub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize: 12, color: 'var(--muted)' },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 3 },
+  cardTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15 },
+  cardBig: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 26, color: 'var(--text)' },
+  cardSub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize:13, color: 'var(--muted)' },
   cardLin: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)' },
   matrizWrap: { overflowX: 'auto' },
   matriz: { display: 'grid', gridTemplateColumns: '78px repeat(3, minmax(96px, 1fr))', gap: 8, minWidth: 380 },
-  mHead: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center', alignSelf: 'end' },
-  mTipo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, alignSelf: 'center' },
-  mCelda: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '8px 8px', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2, color: 'var(--text)' },
-  mN: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20 },
-  mNsub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize: 11, color: 'var(--muted)' },
-  mGan: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: '#22c55e', fontWeight: 600 },
-  mAccion: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', lineHeight: 1.3 },
+  mHead: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', textAlign: 'center', alignSelf: 'end' },
+  mTipo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, alignSelf: 'center' },
+  mCelda: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '8px 8px', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2, color: 'var(--text)' },
+  mN: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20 },
+  mNsub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize:13, color: 'var(--muted)' },
+  mGan: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--success)', fontWeight: 600 },
+  mAccion: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.3 },
   filtros: { display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
-  search: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', width: '100%', maxWidth: 300, boxSizing: 'border-box' },
-  chipSel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: 'rgba(245,200,0,0.12)', border: '1.5px solid var(--accent)', color:'var(--accent-text)', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' },
-  cuenta: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
+  search: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', width: '100%', maxWidth: 300, boxSizing: 'border-box' },
+  chipSel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: 'color-mix(in srgb, var(--accent) 7%, transparent)', border: '1px solid var(--accent)', color:'var(--accent-text)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer' },
+  cuenta: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
   tablaWrap: { overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   tabla: { width: '100%', minWidth: 860, borderCollapse: 'collapse' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: '8px', borderBottom: '1.5px solid var(--border)', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '8px', borderBottom: '1px solid var(--border)', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', verticalAlign: 'top' },
-  cod: { fontSize: 11, color: 'var(--muted)', marginTop: 2 },
-  aviso: { fontSize: 11, color: '#f59e0b', marginTop: 2, fontWeight: 600 },
-  seg: { display: 'inline-flex', border: '1.5px solid var(--border)', borderRadius: 10, overflow: 'hidden', marginLeft: 'auto' },
-  segBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, letterSpacing: 0.5, padding: '7px 14px', background: 'transparent', color: 'var(--muted)', border: 'none', cursor: 'pointer' },
-  segSep: { borderLeft: '1.5px solid var(--border)' },
-  segActivo: { background: 'rgba(245,200,0,0.14)', color: 'var(--accent-text)' },
+  cod: { fontSize:13, color: 'var(--muted)', marginTop: 2 },
+  aviso: { fontSize:13, color: 'var(--aviso)', marginTop: 2, fontWeight: 600 },
+  seg: { display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden', marginLeft: 'auto' },
+  segBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, padding: '7px 14px', background: 'transparent', color: 'var(--muted)', border: 'none', cursor: 'pointer' },
+  segSep: { borderLeft: '1px solid var(--border)' },
+  segActivo: { background: 'color-mix(in srgb, var(--accent) 8%, transparent)', color: 'var(--accent-text)' },
 }

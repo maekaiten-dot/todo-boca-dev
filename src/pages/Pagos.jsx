@@ -1,4 +1,5 @@
 // src/pages/Pagos.jsx
+import { Esqueleto, usePrimeraCarga, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect } from 'react'
 import { parseMonto } from '../lib/montos.js'
@@ -39,14 +40,14 @@ function getEstado(p) {
 }
 
 const ESTADO_CONFIG = {
-  COMPLETO:              { color:'#22c55e', bg:'rgba(34,197,94,0.12)',   label:'Recibido y pagado' },
-  PENDIENTE_PAGO:        { color:'#f59e0b', bg:'rgba(245,158,11,0.12)',  label:'Recibido, pago pendiente' },
-  PENDIENTE_MERCADERIA:  { color:'#3b82f6', bg:'rgba(59,130,246,0.12)',  label:'Pagado, mercadería pendiente' },
+  COMPLETO:              { color:'var(--success)', bg:'color-mix(in srgb, var(--success) 12%, transparent)',   label:'Recibido y pagado' },
+  PENDIENTE_PAGO:        { color:'var(--aviso)', bg:'color-mix(in srgb, var(--aviso) 12%, transparent)',  label:'Recibido, pago pendiente' },
+  PENDIENTE_MERCADERIA:  { color:'var(--info)', bg:'rgba(169,193,255,0.12)',  label:'Pagado, mercadería pendiente' },
   GASTO:                 { color:'#a78bfa', bg:'rgba(167,139,250,0.12)', label:'Gasto independiente' },
   GASTO_PENDIENTE:       { color:'#f472b6', bg:'rgba(244,114,182,0.12)', label:'Gasto sin pagar' },
-  A_COBRAR:              { color:'#2dd4bf', bg:'rgba(45,212,191,0.12)',  label:'A cobrar (nos deben)' },
+  A_COBRAR:              { color:'var(--info)', bg:'rgba(45,212,191,0.12)',  label:'A cobrar (nos deben)' },
   COBRADO:               { color:'#5eaaa0', bg:'rgba(94,170,160,0.10)',  label:'Cobrado' },
-  ANULADO:               { color:'#ef4444', bg:'rgba(239,68,68,0.12)',   label:'Anulado' },
+  ANULADO:               { color:'var(--mal)', bg:'color-mix(in srgb, var(--mal) 12%, transparent)',   label:'Anulado' },
 }
 
 const FORM_VACIO = {
@@ -96,6 +97,12 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('TODOS')
   const [modalAbierto, setModalAbierto] = useState(false)
+  // Celular: primero cargar un pago y ver lo que falta; el resto, detrás de "Ver todo"
+  const [celular, setCelular] = useState(() => window.innerWidth < 600)
+  useEffect(() => { const h = () => setCelular(window.innerWidth < 600); window.addEventListener('resize', h); return () => window.removeEventListener('resize', h) }, [])
+  const [verTodo, setVerTodo] = useState(false)
+  const [cuantos, setCuantos] = useState(12)
+  const [filaAbierta, setFilaAbierta] = useState(null)
   const [editando, setEditando] = useState(null)
   const [form, setForm] = useState({...FORM_VACIO, empleado})
   const [artBusqueda, setArtBusqueda] = useState('')
@@ -509,7 +516,8 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
   const cuentas = [...new Map(deudores.map(n => [claveContraparte(n), n])).values()]
     .map(n => ({ nombre: nombreContraparte(n), ...cuentaCon(pagos, n) })).filter(c => c.totalNosDebe > 0)
 
-  if (loading) return <div style={S.center}><div style={S.loadingText}>Cargando pagos...</div></div>
+  const primera = usePrimeraCarga(loading, error)
+  if (primera) return <Esqueleto titulo="Pagos" franja />
   if (error) return (
     <div style={S.center}>
       <div style={S.errorText}>{error}</div>
@@ -517,27 +525,93 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
     </div>
   )
 
+  const acciones = p => (<>
+                      {p.reporte && !p.anulado ? (
+                        // En un reporte cerrado: para cambiarla hay que reabrir el reporte
+                        <button style={S.compraLink} onClick={() => setReporte({ verId: p.reporte })} title="Cerrada en este reporte. Para cambiarla, reabrí el reporte.">🧾 {p.reporte}</button>
+                      ) : (
+                      <div style={{display:'flex', gap:6}}>
+                        {!p.anulado && p.tipo === TIPO_A_COBRAR && saldoPago(p) > 0 && <button style={S.pagarBtn} onClick={() => setCobrar({ modo: 'cobro', renglon: p })} title="Registrar lo que devolvió">Cobrar</button>}
+                        {!p.anulado && p.tipo !== TIPO_A_COBRAR && p.tipo !== TIPO_SALDO && !p.pagado && (p.costoTotal || 0) - (p.montoPagado || 0) > 0.5 && (
+                          <button style={S.pagarBtn} title={p.tipo === 'MERCADERÍA' || p.compra ? 'Pagar la compra (total o parcial)' : 'Registrar el pago (total o parcial)'}
+                            onClick={() => p.tipo === 'MERCADERÍA' || p.compra ? setCompraAbierta(claveCompra(p)) : setPagando(p)}>{(p.montoPagado || 0) > 0 ? 'Pagar resto' : 'Pagar'}</button>
+                        )}
+                        {!p.anulado && p.tipo !== TIPO_SALDO && <button style={S.editBtn} onClick={() => p.tipo === TIPO_A_COBRAR ? setCobrar({ modo: 'editar', renglon: p }) : abrirEditar(p)}>✏️</button>}
+                        {!p.anulado && <button style={S.anularBtn} onClick={() => setConfirmAnular(p)}>Anular</button>}
+                      </div>
+                      )}
+  </>)
+
+  // En el celular los pagos van en renglones que entran enteros (en la tablet y la compu, la tabla)
+  const f$ = n => '$' + Math.round(n || 0).toLocaleString('es-AR')
+  const lista = cuantos => (
+    <ul style={{ listStyle:'none' }}>
+      {pagosFiltrados.slice(0, cuantos).map(p => {
+        const estado = getEstado(p), falta = (p.costoTotal || 0) - (p.montoPagado || 0)
+        const art = articulos.find(a => a.id === p.articuloId)
+        const [txt, color] = p.anulado ? ['Anulado', 'var(--muted)'] : estado === 'PENDIENTE_MERCADERIA' ? ['Pagado, falta que llegue', 'var(--info)'] : p.tipo === TIPO_A_COBRAR ? (saldoPago(p) > 0 ? ['Nos deben', 'var(--info)'] : ['Cobrado', 'var(--success)']) : !p.pagado && falta > 0.5 ? [p.montoPagado > 0 ? `Faltan ${f$(falta)}` : 'Falta pagar', 'var(--aviso)'] : ['Pagado', 'var(--success)']
+        const abierto = filaAbierta === p.rowNum
+        const sub = [p.tipo === 'MERCADERÍA' && p.cantidad ? `${p.cantidad} ${p.cantidad === 1 ? 'unidad' : 'unidades'}` : p.tipo === 'GASTO' ? (p.etiqueta && p.etiqueta !== p.descripcion ? p.etiqueta : 'Gasto') : '', String(p.fechaIngreso || p.fechaPago || '').split('/').slice(0, 2).join('/'), p.proveedor].filter(Boolean).join(', ')
+        return (
+          <li key={p.rowNum} style={{ borderTop:'1px solid var(--border)' }}>
+            <button style={{ ...S.fila, ...(p.anulado ? { opacity:.55 } : {}) }} onClick={() => setFilaAbierta(abierto ? null : p.rowNum)} aria-expanded={abierto}>
+              <span style={S.filaFoto}><span aria-hidden="true">{p.tipo === 'MERCADERÍA' ? '🏷' : '🧾'}</span>{art?.foto && <img src={urlLiviana(art.foto, 300)} alt="" loading="lazy" style={S.filaImg} onError={e => e.currentTarget.style.display='none'} />}</span>
+              <span style={{ flex:1, minWidth:0 }}><span style={S.filaNombre}>{p.articuloNombre || p.descripcion || p.etiqueta}</span><span style={S.filaSub}>{sub}</span></span>
+              <span style={{ textAlign:'right' }}><span style={S.filaMonto}>{f$(p.costoTotal || p.montoPagado)}</span><span style={{ display:'block', fontSize:14, color, whiteSpace:'nowrap' }}>{txt}</span></span>
+            </button>
+            {abierto && <div style={S.filaAcciones} className="acciones-pago">{(p.tipo === 'MERCADERÍA' || p.compra) && !p.anulado && p.tipo !== TIPO_A_COBRAR && <button style={S.editBtn} onClick={() => setCompraAbierta(claveCompra(p))}>Ver la compra</button>}{acciones(p)}</div>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+
   return (
-    <div style={S.page}>
+    <div className={clasePagina(loading)} style={S.page}>
       {toast && (
         <div style={{...S.toast, ...(toast.type==='error' ? S.toastError : S.toastSuccess)}}>
           {toast.msg}
         </div>
       )}
 
-      <div style={S.header}>
-        <div style={S.headerTitle}>PAGOS</div>
-        <div style={{display:'flex', gap:8}}>
-          <button style={S.refreshBtn} onClick={cargar}>↻</button>
-          <button style={{...S.newBtn, background:'none', border:'1.5px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setEscaneando(true)}>📷 Escanear factura</button>
-          <button style={{...S.newBtn, background:'none', border:'1.5px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setReporte({})} title="Juntar pagos y &quot;a cobrar&quot; de una persona en una hoja, exportarla y, si querés, cerrarlos">🧾 Reporte</button>
-          <button style={{...S.newBtn, background:'none', border:'1.5px solid #2dd4bf', color:'#2dd4bf'}} onClick={() => setCobrar({ modo: 'nuevo' })} title="Mercadería o gastos que nos debe Mitad de cuadra (Mamá) u otro">+ A cobrar</button>
+      {celular && (
+        <div>
+          <div style={S.simpleCab}>
+            <h1 style={{ fontWeight:600, fontSize:20 }}>Pagos</h1>
+            <button style={S.simpleIcono} onClick={cargar} aria-label="Actualizar"><span className="giro">↻</span></button>
+          </div>
+          <button style={S.cargarBtn} onClick={abrirNuevo}><span>Cargar un pago</span><span aria-hidden="true">➕</span></button>
+          <div style={S.simpleAcc}>
+            <button style={S.simpleBtn} onClick={() => setEscaneando(true)}>📷 Escanear factura</button>
+            <button style={S.simpleBtn} onClick={() => setCobrar({ modo: 'nuevo' })}>Anotar a cobrar</button>
+          </div>
+          {!verTodo && (<>
+            <div style={S.simpleDeuda}>
+              <span><span style={{ display:'block', color:'var(--muted)' }}>Falta pagar</span><span style={S.simpleNum}>{f$(totalPendiente)}</span></span>
+              <button style={{ ...S.simpleBtn, flex:'none', ...(filtroEstado === 'PENDIENTE_PAGO' ? { background:'var(--accent)', color:'var(--on-accent)' } : {}) }} aria-pressed={filtroEstado === 'PENDIENTE_PAGO'} onClick={() => setFiltroEstado(filtroEstado === 'PENDIENTE_PAGO' ? 'TODOS' : 'PENDIENTE_PAGO')}>Ver qué falta</button>
+            </div>
+            <div style={S.simpleLista}>
+              <h2 style={{ fontWeight:600, fontSize:20, paddingBottom:10 }}>{filtroEstado === 'PENDIENTE_PAGO' ? 'Falta pagar' : 'Últimos pagos'}</h2>
+              {pagosFiltrados.length ? lista(cuantos) : <div style={S.emptyText}>No hay nada pendiente.</div>}
+              {pagosFiltrados.length > cuantos && <button style={{ ...S.simpleBtn, width:'100%', marginTop:14 }} onClick={() => setCuantos(n => n + 20)}>Mostrar más</button>}
+            </div>
+          </>)}
+          <div style={{ padding:'14px 20px' }}><button style={{ ...S.simpleBtn, width:'100%' }} aria-expanded={verTodo} onClick={() => { setVerTodo(v => !v); setFiltroEstado('TODOS') }}>{verTodo ? 'Volver a lo simple' : 'Ver todo: totales, cuentas, compras y filtros'}</button></div>
+        </div>
+      )}
+      {!celular && <div style={S.header}>
+        <div style={S.headerTitle}>Pagos</div>
+        <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+          <button style={S.refreshBtn} onClick={cargar}><span className="giro">↻</span></button>
+          <button style={{...S.newBtn, background:'none', border:'1px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setEscaneando(true)}>📷 Escanear factura</button>
+          <button style={{...S.newBtn, background:'none', border:'1px solid var(--accent)', color:'var(--accent-text)'}} onClick={() => setReporte({})} title="Juntar pagos y &quot;a cobrar&quot; de una persona en una hoja, exportarla y, si querés, cerrarlos">🧾 Reporte</button>
+          <button style={{...S.newBtn, background:'none', border:'1px solid var(--info)', color:'var(--info)'}} onClick={() => setCobrar({ modo: 'nuevo' })} title="Mercadería o gastos que nos debe Mitad de cuadra (Mamá) u otro">+ A cobrar</button>
           <button style={S.newBtn} onClick={abrirNuevo}>+ Nuevo</button>
         </div>
-      </div>
+      </div>}
 
-      {presupuesto && presupuesto.estado !== 'verde' && (
-        <div style={{ margin: '0 16px 10px', padding: '10px 12px', borderRadius: 10, border: `1.5px solid ${presupuesto.estado === 'rojo' ? '#ef4444' : '#facc15'}`, background: presupuesto.estado === 'rojo' ? 'rgba(239,68,68,0.12)' : 'rgba(250,204,21,0.10)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' }}>
+      {(!celular || verTodo) && presupuesto && presupuesto.estado !== 'verde' && (
+        <div style={{ margin: '0 16px 10px', padding: '10px 12px', borderRadius: 6, border: `1px solid ${presupuesto.estado === 'rojo' ? 'var(--mal)' : 'var(--aviso)'}`, background: presupuesto.estado === 'rojo' ? 'color-mix(in srgb, var(--mal) 12%, transparent)' : 'color-mix(in srgb, var(--accent) 6%, transparent)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' }}>
           <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
             {presupuesto.avisos.map((a, i) => <div key={i}>{a.nivel === 'rojo' ? '⛔' : '⚠️'} {a.texto}</div>)}
             <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>Libre para mercadería este mes: ${Math.round(presupuesto.libreEstimado).toLocaleString('es-AR')} · para reponer lo que se espera vender: ${Math.round(presupuesto.paraReponer).toLocaleString('es-AR')}</div>
@@ -560,6 +634,8 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         />
       )}
 
+      {(!celular || verTodo) && (<>
+      {celular && <div style={{ padding:'0 20px 12px' }}><button style={S.simpleBtn} onClick={() => setReporte({})}>🧾 Reporte</button></div>}
       {/* Resumen */}
       <div style={S.resumenRow}>
         <div style={S.resumenCard}>
@@ -567,7 +643,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
           <div style={S.resumenLabel}>Total pagado</div>
         </div>
         <div style={S.resumenCard}>
-          <div style={{...S.resumenValue, color:'#f59e0b'}}>${Math.round(totalPendiente).toLocaleString('es-AR')}</div>
+          <div style={{...S.resumenValue, color:'var(--aviso)'}}>${Math.round(totalPendiente).toLocaleString('es-AR')}</div>
           <div style={S.resumenLabel}>Deuda pendiente</div>
         </div>
       </div>
@@ -577,10 +653,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         const f$ = n => '$' + Math.round(n).toLocaleString('es-AR')
         return (
           <div key={c.nombre} style={S.cuenta} aria-label={`Cuenta con ${c.nombre}`}>
-            <span style={S.cuentaTitulo}>CUENTA CON {c.nombre.toUpperCase()}</span>
-            <span>Nos debe <b style={{ color: '#2dd4bf' }}>{f$(c.totalNosDebe)}</b> <span style={S.cuentaSub}>({c.nosDebe.length})</span></span>
-            <span>Le debemos <b style={{ color: '#f59e0b' }}>{f$(c.totalLeDebemos)}</b> <span style={S.cuentaSub}>({c.leDebemos.length})</span></span>
-            <span>Neto: <b style={{ color: neto >= 0 ? '#2dd4bf' : '#f59e0b' }}>{neto >= 0 ? `nos debe ${f$(neto)}` : `le debemos ${f$(-neto)}`}</b></span>
+            <span style={S.cuentaTitulo}>Cuenta con {c.nombre}</span>
+            <span>Nos debe <b style={{ color: 'var(--info)' }}>{f$(c.totalNosDebe)}</b> <span style={S.cuentaSub}>({c.nosDebe.length})</span></span>
+            <span>Le debemos <b style={{ color: 'var(--aviso)' }}>{f$(c.totalLeDebemos)}</b> <span style={S.cuentaSub}>({c.leDebemos.length})</span></span>
+            <span>Neto: <b style={{ color: neto >= 0 ? 'var(--info)' : 'var(--aviso)' }}>{neto >= 0 ? `nos debe ${f$(neto)}` : `le debemos ${f$(-neto)}`}</b></span>
             <button style={S.compensarBtn} onClick={() => setReporte({ contraparte: c.nombre })}>🧾 Armar reporte</button>
           </div>
         )
@@ -588,7 +664,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
 
       {/* Referencias de colores */}
       <div style={S.referencias}>
-        <div style={S.refTitle}>REFERENCIAS</div>
+        <div style={S.refTitle}>Referencias</div>
         <div style={S.refGrid}>
           {Object.entries(ESTADO_CONFIG).map(([key, cfg]) => (
             <div key={key} style={S.refItem}>
@@ -640,14 +716,14 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               <tbody>
                 {comprasFiltradas.map(c => (
                   <tr key={c.clave} style={S.tr} data-compra={c.compra || c.clave}>
-                    <td style={{...S.td, padding:'0 0 0 4px'}}><div style={{width:4, height:36, borderRadius:2, background: c.saldo > 0 ? '#f59e0b' : '#22c55e'}} /></td>
-                    <td style={{...S.td, ...S.tdId}}>{c.compra || <span style={{color:'var(--muted)'}}>sin número</span>}{c.comprobante && <div style={{fontSize:11, color:'var(--muted)'}}>Nº {c.comprobante}</div>}</td>
+                    <td style={{...S.td, padding:'0 0 0 4px'}}><div style={{width:4, height:36, borderRadius:3, background: c.saldo > 0 ? 'var(--aviso)' : 'var(--success)'}} /></td>
+                    <td style={{...S.td, ...S.tdId}}>{c.compra || <span style={{color:'var(--muted)'}}>sin número</span>}{c.comprobante && <div style={{fontSize:13, color:'var(--muted)'}}>Nº {c.comprobante}</div>}</td>
                     <td style={S.td}>{c.proveedor || '—'}</td>
                     <td style={S.td}>{c.fechaIngreso || '—'}</td>
                     <td style={{...S.td, ...S.tdNombre}}>{textoRenglones(c)} · <span style={{color:'var(--muted)'}}>{c.renglones.slice(0, 3).map(r => r.articuloNombre || r.descripcion).join(', ')}{c.renglones.length > 3 ? '…' : ''}</span></td>
                     <td style={S.td}>${Math.round(c.total).toLocaleString('es-AR')}</td>
-                    <td style={{...S.td, color:'#22c55e'}}>${Math.round(c.pagado).toLocaleString('es-AR')}</td>
-                    <td style={{...S.td, fontWeight:700, color: c.saldo > 0 ? '#f59e0b' : 'var(--muted)'}}>{c.saldo > 0 ? `$${Math.round(c.saldo).toLocaleString('es-AR')}` : '✓'}</td>
+                    <td style={{...S.td, color:'var(--success)'}}>${Math.round(c.pagado).toLocaleString('es-AR')}</td>
+                    <td style={{...S.td, fontWeight:700, color: c.saldo > 0 ? 'var(--aviso)' : 'var(--muted)'}}>{c.saldo > 0 ? `$${Math.round(c.saldo).toLocaleString('es-AR')}` : '✓'}</td>
                     <td style={S.td}><button style={c.saldo > 0 ? S.pagarBtn : {...S.editBtn, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, padding:'5px 12px'}} onClick={() => setCompraAbierta(c.clave)}>{c.saldo > 0 ? 'Pagar' : 'Ver'}</button></td>
                   </tr>
                 ))}
@@ -661,7 +737,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
       {vista === 'renglones' && <div style={S.tableWrap}>
         {pagosFiltrados.length === 0 ? (
           <div style={S.emptyText}>Sin registros</div>
-        ) : (
+        ) : celular ? (<>{lista(cuantos)}{pagosFiltrados.length > cuantos && <button style={{ ...S.simpleBtn, width:'100%', marginTop:14 }} onClick={() => setCuantos(n => n + 20)}>Mostrar más</button>}</>) : (
           <table style={S.table}>
             <thead>
               <tr>
@@ -689,7 +765,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                 return (
                   <tr key={p.rowNum} style={{...S.tr, ...(p.anulado ? S.trAnulado : {})}}>
                     <td style={{...S.td, padding:'0 0 0 4px'}}>
-                      <div style={{width:4, height:36, borderRadius:2, background: cfg.color}} />
+                      <div style={{width:4, height:36, borderRadius:3, background: cfg.color}} />
                     </td>
                     <td style={{...S.td, ...S.tdId}}>{p.idPago}</td>
                     <td style={{...S.td, whiteSpace:'nowrap'}}>
@@ -698,17 +774,17 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                         : (p.tipo === 'MERCADERÍA' || p.compra) && !p.anulado
                         ? <button style={S.compraLink} onClick={() => setCompraAbierta(claveCompra(p))} title="Ver la compra">{p.compra || 'ver compra'}</button>
                         : <span style={{color:'var(--muted)'}}>—</span>}
-                      {p.comprobante && <div style={{fontSize:11, color:'var(--muted)'}}>Nº {p.comprobante}</div>}
+                      {p.comprobante && <div style={{fontSize:13, color:'var(--muted)'}}>Nº {p.comprobante}</div>}
                     </td>
                     <td style={S.td}>
                       <span style={{...S.badge, background: cfg.bg, color: cfg.color}}>
-                        {p.tipo === 'MERCADERÍA' ? 'MERC.' : p.tipo === TIPO_A_COBRAR ? 'COBRAR' : p.tipo === TIPO_SALDO ? 'SALDO' : 'GASTO'}
+                        {p.tipo === 'MERCADERÍA' ? 'Merc.' : p.tipo === TIPO_A_COBRAR ? 'Cobrar' : p.tipo === TIPO_SALDO ? 'Saldo' : 'Gasto'}
                       </span>
                     </td>
                     <td style={{...S.td, ...S.tdNombre}}>
                       <div style={{display:'flex', alignItems:'center', gap:8}}>
                         {art?.foto && <img src={urlLiviana(art.foto, 300)} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
-                        <span>{p.articuloNombre || p.descripcion}{p.ediciones && <span style={{ marginLeft: 6, fontSize: 12, color: 'var(--accent-text)', cursor: 'help' }} title={p.ediciones.split(' | ').join('\n')} aria-label={`Corregido: ${p.ediciones}`}>✎{p.ediciones.split(' | ').length}</span>}{p.tipo === 'GASTO' && p.etiqueta && <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>{p.etiqueta}{p.correspondeA ? ` · ${nombreMesGasto(p.correspondeA)}` : ''}</span>}</span>
+                        <span>{p.articuloNombre || p.descripcion}{p.ediciones && <span style={{ marginLeft: 6, fontSize:13, color: 'var(--accent-text)', cursor: 'help' }} title={p.ediciones.split(' | ').join('\n')} aria-label={`Corregido: ${p.ediciones}`}>✎{p.ediciones.split(' | ').length}</span>}{p.tipo === 'GASTO' && p.etiqueta && <span style={{ display: 'block', fontSize:13, color: 'var(--muted)' }}>{p.etiqueta}{p.correspondeA ? ` · ${nombreMesGasto(p.correspondeA)}` : ''}</span>}</span>
                       </div>
                     </td>
                     <td style={S.td}>{p.fechaIngreso || <span style={{color:'var(--muted)'}}>—</span>}</td>
@@ -718,24 +794,11 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     <td style={{...S.td, fontWeight:700, color:'var(--accent-text)'}}>${(p.montoPagado||0).toLocaleString('es-AR')}</td>
                     <td style={{...S.td, color:'var(--muted)'}}>{p.proveedor}</td>
                     <td style={{...S.td, color:'var(--muted)'}}>{p.empleado}</td>
-                    <td style={{...S.td, color:'var(--muted)', whiteSpace:'nowrap', fontSize:12}} title={p.modificado ? `Modificado ${p.modificado}` : 'Fecha de carga (según el ID)'}>
+                    <td style={{...S.td, color:'var(--muted)', whiteSpace:'nowrap', fontSize:13}} title={p.modificado ? `Modificado ${p.modificado}` : 'Fecha de carga (según el ID)'}>
                       {p.modificado ? p.modificado.replace(/^(\d{1,2}\/\d{1,2})\/\d{4}\s+(\d{1,2}:\d{2}).*$/, '$1 $2') : (p.modificadoMs ? new Date(p.modificadoMs - 3 * 3600000).toISOString().slice(0, 10).split('-').reverse().slice(0, 2).join('/') : '—')}
                     </td>
                     <td style={S.td}>
-                      {p.reporte && !p.anulado ? (
-                        // En un reporte cerrado: para cambiarla hay que reabrir el reporte
-                        <button style={S.compraLink} onClick={() => setReporte({ verId: p.reporte })} title="Cerrada en este reporte. Para cambiarla, reabrí el reporte.">🧾 {p.reporte}</button>
-                      ) : (
-                      <div style={{display:'flex', gap:6}}>
-                        {!p.anulado && p.tipo === TIPO_A_COBRAR && saldoPago(p) > 0 && <button style={S.pagarBtn} onClick={() => setCobrar({ modo: 'cobro', renglon: p })} title="Registrar lo que devolvió">Cobrar</button>}
-                        {!p.anulado && p.tipo !== TIPO_A_COBRAR && p.tipo !== TIPO_SALDO && !p.pagado && (p.costoTotal || 0) - (p.montoPagado || 0) > 0.5 && (
-                          <button style={S.pagarBtn} title={p.tipo === 'MERCADERÍA' || p.compra ? 'Pagar la compra (total o parcial)' : 'Registrar el pago (total o parcial)'}
-                            onClick={() => p.tipo === 'MERCADERÍA' || p.compra ? setCompraAbierta(claveCompra(p)) : setPagando(p)}>{(p.montoPagado || 0) > 0 ? 'Pagar resto' : 'Pagar'}</button>
-                        )}
-                        {!p.anulado && p.tipo !== TIPO_SALDO && <button style={S.editBtn} onClick={() => p.tipo === TIPO_A_COBRAR ? setCobrar({ modo: 'editar', renglon: p }) : abrirEditar(p)}>✏️</button>}
-                        {!p.anulado && <button style={S.anularBtn} onClick={() => setConfirmAnular(p)}>Anular</button>}
-                      </div>
-                      )}
+                      {acciones(p)}
                     </td>
                   </tr>
                 )
@@ -744,6 +807,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
           </table>
         )}
       </div>}
+      </>)}
 
       {cobrar && (
         <CobrarModal modo={cobrar.modo} renglon={cobrar.renglon} articulos={articulos} deudores={deudores}
@@ -775,7 +839,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         <div style={S.overlay} onClick={() => !saving && setModalAbierto(false)}>
           <div style={S.modal} onClick={e => e.stopPropagation()}>
             <div style={S.modalHeader}>
-              <div style={S.modalTitle}>{editando ? 'EDITAR PAGO' : 'NUEVO PAGO'}</div>
+              <div style={S.modalTitle}>{editando ? 'Editar pago' : 'Nuevo pago'}</div>
               <button style={S.closeBtn} onClick={() => setModalAbierto(false)}>✕</button>
             </div>
 
@@ -783,7 +847,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
 
               {/* Tipo */}
               <div style={S.fieldGroup}>
-                <label style={S.label}>TIPO</label>
+                <label style={S.label}>Tipo</label>
                 <div style={S.tipoBtns}>
                   {['MERCADERÍA', 'GASTO'].map(t => (
                     <button key={t} style={{...S.tipoBtn, ...(form.tipo===t ? S.tipoBtnActive : {})}} onClick={() => setForm(f => ({...f, tipo:t, compraSel: t === 'GASTO' ? (f.compraSel === 'NUEVA' ? '' : f.compraSel) : (f.compraSel || (editando ? '' : 'NUEVA'))}))}>
@@ -796,7 +860,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Artículo (solo MERCADERÍA) */}
               {form.tipo === 'MERCADERÍA' && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>ARTÍCULO *</label>
+                  <label style={S.label}>Artículo *</label>
                   {form.articuloId ? (
                     <div style={S.artSeleccionado}>
                       <FotoArticulo src={form.articuloFoto} />
@@ -825,7 +889,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                               <FotoArticulo src={a.foto} />
                               <div>
                                 <div style={{fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--text)'}}>{a.nombre}</div>
-                                <div style={{fontFamily:'Barlow Condensed, sans-serif', fontSize:12, color:'var(--muted)'}}>{a.id}</div>
+                                <div style={{fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)'}}>{a.id}</div>
                               </div>
                             </button>
                           ))}
@@ -846,19 +910,19 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               )}
               {modoServ && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>DE QUÉ MES SON</label>
+                  <label style={S.label}>De qué mes son</label>
                   <input style={S.input} type="month" value={form.mesServG || mesAnteriorInput()} onChange={e => setForm(f => ({ ...f, mesServG: e.target.value }))} aria-label="Mes de los servicios" />
-                  <label style={{ ...S.label, marginTop: 8 }}>IMPORTES PAGADOS <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un gasto pagado)</span></label>
-                  <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
+                  <label style={{ ...S.label, marginTop: 8 }}>Importes pagados <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un gasto pagado)</span></label>
+                  <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6 }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'Barlow, sans-serif' }}>
                       <thead><tr><th style={S.servGTh}></th>{SERV_G.servicios.map(sv => <th key={sv} style={S.servGTh}>{sv}</th>)}</tr></thead>
                       <tbody>
                         {SERV_G.filas.map(fl => (
                           <tr key={fl.nombre}>
-                            <td style={{ ...S.servGTd, textAlign: 'left', color: 'var(--text)', whiteSpace: 'nowrap' }}>{fl.nombre}<div style={{ fontSize: 11, color: 'var(--muted)' }}>{fl.etiqueta}</div></td>
+                            <td style={{ ...S.servGTd, textAlign: 'left', color: 'var(--text)', whiteSpace: 'nowrap' }}>{fl.nombre}<div style={{ fontSize:13, color: 'var(--muted)' }}>{fl.etiqueta}</div></td>
                             {SERV_G.servicios.map(sv => {
                               const k = `${fl.nombre}|${sv}`
-                              return <td key={sv} style={S.servGTd}><input style={{ ...S.input, textAlign: 'right', padding: '8px 6px', ...(parseMonto(form.servG?.[k]) > 0 ? { borderColor: '#2dd4bf' } : {}) }} inputMode="decimal" placeholder="–" aria-label={`${sv} ${fl.nombre}`}
+                              return <td key={sv} style={S.servGTd}><input style={{ ...S.input, textAlign: 'right', padding: '8px 6px', ...(parseMonto(form.servG?.[k]) > 0 ? { borderColor: 'var(--info)' } : {}) }} inputMode="decimal" placeholder="–" aria-label={`${sv} ${fl.nombre}`}
                                 value={form.servG?.[k] || ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, servG: { ...(f.servG || {}), [k]: v } })) }} /></td>
                             })}
                           </tr>
@@ -866,7 +930,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       </tbody>
                     </table>
                   </div>
-                  <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+                  <div style={{ fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 6 }}>
                     {cargadosServG.length ? `${cargadosServG.length} servicio${cargadosServG.length > 1 ? 's' : ''} · total $${Math.round(cargadosServG.reduce((t, x) => t + x.monto, 0)).toLocaleString('es-AR')} · ` : ''}Se guardan como pagados en la fecha de pago de abajo.
                   </div>
                 </div>
@@ -875,16 +939,16 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Descripción (solo GASTO) */}
               {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>DESCRIPCIÓN *</label>
+                  <label style={S.label}>Descripción *</label>
                   <input style={S.input} value={form.descripcion} onChange={e => { const d = e.target.value; setForm(f => ({ ...f, descripcion: d, ...(f.etiquetaTocada ? {} : { etiqueta: sugerirEtiqueta(d) }) })) }} placeholder="Alquiler, panadería, etc." />
                 </div>
               )}
               {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>ETIQUETA *</label>
+                  <label style={S.label}>Etiqueta *</label>
                   {GRUPOS_GASTO.map(g => (
                     <div key={g.grupo} style={{ marginBottom: 6 }}>
-                      <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', margin: '2px 0 4px' }}>{g.grupo}</div>
+                      <div style={{ fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', margin: '2px 0 4px' }}>{g.grupo}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                         {g.etiquetas.map(e => (
                           <button key={e} type="button" onClick={() => setForm(f => ({ ...f, etiqueta: e, etiquetaTocada: true,
@@ -899,11 +963,11 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               )}
               {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>CORRESPONDE A (MES)</label>
+                  <label style={S.label}>Corresponde a (mes)</label>
                   <select style={S.input} value={form.correspondeA || sugerirMes(form.descripcion, form.fechaPago || hoy(), form.etiqueta)} onChange={e => setForm(f => ({ ...f, correspondeA: e.target.value }))}>
                     {[...new Set([...(form.correspondeA ? [form.correspondeA] : []), ...mesesParaElegir()])].map(k => <option key={k} value={k}>{nombreMesGasto(k)}</option>)}
                   </select>
-                  <div style={{ fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>Ej.: el sueldo de octubre pagado en noviembre va en octubre.</div>
+                  <div style={{ fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 4 }}>Ej.: el sueldo de octubre pagado en noviembre va en octubre.</div>
                 </div>
               )}
 
@@ -911,7 +975,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               <div style={S.fieldRow}>
                 {form.tipo === 'MERCADERÍA' && (
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>FECHA INGRESO MERCADERÍA</label>
+                    <label style={S.label}>Fecha ingreso mercadería</label>
                     <input
                       style={S.inputDate}
                       type="date"
@@ -931,7 +995,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   </div>
                 )}
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>FECHA PAGO</label>
+                  <label style={S.label}>Fecha pago</label>
                   <input
                     style={S.inputDate}
                     type="date"
@@ -954,7 +1018,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       {tallesSel.map(v => (
                         <label key={v.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--text)' }}>
                           {talleDe(v.id)}
-                          <input style={{ ...S.qtyInput, width: 54, border: '1.5px solid var(--border)', borderRadius: 8 }} type="text" inputMode="numeric" aria-label={`Talle ${talleDe(v.id)}`}
+                          <input style={{ ...S.qtyInput, width: 54, border: '1px solid var(--border)', borderRadius: 6 }} type="text" inputMode="numeric" aria-label={`Talle ${talleDe(v.id)}`}
                             value={form.cantTalles?.[v.id] || ''} placeholder="0"
                             onChange={e => setForm(f => { const ct = { ...(f.cantTalles || {}), [v.id]: e.target.value.replace(/\D/g, '') }; return { ...f, cantTalles: ct, cantidad: String(Object.values(ct).reduce((s, x) => s + (Number(x) || 0), 0)) } })} />
                         </label>
@@ -963,7 +1027,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   </div>
                   ) : (
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>CANTIDAD</label>
+                    <label style={S.label}>Cantidad</label>
                     {artSel && !editando && /camiset|remera|chomba|buzo|campera|short|pantal|musculosa|conjunto|talle/i.test(artSel.nombre || '') && (
                       <button type="button" style={{ background: 'none', border: 'none', padding: 0, margin: '0 0 6px', color: 'var(--accent-text)', textDecoration: 'underline', cursor: 'pointer', fontSize: 13, textAlign: 'left' }}
                         onClick={() => setSeparando(artSel)}>👕 ¿Va por talle? Separar por talle</button>
@@ -976,7 +1040,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   </div>
                   )}
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>COSTO UNITARIO</label>
+                    <label style={S.label}>Costo unitario</label>
                     <input style={S.input} type="text" inputMode="numeric" value={form.costoUnitario} onChange={e => setForm(f => ({...f, costoUnitario: e.target.value}))} />
                   </div>
                 </div>
@@ -985,8 +1049,8 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Costo total calculado */}
               {form.tipo === 'MERCADERÍA' && costoTotal > 0 && (
                 <div style={S.costoTotalWrap}>
-                  <span style={{fontFamily:'Barlow Condensed, sans-serif', fontSize:14, color:'var(--muted)'}}>COSTO TOTAL</span>
-                  <span style={{fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)'}}>
+                  <span style={{fontFamily:'Barlow Condensed, sans-serif', fontSize:14, color:'var(--muted)'}}>Costo total</span>
+                  <span style={{fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, color:'var(--accent-text)'}}>
                     ${costoTotal.toLocaleString('es-AR')}
                   </span>
                 </div>
@@ -997,11 +1061,11 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                 <div style={S.artCostoBox} aria-label="Costo y precio del artículo">
                   {cambiaCosto && (
                     <div role="radiogroup" aria-label="Costo del artículo" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 1, color: 'var(--muted)' }}>COSTO DEL ARTÍCULO (HOY ${Math.round(cuArt).toLocaleString('es-AR')})</div>
+                      <div style={{ fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' }}>Costo del artículo (hoy ${Math.round(cuArt).toLocaleString('es-AR')})</div>
                       {cuPromedio != null && (
                         <label style={S.checkLabel}>
                           <input type="radio" name="modoCosto" checked={modoCosto === 'promedio'} onChange={() => setForm(f => ({ ...f, modoCosto: 'promedio' }))} />
-                          <span>Costo promedio: <b>${cuPromedio.toLocaleString('es-AR')}</b> <span style={{ color: 'var(--muted)', fontSize: 12 }}>({stockArt} en stock a ${Math.round(cuArt).toLocaleString('es-AR')} + {cantForm} a ${cuForm.toLocaleString('es-AR')})</span></span>
+                          <span>Costo promedio: <b>${cuPromedio.toLocaleString('es-AR')}</b> <span style={{ color: 'var(--muted)', fontSize:13 }}>({stockArt} en stock a ${Math.round(cuArt).toLocaleString('es-AR')} + {cantForm} a ${cuForm.toLocaleString('es-AR')})</span></span>
                         </label>
                       )}
                       <label style={S.checkLabel}>
@@ -1015,7 +1079,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     </div>
                   )}
                   <div style={S.precioLinea}>
-                    <span>Precio de venta <b>${Math.round(precioArt).toLocaleString('es-AR')}</b> · margen {cambiaCosto && costoArtNuevo != null ? <>{margen(precioArt, cuArt)} → <b style={{color: costoArtNuevo > cuArt ? '#f59e0b' : '#22c55e'}}>{margen(precioArt, costoArtNuevo)}</b></> : <b>{margen(precioArt, cambiaCosto ? cuArt : cuForm)}</b>}</span>
+                    <span>Precio de venta <b>${Math.round(precioArt).toLocaleString('es-AR')}</b> · margen {cambiaCosto && costoArtNuevo != null ? <>{margen(precioArt, cuArt)} → <b style={{color: costoArtNuevo > cuArt ? 'var(--aviso)' : 'var(--success)'}}>{margen(precioArt, costoArtNuevo)}</b></> : <b>{margen(precioArt, cambiaCosto ? cuArt : cuForm)}</b>}</span>
                     {!form.cambiarPrecio && <button style={S.linkBtn} onClick={() => setForm(f => ({...f, cambiarPrecio: true, precioNuevo: String(Math.round(precioArt))}))}>Cambiar precio</button>}
                   </div>
                   {form.cambiarPrecio && (
@@ -1031,7 +1095,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Gasto de una compra (flete, envío…): suma al total de esa compra */}
               {form.tipo === 'GASTO' && !modoServ && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>¿ES PARTE DE UNA COMPRA?</label>
+                  <label style={S.label}>¿Es parte de una compra?</label>
                   <div style={S.compraOpciones}>
                     <button style={{...S.compraOpcion, ...(!form.compraSel ? S.compraOpcionActiva : {})}} onClick={() => setForm(f => ({...f, compraSel: ''}))}>No, es un gasto suelto</button>
                     {comprasRecientes.map(c => (
@@ -1041,9 +1105,9 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       </button>
                     ))}
                   </div>
-                  <label style={{...S.label, marginTop:6}}>IMPORTE DEL GASTO *</label>
+                  <label style={{...S.label, marginTop:6}}>Importe del gasto *</label>
                   <input style={S.input} inputMode="numeric" value={form.costoUnitario} onChange={e => setForm(f => ({...f, costoUnitario: e.target.value, cantidad: '1'}))} placeholder="Ej: 15000" aria-label="Importe del gasto" />
-                  <div style={{fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)'}}>
+                  <div style={{fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)'}}>
                     {form.compraSel
                       ? <>Es lo que cuesta el flete o gasto. Se suma al total de la compra {form.compraSel} y cuenta en lo comprado del mes. </>
                       : <>Es lo que cuesta el gasto. </>}
@@ -1055,7 +1119,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Monto pagado y pagado */}
               <div style={{ ...S.fieldRow, ...(modoServ ? { display: 'none' } : {}) }}>
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>MONTO PAGADO {form.tipo === 'GASTO' && <span style={{fontWeight:400}}>(lo que ya pagaste)</span>}</label>
+                  <label style={S.label}>Monto pagado {form.tipo === 'GASTO' && <span style={{fontWeight:400}}>(lo que ya pagaste)</span>}</label>
                   <input style={S.input} type="text" inputMode="numeric" value={form.montoPagado} onChange={e => setForm(f => ({...f, montoPagado: e.target.value}))} />
                   {form.tipo === 'MERCADERÍA' && costoTotal > 0 && (
                     <button style={S.hoyBtn} onClick={() => setForm(f => ({...f, montoPagado: String(costoTotal), pagado: true}))}>= Costo total</button>
@@ -1065,7 +1129,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   )}
                 </div>
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>¿PAGADO?</label>
+                  <label style={S.label}>¿Pagado?</label>
                   <div style={S.tipoBtns}>
                     <button style={{...S.tipoBtn, ...(form.pagado ? S.tipoBtnActive : {})}} onClick={() => setForm(f => ({...f, pagado: true, fechaPago: f.fechaPago || hoy(), montoPagado: parseMonto(f.montoPagado) > 0 ? f.montoPagado : String(montoTotalForm || f.montoPagado)}))}>✓ Sí</button>
                     <button style={{...S.tipoBtn, ...(!form.pagado ? S.tipoBtnActive : {})}} onClick={() => setForm(f => ({...f, pagado: false}))}>✗ No</button>
@@ -1075,7 +1139,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
 
               {/* Proveedor */}
               <div style={{ ...S.fieldGroup, ...(modoServ ? { display: 'none' } : {}) }}>
-                <label style={S.label}>PROVEEDOR</label>
+                <label style={S.label}>Proveedor</label>
                 <input style={S.input} value={form.proveedor} onChange={e => setForm(f => ({...f, proveedor: e.target.value}))} placeholder="Nombre del proveedor..." list="pagos-proveedores" autoComplete="off" />
                 <datalist id="pagos-proveedores">{todosProveedores.map(n => <option key={n} value={n} />)}</datalist>
                 {(() => {
@@ -1083,7 +1147,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                   if (!ant.length) return null
                   return (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 6 }}>
-                      <span style={{ fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' }}>Ya se compró a:</span>
+                      <span style={{ fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' }}>Ya se compró a:</span>
                       {ant.slice(0, 6).map(n => (
                         <button key={n} type="button" style={{ ...S.provChip, ...(normalizr(n) === normalizr(form.proveedor.trim()) ? S.provChipOn : {}) }} onClick={() => setForm(f => ({ ...f, proveedor: n }))}>{n}</button>
                       ))}
@@ -1097,10 +1161,10 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                 const conocido = form.articuloId ? codigoDelProveedor(form.articuloId, form.proveedor) : ''
                 return (
                   <div style={S.fieldGroup}>
-                    <label style={S.label}>CÓDIGO DEL PROVEEDOR <span style={{fontWeight:400}}>(opcional)</span></label>
+                    <label style={S.label}>Código del proveedor <span style={{fontWeight:400}}>(opcional)</span></label>
                     <input style={S.input} value={form.codigoProveedor} onChange={e => setForm(f => ({...f, codigoProveedor: e.target.value}))}
                       placeholder={conocido ? `Ya asociado: ${conocido}` : 'El código del producto en la factura o etiqueta del proveedor'} aria-label="Código del proveedor" />
-                    <div style={{fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)'}}>
+                    <div style={{fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)'}}>
                       {form.codigoProveedor.trim() && !form.proveedor.trim()
                         ? 'Poné el proveedor para que el código quede asociado al artículo.'
                         : `Queda asociado a ${form.articuloId || 'el artículo'}: se puede buscar o escanear con cualquiera de los dos códigos.`}
@@ -1112,7 +1176,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
               {/* Compra (solo MERCADERÍA): agrupa los productos que vinieron juntos */}
               {form.tipo === 'MERCADERÍA' && (
                 <div style={S.fieldGroup}>
-                  <label style={S.label}>COMPRA</label>
+                  <label style={S.label}>Compra</label>
                   <div style={S.compraOpciones}>
                     <button style={{...S.compraOpcion, ...(form.compraSel === 'NUEVA' ? S.compraOpcionActiva : {})}} onClick={() => elegirCompra(null)}>
                       ➕ {editando ? 'Pasar a una compra nueva' : 'Compra nueva'}
@@ -1130,17 +1194,17 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                       <button style={{...S.compraOpcion, ...(form.compraSel === editando.compra ? S.compraOpcionActiva : {})}} onClick={() => setForm(f => ({...f, compraSel: editando.compra}))}><b>{editando.compra}</b> (la actual)</button>
                     )}
                   </div>
-                  <div style={{fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)'}}>
+                  <div style={{fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)'}}>
                     {form.compraSel === 'NUEVA' ? 'Se crea un número de compra nuevo. Si este producto vino con otros ya cargados, elegí esa compra.' : form.compraSel ? `Se suma a la compra ${form.compraSel}.` : 'Queda agrupado por proveedor y fecha, como las compras viejas.'}
                   </div>
-                  <label style={{...S.label, marginTop:6}}>Nº DE FACTURA O REMITO</label>
+                  <label style={{...S.label, marginTop:6}}>Nº de factura o remito</label>
                   <input style={S.input} value={form.comprobante} onChange={e => setForm(f => ({...f, comprobante: e.target.value}))} placeholder="Opcional (ej. 0003-00012345)" />
                 </div>
               )}
 
               {/* Empleado */}
               <div style={S.fieldGroup}>
-                <label style={S.label}>EMPLEADO</label>
+                <label style={S.label}>Empleado</label>
                 <div style={S.empBtns}>
                   {empleadoFijo ? (
                     <div style={{...S.empBtn, ...S.empBtnActive, gridColumn:'span 4'}}>{empleadoFijo}</div>
@@ -1203,107 +1267,122 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
 }
 
 const S = {
-  avisoConteo: { marginTop: 6, background: 'rgba(245,158,11,0.12)', border: '1px solid #f59e0b', borderRadius: 10, padding: '8px 10px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', lineHeight: 1.45, maxWidth: 420 },
-  cuenta: { margin: '0 20px 10px', padding: '10px 14px', background: 'var(--surface)', border: '1.5px solid #2dd4bf', borderRadius: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', flexShrink: 0 },
-  cuentaTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 14, letterSpacing: 1, color: '#2dd4bf' },
-  cuentaSub: { fontSize: 12, color: 'var(--muted)' },
-  compensarBtn: { marginLeft: 'auto', padding: '7px 14px', background: 'rgba(45,212,191,0.15)', border: '1.5px solid #2dd4bf', borderRadius: 8, color: '#2dd4bf', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, cursor: 'pointer' },
+  simpleCab: { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'8px 20px' },
+  simpleIcono: { width:44, height:44, marginRight:-10, background:'none', border:'none', color:'var(--text)', fontSize:24, cursor:'pointer' },
+  cargarBtn: { width:'100%', minHeight:84, padding:'0 20px', display:'flex', alignItems:'center', justifyContent:'space-between', background:'var(--oro)', border:'none', color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:32, cursor:'pointer' },
+  simpleAcc: { display:'flex', gap:8, padding:'14px 20px' },
+  simpleBtn: { flex:1, minHeight:48, padding:'0 14px', background:'var(--surface2)', border:'none', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer' },
+  simpleDeuda: { display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, padding:'6px 20px 18px', fontSize:16 },
+  simpleNum: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:40, lineHeight:1 },
+  simpleLista: { background:'var(--surface)', padding:'16px 20px' },
+  fila: { width:'100%', display:'flex', alignItems:'center', gap:12, padding:'12px 0', background:'none', border:'none', color:'var(--text)', textAlign:'left', fontFamily:'Barlow, sans-serif', cursor:'pointer' },
+  filaFoto: { position:'relative', width:56, height:56, flexShrink:0, borderRadius:6, overflow:'hidden', background:'var(--surface2)', color:'var(--info)', fontSize:22, display:'flex', alignItems:'center', justifyContent:'center' },
+  filaImg: { position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' },
+  filaNombre: { display:'block', fontWeight:500, fontSize:16, lineHeight:1.3 },
+  filaSub: { display:'block', fontSize:14, color:'var(--muted)' },
+  filaMonto: { display:'block', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, lineHeight:1.1 },
+  filaAcciones: { display:'flex', flexWrap:'wrap', gap:8, padding:'0 0 14px 68px' },
+  avisoConteo: { marginTop: 6, background: 'color-mix(in srgb, var(--aviso) 12%, transparent)', border: '1px solid var(--aviso)', borderRadius: 6, padding: '8px 10px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', lineHeight: 1.45, maxWidth: 420 },
+  cuenta: { margin: '0 20px 10px', padding: '10px 14px', background: 'var(--surface)', border: '1px solid var(--info)', borderRadius: 6, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 18px', fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', flexShrink: 0 },
+  cuentaTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 14, color: 'var(--info)' },
+  cuentaSub: { fontSize:13, color: 'var(--muted)' },
+  compensarBtn: { marginLeft: 'auto', padding: '7px 14px', background: 'rgba(45,212,191,0.15)', border: '1px solid var(--info)', borderRadius: 6, color: 'var(--info)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, cursor: 'pointer' },
   page: { display:'flex', flexDirection:'column', height:'100%', overflowY:'auto', position:'relative' },
   center: { display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:'100%', gap:12 },
   loadingText: { fontFamily:'Barlow Condensed, sans-serif', fontSize:22, color:'var(--muted)' },
-  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'#ef4444', textAlign:'center' },
-  retryBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
-  toast: { position:'fixed', top:16, left:'50%', transform:'translateX(-50%)', zIndex:400, padding:'12px 28px', borderRadius:10, fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:18, maxWidth:'92vw', width:'max-content', textAlign:'center', boxSizing:'border-box', boxShadow:'0 4px 20px rgba(0,0,0,0.5)' },
-  toastSuccess: { background:'#22c55e', color:'#000' },
-  toastError: { background:'#ef4444', color:'#fff' },
-  header: { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'2px solid var(--accent)', flexShrink:0 },
-  headerTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:28, color:'var(--accent-text)', textTransform:'uppercase', letterSpacing:2 },
-  refreshBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontSize:22, width:40, height:40, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
-  newBtn: { background:'var(--accent)', border:'none', borderRadius:10, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:15, padding:'0 16px', height:40, cursor:'pointer', letterSpacing:1 },
+  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--mal)', textAlign:'center' },
+  retryBtn: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
+  toast: { position:'fixed', top:16, left:'50%', transform:'translateX(-50%)', zIndex:400, padding:'12px 28px', borderRadius:6, fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:18, maxWidth:'92vw', width:'max-content', textAlign:'center', boxSizing:'border-box', boxShadow:'0 4px 20px rgba(0,0,0,0.5)' },
+  toastSuccess: { background:'var(--success)', color:'var(--on-accent)' },
+  toastError: { background:'var(--mal)', color:'var(--on-accent)' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'none', flexShrink:0 },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  refreshBtn: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontSize:22, width:40, height:40, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
+  newBtn: { whiteSpace:'nowrap', background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, padding:'0 16px', height:40, cursor:'pointer' },
   resumenRow: { display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, padding:'14px 20px 10px' },
-  resumenCard: { background:'var(--surface)', borderRadius:12, padding:'12px 16px', border:'1.5px solid var(--border)' },
-  resumenValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:28, color:'var(--accent-text)' },
-  resumenLabel: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:2 },
-  referencias: { margin:'0 20px 10px', background:'var(--surface)', borderRadius:10, border:'1.5px solid var(--border)', padding:'10px 14px' },
-  refTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:11, color:'var(--muted)', letterSpacing:1, marginBottom:8 },
+  resumenCard: { background:'var(--surface)', borderRadius:6, padding:'12px 16px', border:'1px solid transparent' },
+  resumenValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:28, color:'var(--accent-text)' },
+  resumenLabel: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:2 },
+  referencias: { margin:'0 20px 10px', background:'var(--surface)', borderRadius:6, border:'1px solid transparent', padding:'10px 14px' },
+  refTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', marginBottom:8 },
   refGrid: { display:'flex', flexWrap:'wrap', gap:'6px 16px' },
   refItem: { display:'flex', alignItems:'center', gap:6 },
   refDot: { width:10, height:10, borderRadius:'50%', flexShrink:0 },
-  refLabel: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)' },
+  refLabel: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)' },
   filtrosRow: { display:'flex', alignItems:'center', gap:10, padding:'0 20px 8px', flexWrap:'wrap' },
-  searchWrap: { display:'flex', alignItems:'center', flex:1, minWidth:180, background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'0 12px' },
+  searchWrap: { display:'flex', alignItems:'center', flex:1, minWidth:180, background:'var(--surface)', border:'1px solid transparent', borderRadius:6, padding:'0 12px' },
   searchIcon: { fontSize:18, color:'var(--muted)' },
   searchInput: { flex:1, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'8px 6px' },
   clearBtn: { background:'none', border:'none', color:'var(--muted)', cursor:'pointer', fontSize:14 },
   filtroTabs: { display:'flex', gap:4 },
-  filtroTab: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'7px 12px', background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', cursor:'pointer' },
-  filtroTabActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
+  filtroTab: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'7px 12px', background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', cursor:'pointer' },
+  filtroTabActive: { background:'color-mix(in srgb, var(--accent) 7%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
   tableWrap: { flex:'1 0 auto', overflowX:'auto', padding:'0 20px 20px' },
   table: { width:'100%', borderCollapse:'collapse' },
-  th: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:12, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', padding:'8px 10px', borderBottom:'2px solid var(--border)', textAlign:'left', background:'var(--surface)', position:'sticky', top:0, zIndex:1, whiteSpace:'nowrap' },
+  th: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', padding:'8px 10px', borderBottom:'1px solid var(--border)', textAlign:'left', background:'var(--surface)', position:'sticky', top:0, zIndex:1, whiteSpace:'nowrap' },
   thOrden: { cursor:'pointer', userSelect:'none' },
-  artCostoBox: { display:'flex', flexDirection:'column', gap:8, padding:'10px 12px', border:'1.5px dashed var(--border)', borderRadius:8 },
+  artCostoBox: { display:'flex', flexDirection:'column', gap:8, padding:'10px 12px', border:'1px dashed var(--border)', borderRadius:6 },
   checkLabel: { display:'flex', alignItems:'center', gap:8, fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--text)', cursor:'pointer' },
   precioLinea: { display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, flexWrap:'wrap', fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)' },
   linkBtn: { background:'none', border:'none', padding:0, color:'var(--accent-text)', fontFamily:'Barlow, sans-serif', fontSize:13, cursor:'pointer', textDecoration:'underline' },
   vistaRow: { display:'flex', gap:6, padding:'0 20px 8px' },
   compraLink: { background:'none', border:'none', padding:0, color:'var(--accent-text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, cursor:'pointer', textDecoration:'underline', textUnderlineOffset:2 },
-  pagarBtn: { background:'var(--accent)', border:'none', borderRadius:8, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:14, padding:'6px 14px', cursor:'pointer' },
+  pagarBtn: { background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, padding:'6px 14px', cursor:'pointer' },
   compraOpciones: { display:'flex', flexDirection:'column', gap:6 },
-  compraOpcion: { textAlign:'left', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:14, padding:'9px 12px', cursor:'pointer' },
-  compraOpcionActiva: { border:'1.5px solid var(--accent)', background:'rgba(245,200,0,0.1)' },
-  td: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'8px 10px', borderBottom:'1px solid rgba(13,48,128,0.3)', verticalAlign:'middle' },
-  tdId: { fontFamily:'Barlow Condensed, sans-serif', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' },
+  compraOpcion: { textAlign:'left', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:14, padding:'9px 12px', cursor:'pointer' },
+  compraOpcionActiva: { border:'1px solid var(--accent)', background:'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  td: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'8px 10px', borderBottom:'1px solid var(--border)', verticalAlign:'middle' },
+  tdId: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', whiteSpace:'nowrap' },
   tdNombre: { maxWidth:200 },
-  badge: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:11, padding:'2px 7px', borderRadius:4, letterSpacing:0.5 },
-  miniThumb: { width:28, height:28, objectFit:'cover', borderRadius:4, flexShrink:0, border:'1px solid var(--border)' },
+  badge: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'2px 7px', borderRadius:3 },
+  miniThumb: { width:28, height:28, objectFit:'cover', borderRadius:3, flexShrink:0, border:'1px solid var(--border)' },
   tr: {},
   trAnulado: { opacity:0.4 },
-  editBtn: { background:'none', border:'1.5px solid var(--border)', borderRadius:6, fontSize:14, padding:'3px 7px', cursor:'pointer' },
-  anularBtn: { background:'none', border:'1px solid rgba(239,68,68,0.4)', borderRadius:6, color:'rgba(239,68,68,0.8)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:11, padding:'3px 8px', cursor:'pointer', letterSpacing:0.5, textTransform:'uppercase' },
+  editBtn: { background:'none', border:'1px solid var(--border)', borderRadius:6, fontSize:14, padding:'3px 7px', cursor:'pointer' },
+  anularBtn: { background:'none', border:'1px solid color-mix(in srgb, var(--mal) 40%, transparent)', borderRadius:6, color:'color-mix(in srgb, var(--mal) 80%, transparent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'3px 8px', cursor:'pointer' },
   emptyText: { fontFamily:'Barlow, sans-serif', color:'var(--muted)', textAlign:'center', padding:40, fontSize:16 },
   servGTh: { padding: '6px', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', fontSize: 14 },
   servGTd: { padding: '4px', borderBottom: '1px solid var(--border)', fontSize: 14 },
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.85)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:300, backdropFilter:'blur(6px)' },
-  modal: { background:'var(--surface)', borderRadius:'20px 20px 0 0', width:'100%', maxWidth:580, maxHeight:'90vh', display:'flex', flexDirection:'column', overflow:'hidden' },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', display:'flex', alignItems:'flex-end', justifyContent:'center', zIndex:300 },
+  modal: { background:'var(--surface)', borderRadius:'6px 6px 0 0', width:'100%', maxWidth:580, maxHeight:'90vh', display:'flex', flexDirection:'column', overflow:'hidden' },
   modalHeader: { display:'flex', justifyContent:'space-between', alignItems:'center', padding:'20px 24px 14px', borderBottom:'1px solid var(--border)', flexShrink:0 },
-  modalTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)', letterSpacing:1 },
+  modalTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, color:'var(--accent-text)' },
   closeBtn: { background:'none', border:'none', color:'var(--muted)', fontSize:20, cursor:'pointer' },
   formScroll: { flex:1, overflowY:'auto', padding:'16px 24px', display:'flex', flexDirection:'column', gap:14 },
   fieldGroup: { display:'flex', flexDirection:'column', gap:6 },
   fieldRow: { display:'grid', gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)', gap:12 },
-  label: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', letterSpacing:1, fontWeight:700 },
-  input: { background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', minWidth:0, width:'100%', boxSizing:'border-box' },
-  inputDate: { background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', colorScheme:'dark' },
+  label: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', fontWeight:700 },
+  input: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', minWidth:0, width:'100%', boxSizing:'border-box' },
+  inputDate: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px', outline:'none', colorScheme:'dark' },
   tipoBtns: { display:'flex', gap:8 },
-  tipoBtn: { flex:1, padding:'10px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer', letterSpacing:0.5 },
-  tipoBtnActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
-  notaFecha: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', marginTop: 4 },
-  provChip: { padding: '5px 10px', borderRadius: 14, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer' },
+  tipoBtn: { flex:1, padding:'10px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer' },
+  tipoBtnActive: { background:'color-mix(in srgb, var(--accent) 7%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
+  notaFecha: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 4 },
+  provChip: { padding: '5px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer' },
   provChipOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
-  hoyBtn: { background:'none', border:'none', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontSize:12, cursor:'pointer', textAlign:'left', padding:'2px 0', textDecoration:'underline' },
-  artSeleccionado: { display:'flex', alignItems:'center', gap:10, background:'var(--surface2)', border:'1.5px solid var(--accent)', borderRadius:8, padding:'10px 12px' },
+  hoyBtn: { background:'none', border:'none', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontSize:13, cursor:'pointer', textAlign:'left', padding:'2px 0', textDecoration:'underline' },
+  artSeleccionado: { display:'flex', alignItems:'center', gap:10, background:'var(--surface2)', border:'1px solid var(--accent)', borderRadius:6, padding:'10px 12px' },
   artFoto: { width:40, height:40, objectFit:'cover', borderRadius:6, flexShrink:0 },
-  cambiarBtn: { background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:12, padding:'4px 10px', cursor:'pointer' },
-  artSearchWrap: { display:'flex', alignItems:'stretch', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, overflow:'hidden' },
+  cambiarBtn: { background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'4px 10px', cursor:'pointer' },
+  artSearchWrap: { display:'flex', alignItems:'stretch', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, overflow:'hidden' },
   artSearchInput: { flex:1, background:'none', border:'none', outline:'none', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:16, padding:'10px 12px' },
-  artScanBtn: { background:'none', border:'none', borderLeft:'1.5px solid var(--border)', color:'var(--accent-text)', cursor:'pointer', padding:'0 14px', display:'flex', alignItems:'center', justifyContent:'center' },
-  artDropdown: { position:'absolute', top:'100%', left:0, right:0, background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, zIndex:10, maxHeight:280, overflowY:'auto', boxShadow:'0 8px 24px rgba(0,0,0,0.4)' },
+  artScanBtn: { background:'none', border:'none', borderLeft:'1px solid var(--border)', color:'var(--accent-text)', cursor:'pointer', padding:'0 14px', display:'flex', alignItems:'center', justifyContent:'center' },
+  artDropdown: { position:'absolute', top:'100%', left:0, right:0, background:'var(--surface)', border:'1px solid transparent', borderRadius:6, zIndex:10, maxHeight:280, overflowY:'auto', boxShadow:'0 8px 24px rgba(0,0,0,0.4)' },
   artDropdownItem: { width:'100%', display:'flex', alignItems:'center', gap:10, padding:'10px 14px', background:'none', border:'none', borderBottom:'1px solid var(--border)', cursor:'pointer', textAlign:'left', color:'var(--text)' },
   artDropdownFoto: { width:52, height:52, objectFit:'cover', borderRadius:6, flexShrink:0 },
   qtyWrap: { display:'flex', alignItems:'center', gap:8 },
-  qtyBtn: { width:40, height:40, background:'var(--border)', border:'none', borderRadius:8, color:'var(--text)', fontSize:20, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, flexShrink:0 },
-  qtyInput: { flex:1, background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, padding:'8px 12px', outline:'none', textAlign:'center', minWidth:0, width:'100%' },
-  costoTotalWrap: { display:'flex', justifyContent:'space-between', alignItems:'center', background:'var(--surface2)', borderRadius:8, padding:'10px 14px', border:'1.5px solid var(--border)' },
+  qtyBtn: { width:40, height:40, background:'var(--border)', border:'none', borderRadius:6, color:'var(--text)', fontSize:20, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, flexShrink:0 },
+  qtyInput: { flex:1, background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, padding:'8px 12px', outline:'none', textAlign:'center', minWidth:0, width:'100%' },
+  costoTotalWrap: { display:'flex', justifyContent:'space-between', alignItems:'center', background:'var(--surface2)', borderRadius:6, padding:'10px 14px', border:'1px solid transparent' },
   empBtns: { display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6 },
-  empBtn: { padding:'8px 6px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, cursor:'pointer', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, letterSpacing:0.5, textAlign:'center' },
-  empBtnActive: { background:'rgba(245,200,0,0.12)', border:'1.5px solid var(--accent)', color:'var(--accent-text)' },
+  empBtn: { padding:'8px 6px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, cursor:'pointer', color:'var(--muted)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, textAlign:'center' },
+  empBtnActive: { background:'color-mix(in srgb, var(--accent) 7%, transparent)', border:'1px solid var(--accent)', color:'var(--accent-text)' },
   modalFooter: { display:'flex', gap:10, padding:'14px 24px', borderTop:'1px solid var(--border)', flexShrink:0 },
-  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
-  saveBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:8, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer', letterSpacing:1 },
-  confirmBox: { background:'var(--surface)', border:'2px solid #ef4444', borderRadius:16, padding:28, width:320, textAlign:'center', margin:'auto' },
-  confirmTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'#ef4444', marginBottom:10 },
+  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
+  saveBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
+  confirmBox: { background:'var(--surface)', border:'1px solid var(--mal)', borderRadius:6, padding:28, width:320, textAlign:'center', margin:'auto' },
+  confirmTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:22, color:'var(--mal)', marginBottom:10 },
   confirmSub: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)', lineHeight:1.6 },
-  confirmCancel: { flex:1, padding:'11px', background:'none', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:14, cursor:'pointer' },
-  confirmOk: { flex:1, padding:'11px', background:'#ef4444', border:'none', borderRadius:8, color:'#fff', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer' },
+  confirmCancel: { flex:1, padding:'11px', background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:14, cursor:'pointer' },
+  confirmOk: { flex:1, padding:'11px', background:'var(--mal)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, cursor:'pointer' },
 }

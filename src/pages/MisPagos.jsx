@@ -4,6 +4,7 @@
 // cuenta), pero todo va a hojas propias de la planilla (MIS PAGOS…, ver src/api/personal.js) y no toca nada del local.
 //   · "Me debe": productos 3D que le pasa (de ARTICULOS, a su costo, sin mover el stock del local) o gastos.
 //   · "Le debo": alquiler Martín García, prepaga Alemán u otros.
+import { ListaHuesos, useActualizar, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { getArticulosAdmin } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
@@ -37,6 +38,7 @@ export default function MisPagos({ usuario = 'Adrián' }) {
   const [ocupado, setOcupado] = useState(false)
   const [toast, setToast] = useState('')
 
+  const [actualizando, actualizar] = useActualizar()
   async function cargar() {
     setError('')
     try { setMovs(await getMovimientos()) } catch (e) { setError(errTxt(e)); setMovs([]) }
@@ -110,27 +112,27 @@ export default function MisPagos({ usuario = 'Adrián' }) {
   const totalForm = f ? (f.clase === 'producto' ? (Number(f.cantidad) || 0) * (parseMonto(f.costo) || 0) : parseMonto(f.monto) || 0) : 0
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(actualizando)} style={S.page}>
       <div style={S.head}>
-        <div style={S.titulo}>👤 MIS PAGOS CON {CONTRAPARTE.toUpperCase()}</div>
+        <div style={S.titulo}>👤 Mis pagos con {CONTRAPARTE}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={S.btnMe} onClick={() => nuevo('me')}>+ Me debe</button>
           <button style={S.btnLe} onClick={() => nuevo('le')}>+ Le debo</button>
           <button style={S.btnSec} onClick={() => setReporte({})}>🧾 Reporte</button>
-          <button style={S.btnSec} onClick={cargar} aria-label="Actualizar">↻</button>
+          <button style={S.btnSec} onClick={() => actualizar(cargar)} aria-label="Actualizar"><span className="giro">↻</span></button>
         </div>
       </div>
       <div style={S.cards}>
-        <div style={S.mini}><div style={S.miniL}>{CONTRAPARTE.toUpperCase()} TE DEBE</div><div style={{ ...S.miniV, color: '#2dd4bf' }}>{$(meDebeTotal)}</div></div>
-        <div style={S.mini}><div style={S.miniL}>LE DEBÉS</div><div style={{ ...S.miniV, color: '#f59e0b' }}>{$(leDeboTotal)}</div></div>
-        <div style={S.mini}><div style={S.miniL}>NETO</div><div style={{ ...S.miniV, color: neto >= 0 ? '#2dd4bf' : '#f59e0b' }}>{neto >= 0 ? `Te debe ${$(neto)}` : `Le debés ${$(-neto)}`}</div></div>
+        <div style={S.mini}><div style={S.miniL}>{CONTRAPARTE} te debe</div><div style={{ ...S.miniV, color: 'var(--info)' }}>{$(meDebeTotal)}</div></div>
+        <div style={S.mini}><div style={S.miniL}>Le debés</div><div style={{ ...S.miniV, color: 'var(--aviso)' }}>{$(leDeboTotal)}</div></div>
+        <div style={S.mini}><div style={S.miniL}>Neto</div><div style={{ ...S.miniV, color: neto >= 0 ? 'var(--info)' : 'var(--aviso)' }}>{neto >= 0 ? `Te debe ${$(neto)}` : `Le debés ${$(-neto)}`}</div></div>
       </div>
       <div style={S.filtros}>
         {[['pend', 'Pendientes'], ['todos', 'Todos'], ['anul', 'Anulados']].map(([k, t]) => <button key={k} style={{ ...S.chip, ...(filtro === k ? S.chipOn : {}) }} onClick={() => setFiltro(k)} aria-pressed={filtro === k}>{t}</button>)}
         <input style={S.buscar} placeholder="Buscar…" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar movimiento" />
       </div>
       {error && <div style={S.error}>{error}</div>}
-      {!movs ? <div style={S.vacio}>Cargando…</div> : !lista.length ? <div style={S.vacio}>No hay movimientos{filtro === 'pend' ? ' pendientes' : ''}.</div> : (
+      {!movs ? <ListaHuesos filas={3} /> : !lista.length ? <div style={S.vacio}>No hay movimientos{filtro === 'pend' ? ' pendientes' : ''}.</div> : (
         <div style={S.tablaWrap}><table style={S.tabla}><thead><tr>
           {['Fecha', '', 'Detalle', 'Total', 'Pagado', 'Falta', ''].map((h, i) => <th key={i} style={S.th}>{h}</th>)}
         </tr></thead><tbody>
@@ -139,7 +141,7 @@ export default function MisPagos({ usuario = 'Adrián' }) {
             return (
               <tr key={p.idPago} style={p.anulado ? { opacity: 0.45 } : {}}>
                 <td style={S.td}>{p.fechaIngreso}</td>
-                <td style={S.td}><span style={{ ...S.badge, color: md ? '#2dd4bf' : '#f59e0b', borderColor: md ? '#2dd4bf' : '#f59e0b' }}>{md ? 'ME DEBE' : p.tipo === TIPO_SALDO ? 'SALDO' : 'LE DEBO'}</span></td>
+                <td style={S.td}><span style={{ ...S.badge, color: md ? 'var(--info)' : 'var(--aviso)', borderColor: md ? 'var(--info)' : 'var(--aviso)' }}>{md ? 'Me debe' : p.tipo === TIPO_SALDO ? 'Saldo' : 'Le debo'}</span></td>
                 <td style={{ ...S.td, minWidth: 220 }}>
                   {p.articuloNombre ? `${p.articuloNombre}${p.cantidad > 1 ? ` × ${p.cantidad}` : ''}` : (p.etiqueta || 'Otros')}
                   <span style={S.sub}>{[p.articuloId, p.descripcion, p.correspondeA ? nombreMesGasto(p.correspondeA) : '', p.idPago].filter(Boolean).join(' · ')}</span>
@@ -148,11 +150,11 @@ export default function MisPagos({ usuario = 'Adrián' }) {
                 <td style={S.td}>{p.montoPagado ? $(p.montoPagado) : '–'}{p.fechaPago && <span style={S.sub}>{p.fechaPago}</span>}</td>
                 <td style={{ ...S.td, fontWeight: 700 }}>{saldo(p) > 0 ? $(saldo(p)) : '✓'}</td>
                 <td style={S.td}>
-                  {p.anulado ? 'ANULADO' : p.reporte ? <button style={S.link} onClick={() => setReporte({ verId: p.reporte })}>🧾 {p.reporte}</button> : (
+                  {p.anulado ? 'Anulado' : p.reporte ? <button style={S.link} onClick={() => setReporte({ verId: p.reporte })}>🧾 {p.reporte}</button> : (
                     <div style={{ display: 'flex', gap: 6 }}>
                       {saldo(p) > 0 && <button style={S.accion} onClick={() => setPagar({ p, monto: String(Math.round(saldo(p))), fecha: hoyISO() })}>{md ? 'Cobrar' : 'Pagar'}</button>}
                       <button style={S.accion} onClick={() => editar(p)} aria-label={`Editar ${p.idPago}`}>✏️</button>
-                      <button style={{ ...S.accion, color: '#ef4444' }} onClick={() => setAnular(p)}>Anular</button>
+                      <button style={{ ...S.accion, color: 'var(--mal)' }} onClick={() => setAnular(p)}>Anular</button>
                     </div>
                   )}
                 </td>
@@ -165,7 +167,7 @@ export default function MisPagos({ usuario = 'Adrián' }) {
       {f && (
         <div style={S.overlay} onClick={() => !ocupado && setForm(null)}>
           <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Movimiento">
-            <div style={S.titulo}>{f.editando ? 'EDITAR' : 'NUEVO'} · {f.lado === 'me' ? `${CONTRAPARTE.toUpperCase()} ME DEBE` : `LE DEBO A ${CONTRAPARTE.toUpperCase()}`}</div>
+            <div style={S.titulo}>{f.editando ? 'Editar' : 'Nuevo'} · {f.lado === 'me' ? `${CONTRAPARTE} Me debe` : `Le debo a ${CONTRAPARTE}`}</div>
             <div style={S.fila}>
               {[['me', 'Me debe'], ['le', 'Le debo']].map(([k, t]) => <button key={k} style={{ ...S.chip, ...(f.lado === k ? S.chipOn : {}) }} onClick={() => setForm({ ...f, lado: k })}>{t}</button>)}
               <span style={{ width: 12 }} />
@@ -214,7 +216,7 @@ export default function MisPagos({ usuario = 'Adrián' }) {
       {pagar && (
         <div style={S.overlay} onClick={() => !ocupado && setPagar(null)}>
           <div style={{ ...S.modal, maxWidth: 420 }} onClick={e => e.stopPropagation()} role="dialog" aria-label="Pagar o cobrar">
-            <div style={S.titulo}>{meDebe(pagar.p) ? 'COBRAR' : 'PAGAR'}</div>
+            <div style={S.titulo}>{meDebe(pagar.p) ? 'Cobrar' : 'Pagar'}</div>
             <div style={S.p}>{pagar.p.articuloNombre || pagar.p.etiqueta} · falta {$(saldo(pagar.p))}</div>
             <div style={S.fila}>
               <label style={S.lbl}>Monto<input style={S.input} inputMode="numeric" value={pagar.monto} onChange={e => setPagar({ ...pagar, monto: e.target.value })} /></label>
@@ -231,11 +233,11 @@ export default function MisPagos({ usuario = 'Adrián' }) {
       {anular && (
         <div style={S.overlay} onClick={() => !ocupado && setAnular(null)}>
           <div style={{ ...S.modal, maxWidth: 420 }} onClick={e => e.stopPropagation()} role="dialog" aria-label="Anular">
-            <div style={S.titulo}>ANULAR</div>
+            <div style={S.titulo}>Anular</div>
             <div style={S.p}>{anular.articuloNombre || anular.etiqueta} · {$(anular.costoTotal)} · {anular.idPago}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
               <button style={S.btnSec} onClick={() => setAnular(null)} disabled={ocupado}>Cancelar</button>
-              <button style={{ ...S.btnLe, background: '#ef4444', color: '#fff' }} onClick={hacerAnular} disabled={ocupado}>Anular</button>
+              <button style={{ ...S.btnLe, background: 'var(--mal)', color: 'var(--on-accent)' }} onClick={hacerAnular} disabled={ocupado}>Anular</button>
             </div>
           </div>
         </div>
@@ -254,38 +256,38 @@ export default function MisPagos({ usuario = 'Adrián' }) {
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
-  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, maxWidth: 680 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 20, maxWidth: 680 },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 6 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 6 },
   p: { fontSize: 15, lineHeight: 1.5 },
   cards: { display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 },
-  mini: { flex: '1 1 180px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px' },
-  miniL: { fontFamily: BC, fontWeight: 700, fontSize: 13, letterSpacing: 1, color: 'var(--muted)' },
-  miniV: { fontFamily: BC, fontWeight: 800, fontSize: 26 },
+  mini: { flex: '1 1 180px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 14px' },
+  miniL: { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
+  miniV: { fontFamily: BC, fontWeight:700, fontSize: 26 },
   filtros: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 },
-  chip: { padding: '7px 12px', borderRadius: 18, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 14, cursor: 'pointer' },
-  chipOn: { borderColor: 'var(--accent)', background: 'rgba(250,204,21,0.12)', fontWeight: 700 },
-  buscar: { flex: 1, minWidth: 160, padding: '8px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
-  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10 },
+  chip: { padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 14, cursor: 'pointer' },
+  chipOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', fontWeight: 700 },
+  buscar: { flex: 1, minWidth: 160, padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
+  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6 },
   tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 14 },
   th: { textAlign: 'left', padding: '8px 10px', fontFamily: BC, fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' },
   td: { padding: '8px 10px', borderBottom: '1px solid var(--border)', verticalAlign: 'top', whiteSpace: 'nowrap' },
-  sub: { display: 'block', fontSize: 12, color: 'var(--muted)', whiteSpace: 'normal' },
-  badge: { fontFamily: BC, fontWeight: 800, fontSize: 12, border: '1px solid', borderRadius: 4, padding: '1px 6px' },
+  sub: { display: 'block', fontSize:13, color: 'var(--muted)', whiteSpace: 'normal' },
+  badge: { fontFamily: BC, fontWeight:700, fontSize:13, border: '1px solid', borderRadius: 3, padding: '1px 6px' },
   accion: { padding: '5px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 13, cursor: 'pointer' },
   link: { background: 'none', border: 'none', color: 'var(--accent-text)', cursor: 'pointer', fontFamily: BC, fontWeight: 700, fontSize: 14 },
-  btnMe: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  btnLe: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid #f59e0b', background: 'none', color: '#f59e0b', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnMe: { padding: '9px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  btnLe: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--aviso)', background: 'none', color: 'var(--aviso)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  btnSec: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)' },
-  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', marginBottom: 10 },
+  error: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', marginBottom: 10 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 640, maxHeight: '92vh', overflowY: 'auto' },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 640, maxHeight: '92vh', overflowY: 'auto' },
   fila: { display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 10 },
   lbl: { flex: 1, minWidth: 120, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--muted)' },
-  input: { padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
+  input: { padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
   check: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)' },
-  listaArts: { maxHeight: 220, overflowY: 'auto', marginTop: 8, border: '1px solid var(--border)', borderRadius: 8, padding: 6 },
+  listaArts: { maxHeight: 220, overflowY: 'auto', marginTop: 8, border: '1px solid var(--border)', borderRadius: 6, padding: 6 },
   art: { width: '100%', display: 'flex', gap: 10, alignItems: 'center', padding: '7px 10px', marginBottom: 4, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 14, cursor: 'pointer' },
-  toast: { position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: '#111827', color: '#fff', padding: '10px 18px', borderRadius: 8, zIndex: 500, fontFamily: BA },
+  toast: { position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: '#111827', color: '#fff', padding: '10px 18px', borderRadius: 6, zIndex: 500, fontFamily: BA },
 }

@@ -38,12 +38,12 @@ function Login({ onEntrar }) {
       <div style={S.candado}>🔒</div>
       <div style={S.loginTitulo}>Administración</div>
       <div style={S.ayuda}>Cuentas del local, regalías, alquiler, servicios y ahorros. Solo para Adrián y Jorge, cada uno con su PIN.</div>
-      <div style={S.fieldLabel}>TU PIN DE ADMINISTRACIÓN</div>
+      <div style={S.fieldLabel}>Tu PIN de administración</div>
       <input style={S.pin} type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={e => setPin(e.target.value)} onKeyDown={e => e.key === 'Enter' && entrar()} aria-label="PIN de administración" />
       {error && <div style={S.error}>{error}</div>}
       {faltan && <div style={S.ayuda}>Cuando estén cargadas en Vercel, hacé un Redeploy para que la app las tome.</div>}
       <button style={{ ...S.btn, opacity: pin && !entrando ? 1 : 0.5 }} disabled={!pin || entrando} onClick={entrar}>{entrando ? 'Verificando…' : 'Entrar'}</button>
-      <div style={{ ...S.ayuda, fontSize: 12 }}>Es un PIN distinto del de fichadas. La sesión queda abierta 12 horas en este dispositivo.</div>
+      <div style={{ ...S.ayuda, fontSize:13 }}>Es un PIN distinto del de fichadas. La sesión queda abierta 12 horas en este dispositivo.</div>
     </div>
   )
 }
@@ -86,7 +86,7 @@ function Pendientes({ toast, irA }) {
     })
     return Object.values(g).map(gr => {
       // Neto: quién le paga a quién dentro de la cuenta
-      const [a, b] = gr.cuenta.split(' ↔ ')
+      const [a, b] = gr.cuenta.split(' \u2194 ')
       const signo = m => (m.debe === a ? 1 : -1)
       const neto = gr.movs.filter(m => !enDolares(m)).reduce((s, m) => s + signo(m) * m.montoPesos, 0)
       const netoUsd = gr.movs.filter(enDolares).reduce((s, m) => s + signo(m) * m.monto, 0)
@@ -109,7 +109,7 @@ function Pendientes({ toast, irA }) {
   // reintegros y liquidaciones (pesos y dólares por separado). Más el saldo corrido con Mitad de cuadra.
   const saldos = {}
   pend.forEach(gr => {
-    const otro = gr.cuenta.split(' ↔ ').find(x => x !== 'Esquina') || gr.cuenta
+    const otro = gr.cuenta.split(' \u2194 ').find(x => x !== 'Esquina') || gr.cuenta
     const o = (saldos[otro] ||= { persona: otro, ars: 0, usd: 0, n: 0 })
     const signo = gr.paga === 'Esquina' ? 1 : -1 // + = el local le debe
     o.ars += signo * gr.neto; o.usd += signo * gr.netoUsd; o.n++
@@ -119,7 +119,7 @@ function Pendientes({ toast, irA }) {
   const totalLocalUsd = listaSaldos.reduce((t, o) => t + o.usd, 0)
   const montoTxt = o => [Math.abs(o.ars) >= 1 && fmt$(Math.abs(o.ars)), Math.abs(o.usd) >= 0.01 && fmtUSD(Math.abs(o.usd))].filter(Boolean).join(' + ')
   const mdc = datos.mdc
-  const visibles = grupos.filter(gr => !persona || gr.cuenta.split(' ↔ ').includes(persona))
+  const visibles = grupos.filter(gr => !persona || gr.cuenta.split(' \u2194 ').includes(persona))
   return (
     <>
       <div style={S.card}>
@@ -129,14 +129,14 @@ function Pendientes({ toast, irA }) {
           <button key={o.persona} style={{ ...S.saldoFila, ...(persona === o.persona ? { borderColor: 'var(--accent)' } : {}) }} onClick={() => setPersona(p => p === o.persona ? null : o.persona)}>
             <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><strong>{o.persona}</strong><br />
               <span style={S.sub}>{o.ars >= 0 && o.usd >= 0 ? `el local le debe` : `le debe al local`} · {o.n} {o.n === 1 ? 'pago pendiente' : 'pagos pendientes'}</span></span>
-            <span style={{ ...S.grupoMonto, fontSize: 20, color: o.ars >= 0 && o.usd >= 0 ? 'var(--accent)' : '#22c55e' }}>{montoTxt(o)}</span>
+            <span style={{ ...S.grupoMonto, fontSize: 20, color: o.ars >= 0 && o.usd >= 0 ? 'var(--accent)' : 'var(--success)' }}>{montoTxt(o)}</span>
           </button>
         ))}
         {mdc && Math.abs(mdc.saldo) >= 1 && (
           <button style={S.saldoFila} onClick={() => irA('mdc')}>
             <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}><strong>Mitad de cuadra</strong><br />
               <span style={S.sub}>{mdc.saldo > 0 ? 'el local le debe' : 'le debe al local'} · cuenta corrida{mdc.sinPrecio ? ` · ${mdc.sinPrecio} sin precio` : ''} →</span></span>
-            <span style={{ ...S.grupoMonto, fontSize: 20, color: mdc.saldo > 0 ? 'var(--accent)' : '#22c55e' }}>{fmt$(Math.abs(mdc.saldo))}</span>
+            <span style={{ ...S.grupoMonto, fontSize: 20, color: mdc.saldo > 0 ? 'var(--accent)' : 'var(--success)' }}>{fmt$(Math.abs(mdc.saldo))}</span>
           </button>
         )}
         {listaSaldos.length > 0 && (
@@ -283,7 +283,7 @@ function Cierre({ toast, irA }) {
               </div>
             ) : <div style={S.alerta}>No se pudo obtener el blue de esos días (todavía no pasaron o el servicio no respondió). Cargalo a mano.</div>}
             <div style={S.filaInput}>
-              <span style={S.fieldLabel}>DÓLAR A USAR</span>
+              <span style={S.fieldLabel}>Dólar a usar</span>
               <input style={{ ...S.input, width: 120 }} inputMode="decimal" value={blue} onChange={e => setBlue(e.target.value)} aria-label="Dólar blue a usar" />
               {p.blue.max && tc !== p.blue.max.venta && <span style={S.sub}>(cambiado a mano)</span>}
             </div>
@@ -410,7 +410,7 @@ function Horas({ toast }) {
           </>
         ) : (
           <>
-            <div style={S.filaInput}><span style={S.fieldLabel}>FECHA</span><input style={{ ...S.input, width: 130 }} value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha" /></div>
+            <div style={S.filaInput}><span style={S.fieldLabel}>Fecha</span><input style={{ ...S.input, width: 130 }} value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha" /></div>
             <div style={S.tipos}>
               {['COMUN', 'PARTIDO', 'FERIADO', 'HOME OFFICE'].map(t => <button key={t} style={{ ...S.tipoBtn, ...(tipo === t ? S.optBtnActivo : {}) }} onClick={() => setTipo(t)}>{NOMBRE_TIPO[t]}</button>)}
             </div>
@@ -418,7 +418,7 @@ function Horas({ toast }) {
           </>
         )}
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>HORAS</span>
+          <span style={S.fieldLabel}>Horas</span>
           <input style={{ ...S.input, width: 90 }} inputMode="decimal" value={horas} onChange={e => setHoras(e.target.value)} onKeyDown={e => e.key === 'Enter' && horas && agregar()} aria-label="Horas" />
           <input style={{ ...S.inputAncho, flex: 1 }} placeholder="Nota (opcional): ej. mitad de cuadra, compras en Once" value={nota} maxLength={200} onChange={e => setNota(e.target.value)} />
         </div>
@@ -430,7 +430,7 @@ function Horas({ toast }) {
         {sueldo.lineas.map(l => <Fila key={l.tipo} izq={NOMBRE_TIPO[l.tipo] || l.tipo} sub={`${l.horas} h${l.auto ? ' (automático)' : ''}`} der={fmt$(l.monto)} />)}
         <Fila izq="Total a cobrar" der={fmt$(sueldo.total)} fuerte />
         {sueldo.faltaTarifa && <div style={S.alerta}>Falta la tarifa vigente para alguna fecha de este mes.</div>}
-        {delMes.length > 0 && <div style={S.fieldLabel}>REGISTROS</div>}
+        {delMes.length > 0 && <div style={S.fieldLabel}>Registros</div>}
         {delMes.map(h => (
           <div key={h.id} style={S.registro}>
             <span style={{ minWidth: 0, flex: 1 }}>{h.desdeTxt === h.hastaTxt || !h.hastaTxt ? h.desdeTxt : `${h.desdeTxt} al ${h.hastaTxt}`} · <strong>{h.horas} h</strong> {h.tipo !== 'COMUN' && <span style={S.badge}>{NOMBRE_TIPO[h.tipo]}</span>}{h.nota && <span style={S.sub}> · {h.nota}</span>}</span>
@@ -513,11 +513,11 @@ function Servicios({ toast }) {
         <datalist id="adm-propiedades">{propiedades.map(p => <option key={p} value={p} />)}</datalist>
         <div style={S.tipos}>{SERVICIOS_TIPOS.map(t => <button key={t} style={{ ...S.tipoBtn, ...(f.servicio === t ? S.optBtnActivo : {}) }} onClick={() => setF(x => ({ ...x, servicio: t }))}>{t}</button>)}</div>
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>{f.estado === 'A PAGAR' ? 'MONTO DE LA BOLETA' : 'MONTO PAGADO'}</span>
+          <span style={S.fieldLabel}>{f.estado === 'A PAGAR' ? 'Monto de la boleta' : 'Monto pagado'}</span>
           <input style={{ ...S.input, width: 130 }} inputMode="decimal" value={f.monto} onChange={e => setF(x => ({ ...x, monto: e.target.value }))} aria-label="Monto" />
           {f.estado === 'A PAGAR'
-            ? <><span style={S.fieldLabel}>VENCE EL</span><input style={{ ...S.input, width: 130 }} placeholder="dd/mm/aaaa" value={f.vencimiento} onChange={e => setF(x => ({ ...x, vencimiento: e.target.value }))} aria-label="Vencimiento" /></>
-            : <><span style={S.fieldLabel}>PAGADO EL</span><input style={{ ...S.input, width: 130 }} value={f.fechaPago} onChange={e => setF(x => ({ ...x, fechaPago: e.target.value }))} aria-label="Fecha de pago" /></>}
+            ? <><span style={S.fieldLabel}>Vence el</span><input style={{ ...S.input, width: 130 }} placeholder="dd/mm/aaaa" value={f.vencimiento} onChange={e => setF(x => ({ ...x, vencimiento: e.target.value }))} aria-label="Vencimiento" /></>
+            : <><span style={S.fieldLabel}>Pagado el</span><input style={{ ...S.input, width: 130 }} value={f.fechaPago} onChange={e => setF(x => ({ ...x, fechaPago: e.target.value }))} aria-label="Fecha de pago" /></>}
         </div>
         <input style={S.inputAncho} placeholder="Nota (opcional)" value={f.nota} maxLength={200} onChange={e => setF(x => ({ ...x, nota: e.target.value }))} />
         <button style={{ ...S.btn, opacity: valido && !guardando ? 1 : 0.45 }} disabled={!valido || guardando} onClick={agregar}>{guardando ? 'Guardando…' : f.estado === 'A PAGAR' ? 'Guardar como a pagar' : 'Guardar boleta pagada'}</button>
@@ -533,13 +533,13 @@ function Servicios({ toast }) {
           const venc = claveFecha(s.vencimiento)
           const vencida = venc && venc < hoy
           return (
-            <div key={s.id} style={{ ...S.registro, flexWrap: 'wrap', ...(vencida ? { border: '1px solid rgba(239,68,68,0.6)' } : {}) }}>
+            <div key={s.id} style={{ ...S.registro, flexWrap: 'wrap', ...(vencida ? { border: '1px solid color-mix(in srgb, var(--mal) 60%, transparent)' } : {}) }}>
               <span style={{ minWidth: 0, flex: 1 }}>{s.servicio} · {s.propiedad} <span style={S.sub}>· {s.aCargoDe === 'Mamá' ? 'Mamá' : 'Local'}</span><br />
-                <span style={{ ...S.sub, ...(vencida ? { color: '#ef4444', fontWeight: 700 } : {}) }}>{s.vencimiento ? `${vencida ? 'Venció' : 'Vence'} el ${s.vencimiento}` : 'Sin vencimiento'}</span></span>
+                <span style={{ ...S.sub, ...(vencida ? { color: 'var(--mal)', fontWeight: 700 } : {}) }}>{s.vencimiento ? `${vencida ? 'Venció' : 'Vence'} el ${s.vencimiento}` : 'Sin vencimiento'}</span></span>
               <strong style={{ flexShrink: 0 }}>{fmt$(s.monto)}</strong>
               {pagando?.id === s.id ? (
                 <div style={{ ...S.pagarFila, width: '100%' }}>
-                  <span style={S.fieldLabel}>PAGADO</span>
+                  <span style={S.fieldLabel}>Pagado</span>
                   <input style={{ ...S.input, width: 120 }} inputMode="decimal" value={pagando.monto} onChange={e => setPagando(p => ({ ...p, monto: e.target.value }))} aria-label="Monto pagado" />
                   <span style={S.fieldLabel}>EL</span>
                   <input style={{ ...S.input, width: 120 }} value={pagando.fechaPago} onChange={e => setPagando(p => ({ ...p, fechaPago: e.target.value }))} aria-label="Fecha de pago" />
@@ -644,7 +644,7 @@ function Tarjeta({ toast, irA }) {
     <>
       <div style={S.card}>
         <div style={S.cardTitulo}>Cargar gasto del local con tarjeta</div>
-        <div style={S.fieldLabel}>TARJETA</div>
+        <div style={S.fieldLabel}>Tarjeta</div>
         <div style={S.tipos}>
           {datos.tarjetas.map(t => (
             <button key={`${t.tarjeta}|${t.titular}`} style={{ ...S.tipoBtn, ...(!nuevaTarjeta && f.tarjeta === t.tarjeta && f.titular === t.titular ? S.optBtnActivo : {}) }}
@@ -660,18 +660,18 @@ function Tarjeta({ toast, irA }) {
         )}
         <input style={S.inputAncho} placeholder="Qué se compró (ej. filamento, Internet del local)" value={f.detalle} maxLength={120} onChange={e => setF(x => ({ ...x, detalle: e.target.value }))} />
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>FECHA</span>
+          <span style={S.fieldLabel}>Fecha</span>
           <input style={{ ...S.input, width: 120 }} value={f.fecha} onChange={e => setF(x => ({ ...x, fecha: e.target.value }))} aria-label="Fecha de compra" />
           {['ARS', 'USD'].map(m => <button key={m} style={{ ...S.tipoBtn, ...(f.moneda === m ? S.optBtnActivo : {}) }} onClick={() => setF(x => ({ ...x, moneda: m }))}>{m === 'ARS' ? 'Pesos' : 'Dólares'}</button>)}
         </div>
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>{n > 1 ? 'MONTO DE CADA CUOTA' : 'MONTO'}</span>
+          <span style={S.fieldLabel}>{n > 1 ? 'Monto de cada cuota' : 'Monto'}</span>
           <input style={{ ...S.input, width: 130 }} inputMode="decimal" value={f.monto} onChange={e => setF(x => ({ ...x, monto: e.target.value }))} aria-label="Monto" />
-          <span style={S.fieldLabel}>CUOTAS</span>
+          <span style={S.fieldLabel}>Cuotas</span>
           <input style={{ ...S.input, width: 70 }} inputMode="numeric" value={f.cuotas} onChange={e => setF(x => ({ ...x, cuotas: e.target.value.replace(/\D/g, '') }))} aria-label="Cuotas" />
         </div>
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>{n > 1 ? 'PRIMERA CUOTA EN EL RESUMEN DE' : 'SALE EN EL RESUMEN DE'}</span>
+          <span style={S.fieldLabel}>{n > 1 ? 'Primera cuota en el resumen de' : 'Sale en el resumen de'}</span>
           <div style={{ flex: 1, minWidth: 220 }}><SelectorMes mes={f.mesResumen} onCambiar={m => setF(x => ({ ...x, mesResumen: m }))} /></div>
         </div>
         {n > 1 && <div style={S.ayuda}>Se van a cargar {n} cuotas: una en cada resumen, de {nombreMes(f.mesResumen)} en adelante.</div>}
@@ -780,7 +780,7 @@ function Impresiones3D({ toast, irA }) {
       <div style={S.card}>
         <div style={S.cardTitulo}>Cargar venta a {cliente}</div>
         <div style={S.filaInput}>
-          <span style={S.fieldLabel}>FECHA</span><input style={{ ...S.input, width: 120 }} value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha de la venta" />
+          <span style={S.fieldLabel}>Fecha</span><input style={{ ...S.input, width: 120 }} value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha de la venta" />
           <input style={{ ...S.inputAncho, flex: 1, minWidth: 160 }} placeholder="Filtrar productos…" value={filtro} onChange={e => setFiltro(e.target.value)} />
         </div>
         <div style={S.prod3dGrid}>
@@ -799,8 +799,8 @@ function Impresiones3D({ toast, irA }) {
             <input style={S.inputAncho} list="adm-prod3d" placeholder="Producto" value={nuevo.producto} onChange={e => setNuevo(n => ({ ...n, producto: e.target.value }))} />
             <datalist id="adm-prod3d">{datos.productos.map(p => <option key={p.producto} value={p.producto} />)}</datalist>
             <div style={S.filaInput}>
-              <span style={S.fieldLabel}>PRECIO</span><input style={{ ...S.input, width: 110 }} inputMode="numeric" value={nuevo.precio} onChange={e => setNuevo(n => ({ ...n, precio: e.target.value }))} aria-label="Precio del producto" />
-              <span style={S.fieldLabel}>DESDE</span><input style={{ ...S.input, width: 120 }} value={nuevo.desde} onChange={e => setNuevo(n => ({ ...n, desde: e.target.value }))} aria-label="Vigente desde" />
+              <span style={S.fieldLabel}>Precio</span><input style={{ ...S.input, width: 110 }} inputMode="numeric" value={nuevo.precio} onChange={e => setNuevo(n => ({ ...n, precio: e.target.value }))} aria-label="Precio del producto" />
+              <span style={S.fieldLabel}>Desde</span><input style={{ ...S.input, width: 120 }} value={nuevo.desde} onChange={e => setNuevo(n => ({ ...n, desde: e.target.value }))} aria-label="Vigente desde" />
               <button style={S.btnOk} onClick={guardarProducto}>Guardar</button>
             </div>
           </div>
@@ -829,7 +829,7 @@ function Impresiones3D({ toast, irA }) {
           </div>
         ) : (
           <div style={S.pagarFila}>
-            <span style={S.fieldLabel}>COBRADO EL</span><input style={{ ...S.input, width: 120 }} value={fechaCobro} onChange={e => setFechaCobro(e.target.value)} aria-label="Fecha de cobro" />
+            <span style={S.fieldLabel}>Cobrado el</span><input style={{ ...S.input, width: 120 }} value={fechaCobro} onChange={e => setFechaCobro(e.target.value)} aria-label="Fecha de cobro" />
             <button style={S.btnOk} onClick={cobrar}>Marcar cobradas · {fmt$(totalSel)}</button>
           </div>
         ))}
@@ -913,17 +913,17 @@ function MitadDeCuadra({ toast }) {
         <div style={S.cardTitulo}>Registrar movimiento</div>
         <div style={S.tipos}>{TIPOS_MOV_MDC.map(x => <button key={x.id} style={{ ...S.tipoBtn, ...(tipo === x.id ? S.optBtnActivo : {}) }} onClick={() => elegirTipo(x.id)}>{x.label}</button>)}</div>
         <div style={S.ayuda}>{t.ayuda}</div>
-        <div style={S.filaInput}><span style={S.fieldLabel}>FECHA</span><input style={{ ...S.input, width: 120 }} value={f.fecha} onChange={e => setF(x => ({ ...x, fecha: e.target.value }))} aria-label="Fecha del movimiento" /></div>
+        <div style={S.filaInput}><span style={S.fieldLabel}>Fecha</span><input style={{ ...S.input, width: 120 }} value={f.fecha} onChange={e => setF(x => ({ ...x, fecha: e.target.value }))} aria-label="Fecha del movimiento" /></div>
         {tipo === 'AJUSTE' && <div style={S.grid2}>{['Mitad de cuadra', 'Esquina'].map(a => <button key={a} style={{ ...S.optBtn, ...(f.aFavor === a ? S.optBtnActivo : {}) }} onClick={() => setF(x => ({ ...x, aFavor: a }))}>{a === 'Mitad de cuadra' ? 'El local le debía' : 'Mitad de cuadra le debía'}</button>)}</div>}
         {(tipo === 'PAGO_ESQUINA' || tipo === 'PAGO_MDC') && <div style={S.tipos}>{['Efectivo', 'Transferencia'].map(m => <button key={m} style={{ ...S.tipoBtn, ...(f.medio === m ? S.optBtnActivo : {}) }} onClick={() => setF(x => ({ ...x, medio: m }))}>{m}</button>)}</div>}
         <input style={S.inputAncho} placeholder={tipo === 'MERCADERIA' ? 'Qué se llevó (ej. remeras algodón)' : tipo === 'COBERTURA' ? 'Quién (ej. Brenda)' : 'Detalle (opcional)'} value={f.detalle} maxLength={120} onChange={e => setF(x => ({ ...x, detalle: e.target.value }))} />
         {conCantidad ? (
           <div style={S.filaInput}>
-            <span style={S.fieldLabel}>{tipo === 'COBERTURA' ? 'DÍAS' : 'CANTIDAD'}</span><input style={{ ...S.input, width: 80 }} inputMode="decimal" value={f.cantidad} onChange={e => setF(x => ({ ...x, cantidad: e.target.value }))} aria-label="Cantidad" />
-            <span style={S.fieldLabel}>{tipo === 'COBERTURA' ? 'VALOR POR DÍA' : 'PRECIO'}</span><input style={{ ...S.input, width: 120 }} inputMode="decimal" value={f.precio} onChange={e => setF(x => ({ ...x, precio: e.target.value }))} aria-label="Precio" />
+            <span style={S.fieldLabel}>{tipo === 'COBERTURA' ? 'Días' : 'Cantidad'}</span><input style={{ ...S.input, width: 80 }} inputMode="decimal" value={f.cantidad} onChange={e => setF(x => ({ ...x, cantidad: e.target.value }))} aria-label="Cantidad" />
+            <span style={S.fieldLabel}>{tipo === 'COBERTURA' ? 'Valor por día' : 'Precio'}</span><input style={{ ...S.input, width: 120 }} inputMode="decimal" value={f.precio} onChange={e => setF(x => ({ ...x, precio: e.target.value }))} aria-label="Precio" />
           </div>
         ) : (
-          <div style={S.filaInput}><span style={S.fieldLabel}>MONTO</span><input style={{ ...S.input, width: 140 }} inputMode="decimal" value={f.monto} onChange={e => setF(x => ({ ...x, monto: e.target.value }))} aria-label="Monto" /></div>
+          <div style={S.filaInput}><span style={S.fieldLabel}>Monto</span><input style={{ ...S.input, width: 140 }} inputMode="decimal" value={f.monto} onChange={e => setF(x => ({ ...x, monto: e.target.value }))} aria-label="Monto" /></div>
         )}
         <button style={{ ...S.btn, opacity: valido && !guardando ? 1 : 0.45 }} disabled={!valido || guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar'}</button>
       </div>
@@ -938,7 +938,7 @@ function MitadDeCuadra({ toast }) {
             <button style={S.borrar} onClick={() => anular(m)} aria-label="Borrar movimiento">✕</button>
           </div>
         ))}
-        {pend.length > 0 && <div style={S.fieldLabel}>MERCADERÍA DE PAGOS SIN PAGAR</div>}
+        {pend.length > 0 && <div style={S.fieldLabel}>Mercadería de pagos sin pagar</div>}
         {pend.map(p => (
           <div key={p.id} style={S.registro}>
             <span style={{ flex: 1, minWidth: 0 }}>{p.cantidad} × {p.articulo}<br /><span style={S.sub}>{p.fecha} · a favor de Mitad de cuadra</span></span>
@@ -971,7 +971,7 @@ function Estado() {
         <div style={S.cardTitulo}>Tablas</div>
         {estado.tablas.map(t => (
           <div key={t.nombre} style={S.registro}>
-            <span style={{ minWidth: 0, flex: 1 }}><strong>{t.nombre}</strong>{t.creada && <span style={S.badgeNueva}>NUEVA</span>}<br /><span style={S.sub}>{t.desc}</span></span>
+            <span style={{ minWidth: 0, flex: 1 }}><strong>{t.nombre}</strong>{t.creada && <span style={S.badgeNueva}>Nueva</span>}<br /><span style={S.sub}>{t.desc}</span></span>
             <strong>{t.filas}</strong>
           </div>
         ))}
@@ -1012,7 +1012,7 @@ export default function Administracion({ perfilNombre = '' }) {
       {toastMsg && <div style={{ ...S.toast, ...(toastMsg.type === 'error' ? S.toastError : S.toastOk) }}>{toastMsg.msg}</div>}
       <div style={S.header}>
         <div>
-          <div style={S.headerTitle}>ADMINISTRACIÓN</div>
+          <div style={S.headerTitle}>Administración</div>
           <div style={S.headerSub}>{sesion ? `Sesión de ${sesion.quien || 'admin'} · hasta el ${horaCorta(sesion.exp)}` : 'Ingresá con el PIN de administración'}</div>
         </div>
         {sesion && (
@@ -1047,71 +1047,71 @@ export default function Administracion({ perfilNombre = '' }) {
 
 const S = {
   page: { display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto', position: 'relative' },
-  toast: { position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 600, padding: '12px 24px', borderRadius: 10, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, maxWidth: 'calc(100% - 32px)', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' },
-  toastOk: { background: '#22c55e', color: '#000' },
-  toastError: { background: '#ef4444', color: '#fff' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px 12px', borderBottom: '2px solid var(--accent)', flexShrink: 0, flexWrap: 'wrap' },
-  headerTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color:'var(--accent-text)', letterSpacing: 2 },
+  toast: { position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 600, padding: '12px 24px', borderRadius: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, maxWidth: 'calc(100% - 32px)', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' },
+  toastOk: { background: 'var(--success)', color:'var(--on-accent)' },
+  toastError: { background: 'var(--mal)', color: 'var(--on-accent)' },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px 12px', borderBottom: '1px solid var(--border)', flexShrink: 0, flexWrap: 'wrap' },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   headerSub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  refreshBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 22, width: 44, height: 44, cursor: 'pointer' },
-  salirBtn: { background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '0 14px', cursor: 'pointer' },
+  refreshBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 22, width: 44, height: 44, cursor: 'pointer' },
+  salirBtn: { background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '0 14px', cursor: 'pointer' },
   body: { display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px 28px', maxWidth: 760, width: '100%', margin: '0 auto', boxSizing: 'border-box' },
   contenido: { display: 'flex', flexDirection: 'column', gap: 12 },
   secciones: { display: 'flex', gap: 6, flexWrap: 'wrap' },
-  secBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, padding: '8px 14px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 20, color: 'var(--muted)', cursor: 'pointer' },
-  secBtnActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'rgba(245,200,0,0.1)' },
-  loginCard: { display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 16, padding: 22, maxWidth: 420, width: '100%', margin: '20px auto 0', boxSizing: 'border-box' },
+  secBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, padding: '8px 14px', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--muted)', cursor: 'pointer' },
+  secBtnActivo: { borderColor: 'var(--accent)', color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  loginCard: { display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 22, maxWidth: 420, width: '100%', margin: '20px auto 0', boxSizing: 'border-box' },
   candado: { fontSize: 34, textAlign: 'center' },
-  loginTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color: 'var(--text)', textAlign: 'center', letterSpacing: 1 },
-  fieldLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', letterSpacing: 1.5 },
+  loginTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 26, color: 'var(--text)', textAlign: 'center' },
+  fieldLabel: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
   grid2: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 },
-  optBtn: { padding: '11px 8px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16 },
-  optBtnActivo: { background: 'rgba(245,200,0,0.12)', border: '1.5px solid var(--accent)', color:'var(--accent-text)' },
-  pin: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, letterSpacing: 6, textAlign: 'center', padding: '10px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', width: '100%', boxSizing: 'border-box' },
-  btn: { marginTop: 4, padding: '14px', background: 'var(--accent)', border: 'none', borderRadius: 12, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, letterSpacing: 1, cursor: 'pointer' },
-  btnSec: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '9px 16px', cursor: 'pointer', alignSelf: 'flex-start' },
-  btnOk: { background: '#22c55e', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, padding: '9px 16px', cursor: 'pointer' },
-  btnPagar: { alignSelf: 'flex-start', background: 'none', border: '1.5px solid rgba(34,197,94,0.6)', borderRadius: 10, color: '#22c55e', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, padding: '8px 16px', cursor: 'pointer', marginTop: 4 },
+  optBtn: { padding: '11px 8px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16 },
+  optBtnActivo: { background: 'color-mix(in srgb, var(--accent) 7%, transparent)', border: '1px solid var(--accent)', color:'var(--accent-text)' },
+  pin: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 26, textAlign: 'center', padding: '10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', width: '100%', boxSizing: 'border-box' },
+  btn: { marginTop: 4, padding: '14px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
+  btnSec: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '9px 16px', cursor: 'pointer', alignSelf: 'flex-start' },
+  btnOk: { background: 'var(--success)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, padding: '9px 16px', cursor: 'pointer' },
+  btnPagar: { alignSelf: 'flex-start', background: 'none', border: '1px solid color-mix(in srgb, var(--success) 60%, transparent)', borderRadius: 6, color: 'var(--success)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, padding: '8px 16px', cursor: 'pointer', marginTop: 4 },
   link: { background: 'none', border: 'none', color:'var(--accent-text)', textDecoration: 'underline', fontFamily: 'Barlow, sans-serif', fontSize: 13, cursor: 'pointer', padding: 0 },
   ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', lineHeight: 1.45 },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: '#ef4444', lineHeight: 1.4 },
-  alerta: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#f59e0b', lineHeight: 1.4 },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--mal)', lineHeight: 1.4 },
+  alerta: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--aviso)', lineHeight: 1.4 },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', padding: '6px 0' },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 8 },
-  cardTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 17, color:'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase' },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 16, display: 'flex', flexDirection: 'column', gap: 8 },
+  cardTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 17, color:'var(--accent-text)' },
   bloque: { display: 'flex', flexDirection: 'column', gap: 4, paddingBottom: 6, borderBottom: '1px dashed var(--border)' },
   filaNum: { display: 'flex', justifyContent: 'space-between', gap: 12, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.35 },
-  filaFuerte: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18 },
+  filaFuerte: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18 },
   filaTxt: { display: 'flex', gap: 10, alignItems: 'baseline', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.4 },
-  sub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize: 12, color: 'var(--muted)' },
-  ok: { color: '#22c55e', fontWeight: 800 },
-  mal: { color: '#ef4444', fontWeight: 800 },
-  selMes: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: 6 },
-  selMesTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20, color: 'var(--text)' },
-  flecha: { background: 'var(--surface2)', border: 'none', borderRadius: 8, color: 'var(--text)', fontSize: 24, width: 44, height: 40, cursor: 'pointer' },
+  sub: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize:13, color: 'var(--muted)' },
+  ok: { color: 'var(--success)', fontWeight:700 },
+  mal: { color: 'var(--mal)', fontWeight:700 },
+  selMes: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 6 },
+  selMesTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20, color: 'var(--text)' },
+  flecha: { background: 'var(--surface2)', border: 'none', borderRadius: 6, color: 'var(--text)', fontSize: 24, width: 44, height: 40, cursor: 'pointer' },
   dias: { display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: 4 },
-  dia: { padding: '8px 0', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
+  dia: { padding: '8px 0', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
   blues: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  blueChip: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', background: 'var(--surface2)', borderRadius: 6, padding: '3px 8px' },
-  blueMax: { color: '#000', background: 'var(--accent)', fontWeight: 700 },
+  blueChip: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', background: 'var(--surface2)', borderRadius: 6, padding: '3px 8px' },
+  blueMax: { color:'var(--on-accent)', background: 'var(--accent)', fontWeight: 700 },
   filaInput: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  input: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 18, padding: '8px 10px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', boxSizing: 'border-box' },
-  inputAncho: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 12px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', width: '100%', boxSizing: 'border-box' },
+  input: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 18, padding: '8px 10px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', boxSizing: 'border-box' },
+  inputAncho: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', width: '100%', boxSizing: 'border-box' },
   tipos: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  tipoBtn: { padding: '8px 12px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 20, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14 },
-  registro: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 8, padding: '7px 10px' },
-  borrar: { flexShrink: 0, background: 'none', border: 'none', color: 'rgba(239,68,68,0.8)', fontSize: 16, cursor: 'pointer', padding: '0 4px' },
-  badge: { fontSize: 11, fontWeight: 700, color:'var(--accent-text)', background: 'rgba(245,200,0,0.12)', borderRadius: 4, padding: '1px 6px' },
-  badgeNueva: { marginLeft: 8, fontSize: 10, fontWeight: 800, color: '#22c55e', background: 'rgba(34,197,94,0.15)', borderRadius: 4, padding: '1px 5px', letterSpacing: 1 },
-  servFila: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer' },
-  confirmBox: { display: 'flex', flexDirection: 'column', gap: 10, background: 'rgba(245,200,0,0.06)', border: '1.5px dashed var(--accent)', borderRadius: 12, padding: 12 },
+  tipoBtn: { padding: '8px 12px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, cursor: 'pointer', color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 14 },
+  registro: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 6, padding: '7px 10px' },
+  borrar: { flexShrink: 0, background: 'none', border: 'none', color: 'color-mix(in srgb, var(--mal) 80%, transparent)', fontSize: 16, cursor: 'pointer', padding: '0 4px' },
+  badge: { fontSize:13, fontWeight: 700, color:'var(--accent-text)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', borderRadius: 3, padding: '1px 6px' },
+  badgeNueva: { marginLeft: 8, fontSize:13, fontWeight:700, color: 'var(--success)', background: 'color-mix(in srgb, var(--success) 15%, transparent)', borderRadius: 3, padding: '1px 5px' },
+  servFila: { display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 6, padding: '7px 10px', cursor: 'pointer' },
+  confirmBox: { display: 'flex', flexDirection: 'column', gap: 10, background: 'color-mix(in srgb, var(--accent) 4%, transparent)', border: '1px dashed var(--accent)', borderRadius: 6, padding: 12 },
   grupoTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  grupoTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 19, color: 'var(--text)' },
-  grupoMonto: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, color:'var(--accent-text)', flexShrink: 0 },
+  grupoTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 19, color: 'var(--text)' },
+  grupoMonto: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22, color:'var(--accent-text)', flexShrink: 0 },
   pagarFila: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   prod3dGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 6 },
-  prod3d: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '6px 8px' },
-  saldoFila: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, padding: '10px 12px', cursor: 'pointer', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15 },
-  saldoGrande: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color:'var(--accent-text)', lineHeight: 1.2 },
+  prod3d: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: '6px 8px' },
+  saldoFila: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: '10px 12px', cursor: 'pointer', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15 },
+  saldoGrande: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 24, color:'var(--accent-text)', lineHeight: 1.2 },
   check: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', cursor: 'pointer' },
 }

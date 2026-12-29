@@ -31,7 +31,7 @@ export default function DescuentoExcepcional({ paso, actual, totalBase, onAplica
     <div style={S.overlay} onClick={onCerrar}>
       {paso === 'motivo' ? (
         <form style={S.modal} onClick={e => e.stopPropagation()} onSubmit={confirmarMotivo} role="dialog" aria-label="Motivo del descuento excepcional">
-          <div style={S.titulo}>MOTIVO DEL DESCUENTO</div>
+          <div style={S.titulo}>Motivo del descuento</div>
           <div style={S.sub}>Descuento excepcional de {actual?.tipo === '%' ? `${actual.valor}%` : `$${Math.round(actual?.valor || 0).toLocaleString('es-AR')}`}. Contá por qué se hizo: queda registrado y lo ven solo los Admin.</div>
           <textarea style={S.area} autoFocus value={motivo} onChange={e => { setMotivo(e.target.value); setError('') }} placeholder="Ej.: cliente frecuente, producto con detalle, compra grande…" rows={3} maxLength={200} />
           {error && <div style={S.error} role="alert">{error}</div>}
@@ -42,7 +42,7 @@ export default function DescuentoExcepcional({ paso, actual, totalBase, onAplica
         </form>
       ) : (
         <form style={S.modal} onClick={e => e.stopPropagation()} onSubmit={aplicar} role="dialog" aria-label="Descuento excepcional">
-          <div style={S.titulo}>DESCUENTO EXCEPCIONAL</div>
+          <div style={S.titulo}>Descuento excepcional</div>
           <div style={S.tipos}>
             {[['%', 'Porcentaje'], ['$', 'Pesos']].map(([k, t]) => (
               <button key={k} type="button" style={{ ...S.tipo, ...(tipo === k ? S.tipoOn : {}) }} aria-pressed={tipo === k} onClick={() => { setTipo(k); setError('') }}>{t}</button>
@@ -58,7 +58,7 @@ export default function DescuentoExcepcional({ paso, actual, totalBase, onAplica
           {n > 0 && <div style={S.sub}>Sobre ${Math.round(totalBase).toLocaleString('es-AR')}: <b>−${monto.toLocaleString('es-AR')}</b> → se cobra ${Math.max(0, Math.round(totalBase) - monto).toLocaleString('es-AR')}</div>}
           {error && <div style={S.error} role="alert">{error}</div>}
           <div style={S.botones}>
-            {actual && <button type="button" style={{ ...S.btnSec, marginRight: 'auto', color: '#ef4444' }} onClick={onQuitar}>Quitar</button>}
+            {actual && <button type="button" style={{ ...S.btnSec, marginRight: 'auto', color: 'var(--mal)' }} onClick={onQuitar}>Quitar</button>}
             <button type="button" style={S.btnSec} onClick={onCerrar}>Cancelar</button>
             <button type="submit" style={S.btnPri}>Aplicar</button>
           </div>
@@ -71,20 +71,20 @@ export default function DescuentoExcepcional({ paso, actual, totalBase, onAplica
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 420, fontFamily: BA, color: 'var(--text)' },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 8 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 420, fontFamily: BA, color: 'var(--text)' },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 8 },
   sub: { fontSize: 14, color: 'var(--muted)', marginTop: 8, lineHeight: 1.45 },
   tipos: { display: 'flex', gap: 8, marginBottom: 6 },
-  tipo: { flex: 1, padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
-  tipoOn: { borderColor: 'var(--accent)', background: 'rgba(245,200,0,0.12)', color: 'var(--accent-text)' },
+  tipo: { flex: 1, padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
+  tipoOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--accent-text)' },
   lbl: { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--muted)', marginTop: 8 },
-  input: { flex: 1, padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontFamily: BC, fontWeight: 700 },
-  unidad: { fontFamily: BC, fontWeight: 800, fontSize: 22, color: 'var(--muted)' },
-  area: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, fontFamily: BA, marginTop: 10, resize: 'vertical' },
-  error: { marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontSize: 14 },
+  input: { flex: 1, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontFamily: BC, fontWeight: 700 },
+  unidad: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--muted)' },
+  area: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, fontFamily: BA, marginTop: 10, resize: 'vertical' },
+  error: { marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', fontSize: 14 },
   botones: { display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 },
-  btnPri: { padding: '10px 16px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 17, cursor: 'pointer' },
-  btnSec: { padding: '10px 16px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
+  btnPri: { padding: '10px 16px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 17, cursor: 'pointer' },
+  btnSec: { padding: '10px 16px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
 }
 
 // Marca en HOY / HISTORIAL / detalle de la venta: solo se muestra a los Admin (quien la usa ya lo controla)
@@ -92,7 +92,7 @@ export function MarcaDtoExcepcional({ items, conMotivo = true }) {
   if (!items?.some(i => i.dtoExcepcional > 0)) return null
   const it = items.find(i => i.motivoExcepcional) || {}
   return <>
-    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#f472b6', border: '1px solid #f472b6', borderRadius: 4, padding: '0 5px' }} title={it.motivoExcepcional || ''}>✂ DTO EXCEPCIONAL</span>
-    {conMotivo && it.motivoExcepcional && <div style={{ fontSize: 12, fontWeight: 500, color: '#f472b6', marginTop: 2, whiteSpace: 'normal' }}>{it.motivoExcepcional}</div>}
+    <span style={{ marginLeft: 8, fontSize:13, fontWeight:700, color: '#f472b6', border: '1px solid #f472b6', borderRadius: 3, padding: '0 5px' }} title={it.motivoExcepcional || ''}>✂ Dto excepcional</span>
+    {conMotivo && it.motivoExcepcional && <div style={{ fontSize:13, fontWeight: 500, color: '#f472b6', marginTop: 2, whiteSpace: 'normal' }}>{it.motivoExcepcional}</div>}
   </>
 }

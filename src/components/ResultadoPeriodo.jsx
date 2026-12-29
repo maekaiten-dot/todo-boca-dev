@@ -15,7 +15,7 @@ export default function ResultadoPeriodo({ r, titulo, pagosDesde = '' }) {
   const [verOtros, setVerOtros] = useState(false)
   if (!r) return null
   const g = r.gastos, d = r.diferencias, dif = r.caja - r.ganancia
-  const colorRes = v => v >= 0 ? '#4ade80' : '#f87171'
+  const colorRes = v => v >= 0 ? 'var(--success)' : 'var(--mal)'
   const explicaciones = [
     Math.abs(d.mercaderia) >= MINIMO && (d.mercaderia < 0
       ? `Mercadería: se pagaron ${$(-d.mercaderia)} más de lo que costó lo vendido. Quedó en el stock (se compró más de lo que se vendió) o se pagaron compras de antes.`
@@ -33,7 +33,7 @@ export default function ResultadoPeriodo({ r, titulo, pagosDesde = '' }) {
 
   return (
     <div style={S.caja} aria-label="Resultado del período">
-      <div style={S.tit}>RESULTADO {titulo ? `· ${titulo.toUpperCase()}` : 'DEL PERÍODO'}</div>
+      <div style={S.tit}>Resultado {titulo ? `· ${titulo}` : 'del período'}</div>
       <div style={S.columnas}>
         <div style={S.col}>
           <div style={S.colTit}>Ganancia</div>
@@ -80,18 +80,18 @@ function Fila({ t, v, suave, fuerte, sub }) {
 }
 
 const S = {
-  caja: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '14px 16px' },
-  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 10 },
+  caja: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '14px 16px' },
+  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, color: 'var(--accent-text)', marginBottom: 10 },
   columnas: { display: 'flex', flexWrap: 'wrap', gap: 16 },
   col: { flex: '1 1 320px', minWidth: 0, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
-  colTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, marginBottom: 4 },
+  colTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, marginBottom: 4 },
   fila: { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '3px 0' },
   sub: { paddingLeft: 16, fontSize: 13 },
-  chico: { fontSize: 11 },
-  ver: { background: 'none', border: 'none', color: 'var(--accent-text)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', padding: '0 4px' },
-  total: { display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20 },
+  chico: { fontSize:13 },
+  ver: { background: 'none', border: 'none', color: 'var(--accent-text)', fontSize:13, cursor: 'pointer', textDecoration: 'underline', padding: '0 4px' },
+  total: { display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20 },
   dif: { marginTop: 12, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
   lista: { margin: '6px 0 0', paddingLeft: 20, lineHeight: 1.5 },
-  aviso: { marginTop: 8, color: '#fbbf24', fontFamily: 'Barlow, sans-serif', fontSize: 13 },
-  nota: { marginTop: 8, fontSize: 11, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif' },
+  aviso: { marginTop: 8, color: 'var(--aviso)', fontFamily: 'Barlow, sans-serif', fontSize: 13 },
+  nota: { marginTop: 8, fontSize:13, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif' },
 }

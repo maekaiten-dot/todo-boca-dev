@@ -129,7 +129,7 @@ function Fichar({ llave }) {
   useEffect(() => { if (nueva) setVerQr(false) }, [nueva])
   const ultima = nueva || hoy?.find(f => f.tipo === 'ENTRADA') || hoy?.[0]
   if (ultima && !verQr) return (
-    <div style={{ ...S.card, borderColor: '#22c55e' }} role="status">
+    <div style={{ ...S.card, borderColor: 'var(--success)' }} role="status">
       <div style={S.nombre}>{llave.nombre}</div>
       <div style={S.tilde}>✓</div>
       <div style={S.fichaste}>Fichaste a las {horaCorta(ultima.hora)}</div>
@@ -177,23 +177,23 @@ function QrRotativo({ llave }) {
 const S = {
   page: { height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20, padding: '28px 16px', background: 'var(--bg)' },
   logo: { display: 'flex', alignItems: 'baseline', gap: 6 },
-  todo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--text)', letterSpacing: 3 },
-  boca: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color:'var(--accent-text)', letterSpacing: 3 },
-  card: { width: '100%', maxWidth: 380, background: 'var(--surface)', border: '2px solid var(--border)', borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color:'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase' },
-  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 30, color: 'var(--text)', letterSpacing: 1 },
-  estado: { width: '100%', maxWidth: 380, padding: '12px 16px', borderRadius: 12, border: '2px solid #f59e0b', color: '#f59e0b', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 20, textAlign: 'center', lineHeight: 1.25 },
-  estadoOk: { borderColor: '#22c55e', color: '#22c55e' },
-  estadoError: { borderColor: '#ef4444', color: '#ef4444', fontSize: 17 },
-  tilde: { width: 130, height: 130, borderRadius: '50%', background: '#22c55e', color: '#fff', fontSize: 84, lineHeight: '130px' },
-  fichaste: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 30, color: '#22c55e', lineHeight: 1.15 },
-  btnSec: { minHeight: 46, padding: '0 18px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  todo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 28, color: 'var(--text)' },
+  boca: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 28, color:'var(--accent-text)' },
+  card: { width: '100%', maxWidth: 380, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 30, color: 'var(--text)' },
+  estado: { width: '100%', maxWidth: 380, padding: '12px 16px', borderRadius: 6, border: '1px solid var(--aviso)', color: 'var(--aviso)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 20, textAlign: 'center', lineHeight: 1.25 },
+  estadoOk: { borderColor: 'var(--success)', color: 'var(--success)' },
+  estadoError: { borderColor: 'var(--mal)', color: 'var(--mal)', fontSize: 17 },
+  tilde: { width: 130, height: 130, borderRadius: '50%', background: 'var(--success)', color: '#fff', fontSize: 84, lineHeight: '130px' },
+  fichaste: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 30, color: 'var(--success)', lineHeight: 1.15 },
+  btnSec: { minHeight: 46, padding: '0 18px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', lineHeight: 1.5 },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: '#ef4444', lineHeight: 1.5 },
-  btn: { width: '100%', padding: 14, background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, letterSpacing: 1, cursor: 'pointer' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--mal)', lineHeight: 1.5 },
+  btn: { width: '100%', padding: 14, background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
   pasos: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.6, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 },
-  qrBox: { background: '#fff', padding: 10, borderRadius: 12, lineHeight: 0 },
+  qrBox: { background: '#fff', padding: 10, borderRadius: 6, lineHeight: 0 },
   barra: { width: 260, height: 6, background: 'var(--surface2)', borderRadius: 3, overflow: 'hidden' },
   barraLlena: { height: '100%', background: 'var(--accent)', transition: 'width 0.25s linear' },
-  hora: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 22, color: 'var(--text)', letterSpacing: 2 },
+  hora: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 22, color: 'var(--text)' },
 }

@@ -70,14 +70,14 @@ export default function RotacionTalles({ articulos, ventas, ingresos, stockMap, 
               <tbody>
                 {m.talles.map(t => (
                   <tr key={t.id}>
-                    <td style={{ ...S.td, textAlign: 'left', fontWeight: 800 }}>{t.talle}</td>
+                    <td style={{ ...S.td, textAlign: 'left', fontWeight:700 }}>{t.talle}</td>
                     <td style={S.td}>{t.vendidas}</td>
                     <td style={S.td}>
                       <div style={S.barraWrap}><div style={{ ...S.barra, width: `${t.parte / max * 100}%` }} /><span style={S.pct}>{Math.round(t.parte * 100)}%</span></div>
                     </td>
                     <td style={S.td}>{u1(t.porSem)}</td>
-                    <td style={{ ...S.td, color: t.stock <= 0 ? '#ef4444' : 'var(--text)' }}>{t.stock}</td>
-                    <td style={{ ...S.td, color: t.alcanza != null && t.alcanza < 7 ? '#ef4444' : t.alcanza != null && t.alcanza < 14 ? '#f59e0b' : 'var(--text)' }}>{t.alcanza == null ? '–' : `${Math.round(t.alcanza)} d`}</td>
+                    <td style={{ ...S.td, color: t.stock <= 0 ? 'var(--mal)' : 'var(--text)' }}>{t.stock}</td>
+                    <td style={{ ...S.td, color: t.alcanza != null && t.alcanza < 7 ? 'var(--mal)' : t.alcanza != null && t.alcanza < 14 ? 'var(--aviso)' : 'var(--text)' }}>{t.alcanza == null ? '–' : `${Math.round(t.alcanza)} d`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -93,15 +93,15 @@ const BC = 'Barlow Condensed, sans-serif'
 const S = {
   vacio: { padding: 24, color: 'var(--muted)', textAlign: 'center' },
   ayuda: { fontSize: 13, color: 'var(--muted)', margin: '4px 0 12px' },
-  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 14, marginBottom: 12 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 14, marginBottom: 12 },
   cardHead: { display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 8 },
-  nombre: { fontFamily: BC, fontWeight: 800, fontSize: 18, color: 'var(--text)' },
+  nombre: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--text)' },
   sub: { fontSize: 13, color: 'var(--muted)' },
-  aviso: { fontSize: 12, color: '#f59e0b', alignSelf: 'center' },
+  aviso: { fontSize:13, color: 'var(--aviso)', alignSelf: 'center' },
   tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 14 },
   th: { padding: '6px 8px', fontFamily: BC, fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   td: { padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', color: 'var(--text)' },
-  barraWrap: { position: 'relative', height: 18, background: 'var(--bg)', borderRadius: 4, overflow: 'hidden' },
+  barraWrap: { position: 'relative', height: 18, background: 'var(--bg)', borderRadius: 3, overflow: 'hidden' },
   barra: { position: 'absolute', left: 0, top: 0, bottom: 0, background: 'var(--accent)', opacity: 0.7 },
-  pct: { position: 'relative', fontSize: 12, fontWeight: 700, padding: '0 6px', lineHeight: '18px' },
+  pct: { position: 'relative', fontSize:13, fontWeight: 700, padding: '0 6px', lineHeight: '18px' },
 }

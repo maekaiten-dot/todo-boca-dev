@@ -5,6 +5,7 @@
 //     deduce de la descripción y la fecha, igual que el punto de equilibrio).
 //   · No corresponde: marcado a mano (hoja CARGA HISTORICA), p. ej. sueldos de antes de que alguien empezara.
 //   · Al tocar uno que falta se abre el formulario y el gasto se guarda en PAGOS como desde la solapa Pagos.
+import { Esqueleto, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { getPagos, registrarPago, getNoCorresponde, marcarNoCorresponde } from '../api/sheets.js'
 import { sugerirEtiqueta, sugerirMes, ETIQUETAS_MES_VENCIDO, nombreMesGasto, ETIQUETAS_AGUINALDO, mesCuotaAguinaldo } from '../lib/etiquetasGastos.js'
@@ -141,18 +142,18 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
     if (await noCorresponde(claves, true)) aviso(`${corto(rango.etiqueta)}: ${claves.length} ${claves.length === 1 ? 'mes marcado' : 'meses marcados'} como no corresponde`)
   }
 
-  if (!pagos) return <div style={S.page}><div style={S.vacio}>{error || 'Cargando pagos…'}</div></div>
+  if (!pagos) return error ? <div style={S.page}><div style={S.vacio}>{error}</div></div> : <Esqueleto titulo="Carga histórica de gastos fijos" tipo="tarjetas" />
   const visibles = meses.filter(k => k.startsWith(anioVer)).filter(k => !ocultar || faltanMes(k) > 0)
   const verPs = ver ? cargados[`${ver.mes}|${ver.etiqueta}`] || [] : []
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(recargando)} style={S.page}>
       <div style={S.head}>
         <div>
-          <div style={S.titulo}>📚 CARGA HISTÓRICA DE GASTOS FIJOS</div>
+          <div style={S.titulo}>📚 Carga histórica de gastos fijos</div>
           <div style={S.sub}>Tocá un gasto que falta para cargarlo en PAGOS. Lo que ya está en PAGOS aparece en verde solo.</div>
         </div>
-        <button style={S.btnSec} onClick={() => cargar({ avisar: true })} disabled={recargando} aria-label="Actualizar">{recargando ? '↻ Actualizando…' : '↻'}</button>
+        <button style={S.btnSec} onClick={() => cargar({ avisar: true })} disabled={recargando} aria-label="Actualizar"><span className="giro">↻</span></button>
       </div>
       <div style={S.barra}><i style={{ ...S.barraIn, width: `${((total - totalFaltan) / total * 100).toFixed(1)}%` }} /></div>
       <div style={S.cifras}><span><b style={S.num}>{totalFaltan}</b> faltan</span><span><b style={S.num}>{totalCargados}</b> cargados</span><span><b style={S.num}>{total - totalFaltan - totalCargados}</b> no corresponden</span></div>
@@ -165,14 +166,14 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
         })}
         <label style={S.check}><input type="checkbox" checked={ocultar} onChange={e => setOcultar(e.target.checked)} /> Ocultar meses completos</label>
       </div>
-      <div style={S.ley}><span><i style={{ ...S.dot, background: '#22c55e' }} />Cargado</span><span><i style={{ ...S.dot, border: '1.5px dashed var(--muted)' }} />No corresponde</span><span><i style={{ ...S.dot, border: '1.5px solid var(--border)' }} />Falta: tocá para cargarlo</span></div>
+      <div style={S.ley}><span><i style={{ ...S.dot, background: 'var(--success)' }} />Cargado</span><span><i style={{ ...S.dot, border: '1px dashed var(--muted)' }} />No corresponde</span><span><i style={{ ...S.dot, border: '1px solid var(--border)' }} />Falta: tocá para cargarlo</span></div>
 
       <div style={S.grid}>
         {!visibles.length && <div style={S.vacio}>Este año está completo. 👌</div>}
         {visibles.map(k => {
           const f = faltanMes(k)
           return (
-            <div key={k} style={{ ...S.mes, ...(f ? {} : { borderColor: '#22c55e' }) }}>
+            <div key={k} style={{ ...S.mes, ...(f ? {} : { borderColor: 'var(--success)' }) }}>
               <div style={S.mesHead}><span style={S.mesNom}>{nombreMesGasto(k)}</span><span style={S.sub}>{f ? `faltan ${f}` : '✓ completo'}</span></div>
               <div style={S.chips}>
                 {conceptosDe(k).map(e => {
@@ -203,7 +204,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
       {form && (
         <div style={S.overlay} onClick={() => !ocupado && setForm(null)}>
           <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Cargar gasto">
-            <div style={S.titulo}>{corto(form.etiqueta).toUpperCase()} · {nombreMesGasto(form.mes).toUpperCase()}</div>
+            <div style={S.titulo}>{corto(form.etiqueta)} · {nombreMesGasto(form.mes)}</div>
             <div style={S.sub}>Se guarda en PAGOS como gasto pagado, con etiqueta "{form.etiqueta}" y corresponde a {nombreMesGasto(form.mes)}.</div>
             <div style={S.fila}>
               <label style={S.lbl}>Monto<input style={S.input} inputMode="numeric" autoFocus value={form.monto} onChange={e => setForm({ ...form, monto: e.target.value })} onFocus={e => e.target.select()} /></label>
@@ -229,7 +230,7 @@ export default function CargaHistorica({ usuario = 'Adrián' }) {
       {ver && (
         <div style={S.overlay} onClick={() => setVer(null)}>
           <div style={{ ...S.modal, maxWidth: 460 }} onClick={e => e.stopPropagation()} role="dialog" aria-label="Gasto cargado">
-            <div style={S.titulo}>{corto(ver.etiqueta).toUpperCase()} · {nombreMesGasto(ver.mes).toUpperCase()}</div>
+            <div style={S.titulo}>{corto(ver.etiqueta)} · {nombreMesGasto(ver.mes)}</div>
             {verPs.map(p => <div key={p.idPago} style={S.linea}><span>{p.descripcion || p.etiqueta}<span style={S.sub}> · {p.idPago} · pago {String(p.fechaPago || p.fechaIngreso || '').replace(/^'/, '')}</span></span><b>{$(Math.max(p.montoPagado || 0, p.costoTotal || 0))}</b></div>)}
             <div style={{ ...S.sub, marginTop: 8 }}>Para corregirlo o anularlo, buscalo en la solapa Pagos.</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
@@ -248,36 +249,36 @@ const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 4 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 4 },
   sub: { fontSize: 13, color: 'var(--muted)' },
-  barra: { height: 12, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', margin: '12px 0 6px' },
+  barra: { height: 12, background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, overflow: 'hidden', margin: '12px 0 6px' },
   barraIn: { display: 'block', height: '100%', background: 'var(--accent)', transition: 'width .3s' },
   cifras: { display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 14, color: 'var(--muted)', marginBottom: 10 },
   num: { fontFamily: BC, fontSize: 22, color: 'var(--accent-text)', marginRight: 3 },
   tabs: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '8px 0' },
-  tab: { minHeight: 40, padding: '0 14px', borderRadius: 20, border: '1.5px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  tabOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color: '#000' },
+  tab: { minHeight: 40, padding: '0 14px', borderRadius: 6, border:'1px solid transparent', background: 'var(--surface)', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  tabOn: { background: 'var(--accent)', borderColor: 'var(--accent)', color:'var(--on-accent)' },
   check: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)', marginLeft: 'auto' },
-  ley: { display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)', margin: '6px 0 12px' },
+  ley: { display: 'flex', gap: 14, flexWrap: 'wrap', fontSize:13, color: 'var(--muted)', margin: '6px 0 12px' },
   dot: { display: 'inline-block', width: 11, height: 11, borderRadius: 3, marginRight: 5, verticalAlign: -1 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 12 },
-  mes: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 },
+  mes: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 12 },
   mesHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
-  mesNom: { fontFamily: BC, fontWeight: 800, fontSize: 20, textTransform: 'capitalize' },
+  mesNom: { fontFamily: BC, fontWeight:700, fontSize: 20, textTransform: 'capitalize' },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  chip: { minHeight: 34, padding: '4px 10px', borderRadius: 17, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
-  chipC: { background: '#22c55e', borderColor: '#22c55e', color: '#04210f' },
+  chip: { minHeight: 34, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
+  chipC: { background: 'var(--success)', borderColor: 'var(--success)', color: '#04210f' },
   chipN: { borderStyle: 'dashed', color: 'var(--muted)', textDecoration: 'line-through' },
-  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 14, marginTop: 18 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 14, marginTop: 18 },
   fila: { display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 10 },
   lbl: { flex: 1, minWidth: 140, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--muted)' },
-  input: { padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15, minHeight: 40 },
-  btnPri: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  input: { padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15, minHeight: 40 },
+  btnPri: { padding: '9px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  btnSec: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   linea: { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 14 },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)' },
-  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', marginBottom: 10 },
+  error: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', marginBottom: 10 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto' },
-  toast: { position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: '#111827', color: '#fff', padding: '10px 18px', borderRadius: 8, zIndex: 500, fontFamily: BA },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto' },
+  toast: { position: 'fixed', bottom: 90, left: '50%', transform: 'translateX(-50%)', background: '#111827', color: '#fff', padding: '10px 18px', borderRadius: 6, zIndex: 500, fontFamily: BA },
 }

@@ -10,7 +10,7 @@ import { factoresInflacion } from './IndiceEficiencia.jsx'
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const $M = n => n >= 1e6 ? `$${(n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : `$${Math.round(n).toLocaleString('es-AR')}`
 const pct = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`
-const VERDE = '#22c55e', AMARILLO = '#eab308', ROJO = '#ef4444'
+const VERDE = 'var(--success)', AMARILLO = 'var(--aviso)', ROJO = 'var(--mal)'
 // Semáforo: en meta o arriba verde; hasta 5 % abajo amarillo; más rojo
 const color = v => v == null ? 'var(--muted)' : v >= 0 ? VERDE : v >= -0.05 ? AMARILLO : ROJO
 
@@ -95,26 +95,26 @@ function Kpi({ t, v, s, c, d }) {
 
 const BC = 'Barlow Condensed, sans-serif', B = 'Barlow, sans-serif'
 const S = {
-  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 14, border: '1.5px solid var(--accent)', padding: 16 },
+  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border: '1px solid var(--accent)', padding: 16 },
   barra: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 14px', width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: 'inherit', minHeight: 44 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 18, color: 'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase' },
-  barraNum: { fontFamily: BC, fontWeight: 800, fontSize: 28, lineHeight: 1 },
-  barraSub: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--accent-text)' },
+  barraNum: { fontFamily: BC, fontWeight:700, fontSize: 28, lineHeight: 1 },
+  barraSub: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--muted)' },
   toggle: { marginLeft: 'auto', fontFamily: B, fontSize: 13, color: 'var(--muted)' },
-  hint: { fontFamily: B, fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, margin: '6px 0 8px' },
-  aviso: { fontFamily: B, fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 10, padding: '10px 12px', margin: '6px 0 10px', lineHeight: 1.45 },
+  hint: { fontFamily: B, fontSize:13, color: 'var(--muted)', lineHeight: 1.45, margin: '6px 0 8px' },
+  aviso: { fontFamily: B, fontSize: 14, color: 'var(--text)', background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px', margin: '6px 0 10px', lineHeight: 1.45 },
   kpis: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, margin: '6px 0 12px' },
-  kpi: { background: 'var(--surface2)', borderRadius: 10, padding: '10px 12px' },
-  kpiT: { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1 },
-  kpiV: { fontFamily: BC, fontWeight: 800, fontSize: 28, color: 'var(--text)', lineHeight: 1.1 },
+  kpi: { background: 'var(--surface2)', borderRadius: 6, padding: '10px 12px' },
+  kpiT: { fontFamily: BC, fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
+  kpiV: { fontFamily: BC, fontWeight:700, fontSize: 28, color: 'var(--text)', lineHeight: 1.1 },
   kpiD: { fontFamily: B, fontWeight: 700, fontSize: 14, marginTop: 2 },
   lista: { display: 'flex', flexDirection: 'column', gap: 8 },
   fila: { display: 'grid', gridTemplateColumns: '96px 1fr 74px', gap: 10, alignItems: 'center' },
   mes: { fontFamily: BC, fontWeight: 700, fontSize: 16, color: 'var(--text)' },
   barras: { minWidth: 0 },
-  pista: { position: 'relative', height: 18, borderRadius: 5, background: 'var(--surface2)', overflow: 'hidden' },
-  metaBar: { position: 'absolute', left: 0, top: 0, bottom: 0, border: '2px dashed var(--muted)', borderRadius: 5, boxSizing: 'border-box' },
+  pista: { position: 'relative', height: 18, borderRadius: 3, background: 'var(--surface2)', overflow: 'hidden' },
+  metaBar: { position: 'absolute', left: 0, top: 0, bottom: 0, border: '1px dashed var(--muted)', borderRadius: 3, boxSizing: 'border-box' },
   realBar: { position: 'absolute', left: 0, top: 4, bottom: 4, borderRadius: 3, opacity: 0.9 },
-  chip: { fontFamily: B, fontWeight: 800, fontSize: 14, textAlign: 'right' },
-  chico: { fontFamily: B, fontSize: 12, color: 'var(--muted)', marginTop: 2 },
+  chip: { fontFamily: B, fontWeight:700, fontSize: 14, textAlign: 'right' },
+  chico: { fontFamily: B, fontSize:13, color: 'var(--muted)', marginTop: 2 },
 }

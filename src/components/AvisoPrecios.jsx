@@ -80,12 +80,12 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
             const sube = c.ahora > c.antes
             return fila(c, <>
               <div style={S.antes}>{fmt$(c.antes)}</div>
-              <div style={S.ahora}>{fmt$(c.ahora)} <span style={{ color: sube ? '#ef4444' : '#22c55e', fontSize: 18 }}>{sube ? '▲' : '▼'}</span></div>
+              <div style={S.ahora}>{fmt$(c.ahora)} <span style={{ color: sube ? 'var(--mal)' : 'var(--success)', fontSize: 18 }}>{sube ? '▲' : '▼'}</span></div>
             </>)
           }} />
-          <Seccion titulo="🆕 Productos nuevos" color="#22c55e" items={cambios.nuevos} render={c => fila(c, <div style={S.ahora}>{fmt$(c.precio)}</div>)} />
-          <Seccion titulo="✅ Vuelven a venderse (activos)" color="#22c55e" items={cambios.reactivados} render={c => fila(c, <div style={S.ahora}>{fmt$(c.precio)}</div>)} />
-          <Seccion titulo="📘 Tutoriales nuevos" color="#60a5fa" items={cambios.tutoriales} render={t => (
+          <Seccion titulo="🆕 Productos nuevos" color="var(--success)" items={cambios.nuevos} render={c => fila(c, <div style={S.ahora}>{fmt$(c.precio)}</div>)} />
+          <Seccion titulo="✅ Vuelven a venderse (activos)" color="var(--success)" items={cambios.reactivados} render={c => fila(c, <div style={S.ahora}>{fmt$(c.precio)}</div>)} />
+          <Seccion titulo="📘 Tutoriales nuevos" color="var(--info)" items={cambios.tutoriales} render={t => (
             <div key={t.id} style={S.fila}>
               <div style={{ ...S.foto, fontSize: 28 }}>📘</div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -104,9 +104,9 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
                 <div style={S.codigo}>{p.nuevo ? `Cargado${p.quien ? ` · ${p.quien}` : ''}` : (p.quien ? `Modificado · ${p.quien}` : `Modificado${p.cargadoPor ? ` (lo había cargado ${p.cargadoPor})` : ''}`)}{p.fechaPago ? ` · pago ${String(p.fechaPago).replace(/^'/, '')}` : ''}</div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                {p.anulado ? <div style={{ ...S.antes, textDecoration: 'none', color: '#ef4444' }}>ANULADO</div> : <>
+                {p.anulado ? <div style={{ ...S.antes, textDecoration: 'none', color: 'var(--mal)' }}>Anulado</div> : <>
                   <div style={S.ahora}>{fmt$(p.total)}</div>
-                  <div style={{ ...S.codigo, fontSize: 13, color: p.saldado ? '#22c55e' : '#f59e0b' }}>
+                  <div style={{ ...S.codigo, fontSize: 13, color: p.saldado ? 'var(--success)' : 'var(--aviso)' }}>
                     {p.saldado ? '✓ Pagado' : p.pagado > 0 ? `Pagado ${fmt$(p.pagado)}` : 'Sin pagar'}
                     {!p.nuevo && p.pagado > p.pagadoAntes ? ` (+${fmt$(p.pagado - p.pagadoAntes)})` : ''}
                   </div>
@@ -114,22 +114,22 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
               </div>
             </div>
           )} />
-          <Seccion titulo="⛔ Ya no se venden (inactivos)" color="#ef4444" items={cambios.bajas} render={c => fila(c, <div style={{ ...S.antes, textDecoration: 'none' }}>INACTIVO</div>, { opacity: 0.8 })} />
+          <Seccion titulo="⛔ Ya no se venden (inactivos)" color="var(--mal)" items={cambios.bajas} render={c => fila(c, <div style={{ ...S.antes, textDecoration: 'none' }}>Inactivo</div>, { opacity: 0.8 })} />
         </div>
         {personas?.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {personas.map(n => <button key={n} style={{ ...S.btn, minWidth: 160 }} onClick={() => onLeido(n)}>✔ LO LEYÓ {n.toUpperCase()}</button>)}
+              {personas.map(n => <button key={n} style={{ ...S.btn, minWidth: 160 }} onClick={() => onLeido(n)}>✔ Lo leyó {n}</button>)}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              {cambios.tutoriales?.length > 0 && onVerTutoriales && <button style={S.btnSec} onClick={() => { onCerrar(); onVerTutoriales() }}>📘 VER TUTORIALES</button>}
+              {cambios.tutoriales?.length > 0 && onVerTutoriales && <button style={S.btnSec} onClick={() => { onCerrar(); onVerTutoriales() }}>📘 Ver tutoriales</button>}
               <button style={S.btnCerrar} onClick={onCerrar}>Cerrar por ahora (sigue pendiente)</button>
             </div>
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
-            {cambios.tutoriales?.length > 0 && onVerTutoriales && <button style={S.btnSec} onClick={onVerTutoriales}>📘 VER TUTORIALES</button>}
-            <button style={S.btn} onClick={onEntendido}>ENTENDIDO</button>
+            {cambios.tutoriales?.length > 0 && onVerTutoriales && <button style={S.btnSec} onClick={onVerTutoriales}>📘 Ver tutoriales</button>}
+            <button style={S.btn} onClick={onEntendido}>Entendido</button>
           </div>
         )}
       </div>
@@ -139,20 +139,20 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
 
 const S = {
   overlay: { position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  box: { width: '100%', maxWidth: 560, maxHeight: '88dvh', display: 'flex', flexDirection: 'column', background: 'var(--surface)', border: '2px solid var(--accent)', borderRadius: 16, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.6)', boxSizing: 'border-box' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 30, color:'var(--accent-text)', letterSpacing: 1, textTransform: 'uppercase', lineHeight: 1.1 },
+  box: { width: '100%', maxWidth: 560, maxHeight: '88dvh', display: 'flex', flexDirection: 'column', background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 6, padding: 20, boxShadow: '0 10px 40px rgba(0,0,0,0.6)', boxSizing: 'border-box' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)', lineHeight: 1.1 },
   sub: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--muted)', marginTop: 6, marginBottom: 12 },
   lista: { overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 },
-  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, letterSpacing: 1, textTransform: 'uppercase', marginTop: 4 },
-  fila: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10 },
-  foto: { width: 56, height: 56, flexShrink: 0, borderRadius: 8, overflow: 'hidden', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, marginTop: 4 },
+  fila: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6 },
+  foto: { width: 56, height: 56, flexShrink: 0, borderRadius: 6, overflow: 'hidden', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   img: { width: '100%', height: '100%', objectFit: 'cover' },
   nombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 19, color: 'var(--text)', lineHeight: 1.15 },
-  codigo: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
+  codigo: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 2 },
   antes: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 16, color: 'var(--muted)', textDecoration: 'line-through' },
-  ahora: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color:'var(--accent-text)', lineHeight: 1.1 },
-  btnSec: { flex: 1, padding: '16px', background: 'none', border: '2px solid #60a5fa', borderRadius: 10, color: '#60a5fa', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, letterSpacing: 1, cursor: 'pointer' },
-  quien: { fontFamily: 'Barlow, sans-serif', fontSize: 16, color: 'var(--text)', background: 'var(--surface2)', border: '1.5px solid var(--accent)', borderRadius: 10, padding: '8px 12px', marginBottom: 12 },
-  btnCerrar: { flex: 1, padding: '12px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
-  btn: { flex: 1, width: '100%', padding: '16px', background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20, letterSpacing: 1, cursor: 'pointer', flexShrink: 0 },
+  ahora: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 26, color:'var(--accent-text)', lineHeight: 1.1 },
+  btnSec: { flex: 1, padding: '16px', background: 'none', border: '1px solid var(--info)', borderRadius: 6, color: 'var(--info)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
+  quien: { fontFamily: 'Barlow, sans-serif', fontSize: 16, color: 'var(--text)', background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 6, padding: '8px 12px', marginBottom: 12 },
+  btnCerrar: { flex: 1, padding: '12px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
+  btn: { flex: 1, width: '100%', padding: '16px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20, cursor: 'pointer', flexShrink: 0 },
 }

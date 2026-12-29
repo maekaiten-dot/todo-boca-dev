@@ -18,6 +18,8 @@ export const DECISIONES = {
   SIN_PROVEEDOR: 'No conseguimos proveedor',
   NO_COMPRAR: 'No vamos a comprar más',
 }
+// El botón de arriba se pone en coral solo si está en rojo alguno de los MAS_VENDIDOS que más salen
+export const MAS_VENDIDOS = 30
 const GRAVEDAD = { amarillo: 1, rojo: 2 }
 
 function diaDe(fecha) {
@@ -45,19 +47,23 @@ export function productosPorAgotarse({ ventas, articulos, stockMap, hoy = hoyDia
     const x = (u[v.articulo] ||= { u30: 0, u90: 0 })
     x.u90 += v.cantidad; if (antig < 30) x.u30 += v.cantidad
   }
-  const items = []
+  const items = [], ritmos = []
   for (const a of articulos) {
     const x = u[a.id]
     if (!x || !Object.prototype.hasOwnProperty.call(stockMap, a.id)) continue
     const ritmo = ritmoDiario(x.u30, x.u90, disp[a.id])   // sobre los días con stock si se sabe (como Rotación)
     if (!(ritmo > 0)) continue
+    ritmos.push(ritmo)
     const stock = Number(stockMap[a.id]) || 0
     const dias = Math.max(0, stock) / ritmo
     const nivel = nivelDe(dias)
     if (!nivel) continue
     items.push({ id: a.id, nombre: a.nombre, foto: a.foto || '', stock, dias, nivel, porSemana: ritmo * 7 })
   }
-  return items.sort((p, q) => GRAVEDAD[q.nivel] - GRAVEDAD[p.nivel] || p.dias - q.dias)
+  const corte = ritmos.sort((a, b) => b - a)[Math.min(MAS_VENDIDOS, ritmos.length) - 1] || Infinity
+  items.forEach(i => { i.masVendido = i.porSemana / 7 >= corte - 1e-9 })
+  // Primero los que más se venden
+  return items.sort((p, q) => q.masVendido - p.masVendido || GRAVEDAD[q.nivel] - GRAVEDAD[p.nivel] || p.dias - q.dias)
 }
 
 // Última fila de INGRESOS (no anulada, con cantidad) de cada artículo

@@ -1,5 +1,6 @@
 // src/pages/Rentabilidad.jsx
 // Margen real y GMROI por artículo o por grupo (solo Admin).
+import { Esqueleto, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, coincideCodigoProv, getPagos, getReportes } from '../api/sheets.js'
@@ -18,7 +19,7 @@ const num = (v, d = 1) => v == null ? '–' : v.toLocaleString('es-AR', { maximu
 const PERIODOS = [[30, '30 días'], [90, '90 días'], [180, '6 meses'], [365, '1 año']]
 const ORDENES = [['margen', 'Margen $'], ['margenPct', 'Margen %'], ['gmroi', 'GMROI'], ['venta', 'Venta'], ['invActual', 'Inventario']]
 const gm = v => v == null ? '–' : v > 50 ? '+50' : num(v, 1)
-const colorPct = v => v == null ? 'var(--muted)' : v < 0.3 ? '#f87171' : v < 0.5 ? '#fbbf24' : '#4ade80'
+const colorPct = v => v == null ? 'var(--muted)' : v < 0.3 ? 'var(--mal)' : v < 0.5 ? 'var(--aviso)' : 'var(--success)'
 
 export default function Rentabilidad({ articulos = [], stockMap = {} }) {
   const [datos, setDatos] = useState(null)
@@ -73,17 +74,17 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
   const revisar = items.filter(x => x.gmroi != null && x.gmroi < 1 && x.invActual > 0).sort((a, b) => b.invActual - a.invActual)
 
   if (error) return <div style={S.page}><div style={S.wrap}><div style={S.error}>⚠ {error}</div><button style={S.btnChico} onClick={cargar}>Reintentar</button></div></div>
-  if (!datos) return <div style={S.page}><div style={S.wrap}><div style={S.muted}>Calculando márgenes…</div></div></div>
+  if (!datos) return <Esqueleto titulo="Rentabilidad" tipo="tarjetas" />
 
   const mostradas = verTodos ? filas : filas.slice(0, 60)
   return (
     <div style={S.page}>
-      <div style={S.wrap}>
+      <div className={clasePagina(cargando)} style={S.wrap}>
         <div style={S.filaTit}>
           <div style={S.tit}>Rentabilidad</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button style={S.btnChico} onClick={() => setAyuda(a => !a)}>{ayuda ? 'Cerrar' : '¿Cómo se calcula?'}</button>
-            <button style={S.refreshBtn} onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Volver a leer las ventas">{cargando ? '…' : '↻'}</button>
+            <button style={S.refreshBtn} onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Volver a leer las ventas"><span className="giro">↻</span></button>
           </div>
         </div>
         {ayuda && (
@@ -189,34 +190,34 @@ function Card({ t, v, s, color }) {
 }
 
 const S = {
-  refreshBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  refreshBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   page: { flex: 1, minHeight: 0, overflowY: 'auto', width: '100%', paddingBottom: 24 },
   wrap: { padding: 16, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1200, margin: '0 auto' },
   filaTit: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color: 'var(--accent-text)' },
+  tit: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color: 'var(--accent-text)' },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)' },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: '#f87171' },
-  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 12, lineHeight: 1.5 },
-  btnChico: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1.5px solid var(--accent)', borderRadius: 10, padding: '6px 14px', cursor: 'pointer', alignSelf: 'flex-start' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--mal)' },
+  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 12, lineHeight: 1.5 },
+  btnChico: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', alignSelf: 'flex-start' },
   chips: { display: 'flex', gap: 6, flexWrap: 'wrap' },
-  chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--surface)', color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 14px', cursor: 'pointer' },
-  chipOn: { background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' },
+  chip: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--surface)', color: 'var(--muted)', border:'1px solid transparent', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' },
+  chipOn: { background: 'var(--accent)', color:'var(--on-accent)', borderColor: 'var(--accent)' },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 },
-  card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 12px' },
-  cardT: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 0.5, color: 'var(--muted)', textTransform: 'uppercase' },
-  cardV: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color: 'var(--text)' },
-  cardS: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#fbbf24', lineHeight: 1.5 },
-  revisar: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface)', border: '1px solid #f87171', borderRadius: 12, padding: '10px 12px', lineHeight: 1.5 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '10px 12px' },
+  cardT: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
+  cardV: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 24, color: 'var(--text)' },
+  cardS: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  aviso: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--aviso)', lineHeight: 1.5 },
+  revisar: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--mal)', borderRadius: 6, padding: '10px 12px', lineHeight: 1.5 },
   controles: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
   lbl: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center' },
-  select: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)' },
-  input: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)', minWidth: 160, flex: 1 },
-  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12 },
+  select: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 8px', borderRadius: 6, border:'1px solid transparent', background: 'var(--surface2)', color: 'var(--text)' },
+  input: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '6px 10px', borderRadius: 6, border:'1px solid transparent', background: 'var(--surface2)', color: 'var(--text)', minWidth: 160, flex: 1 },
+  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6 },
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 980 },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, letterSpacing: 0.5, color: 'var(--muted)', padding: '8px', borderBottom: '1px solid var(--border)', textTransform: 'uppercase', whiteSpace: 'nowrap' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
   foto: { width: 34, height: 34, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 170, fontWeight: 600 },
-  codigo: { fontSize: 12, color: 'var(--muted)' },
+  codigo: { fontSize:13, color: 'var(--muted)' },
 }

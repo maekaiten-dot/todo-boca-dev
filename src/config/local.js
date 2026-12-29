@@ -10,19 +10,22 @@ import { REGLA_REGALIAS } from '../../api/_lib/cierre.js'
 
 const TEMAS = {
   oscuro: {
-    bg: '#021030', surface: '#031a4a', surface2: '#042060', border: '#0d3080',
-    text: '#f0f4ff', muted: '#6a8ccc', accent: '#f5c800', success: '#22c55e',
+    bg: '#061B52', surface: '#0A2467', surface2: '#17388C', border: '#2A4796',
+    // El dorado (oro) va una sola vez por pantalla, como la franja de la camiseta. Lo elegido va en blanco.
+    text: '#F3F6FF', muted: '#B4C3EC', accent: '#F3F6FF', oro: '#F5C800', success: '#7BE3A4',
+    mal: '#FF9A90', aviso: '#FFC78A', info: '#A9C1FF', barra: '#041239', campo: '#0D2A73', posnetAmarillo: '#F0C93A', barras: '#6F8FE0',
     // Texto destacado (precios, títulos). En el oscuro es el mismo dorado del acento.
-    accentText: '#f5c800',
+    accentText: '#F3F6FF',
     // Texto que va arriba de un fondo dorado
-    onAccent: '#000000',
-    headerBg: '#031a4a', headerText: '#f0f4ff',
-    overlay: 'rgba(0, 0, 10, 0.88)',
-    metaColor: '#0a0a0f',
+    onAccent: '#061B52',
+    headerBg: '#061B52', headerText: '#F3F6FF',
+    overlay: 'rgba(3, 12, 38, 0.8)',
+    metaColor: '#061B52',
   },
   claro: {
     bg: '#FFFFFF', surface: '#F3F5F9', surface2: '#E8EEF8', border: '#C9D2E3',
-    text: '#15171C', muted: '#4A5163', accent: '#f5c800', success: '#15803d',
+    text: '#15171C', muted: '#4A5163', accent: '#f5c800', oro: '#f5c800', success: '#15803d',
+    mal: '#C62828', aviso: '#A85B00', info: '#0B3B8C', barra: '#F3F5F9', campo: '#F3F5F9', barras: '#0B3B8C',
     // El dorado sobre blanco no se lee: precios y títulos van en azul
     accentText: '#0B3B8C',
     onAccent: '#000000',
@@ -221,5 +224,6 @@ export function cssVariablesTema(t = TEMA) {
     `--text: ${t.text}`, `--muted: ${t.muted}`, `--accent: ${t.accent}`, `--success: ${t.success}`,
     `--accent-text: ${t.accentText}`, `--on-accent: ${t.onAccent}`,
     `--header-bg: ${t.headerBg}`, `--header-text: ${t.headerText}`, `--overlay: ${t.overlay}`,
+    `--oro: ${t.oro}`, `--mal: ${t.mal}`, `--aviso: ${t.aviso}`, `--info: ${t.info}`, `--barra: ${t.barra}`, `--posnet-amarillo: ${t.posnetAmarillo || '#C99A00'}`, `--campo: ${t.campo}`, `--barras: ${t.barras}`,
   ].join('; ') + ';'
 }

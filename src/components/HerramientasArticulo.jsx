@@ -26,7 +26,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
     const destino = articulos.find(a => a.id === editando.unificadoEn)
     return (
       <div style={S.caja}>
-        <div style={{ ...S.titulo, color: '#f59e0b' }}>⇢ UNIFICADO EN {editando.unificadoEn}</div>
+        <div style={{ ...S.titulo, color: 'var(--aviso)' }}>⇢ Unificado en {editando.unificadoEn}</div>
         <div style={S.texto}>
           {destino ? `${destino.nombre}. ` : ''}Desde {editando.unificadoEl || 'antes'}: sus ventas, ingresos y stock se cuentan en {editando.unificadoEn}, y sus etiquetas cargan ese artículo.
         </div>
@@ -37,7 +37,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
           try { await deshacerUnificacion(editando, empleado); await onListo(`${editando.id} vuelve a ser un artículo aparte. Contalo en Conteo para que su stock arranque bien.`) }
           catch (e) { setError(e.message || 'No se pudo deshacer') }
           finally { setOcupado(false) }
-        }}>DESHACER UNIFICACIÓN</button>
+        }}>Deshacer unificación</button>
       </div>
     )
   }
@@ -85,7 +85,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
 
   return (
     <div style={S.caja}>
-      <div style={S.titulo}>HERRAMIENTAS</div>
+      <div style={S.titulo}>Herramientas</div>
       {!modo && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button style={S.btnSec} onClick={() => { setModo('unificar'); setError('') }}>🔗 Unificar con otro artículo</button>
@@ -101,7 +101,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
               <input style={S.input} autoFocus placeholder="Buscá el otro artículo (nombre o código)…" value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar el otro artículo" />
               {candidatos.map(a => (
                 <button key={a.id} style={S.opcion} onClick={() => elegirOtro(a)}>
-                  <b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}{a.disponibilidad?.toUpperCase() !== 'ACTIVO' ? ' · INACTIVO' : ''}</span>
+                  <b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}{a.disponibilidad?.toUpperCase() !== 'ACTIVO' ? ' · Inactivo' : ''}</span>
                 </button>
               ))}
             </>
@@ -121,7 +121,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button style={S.btnSec} disabled={ocupado} onClick={() => setOtro(null)}>Elegir otro</button>
-                <button style={S.btn} disabled={ocupado} onClick={unificar}>{ocupado ? 'Unificando…' : 'UNIFICAR'}</button>
+                <button style={S.btn} disabled={ocupado} onClick={unificar}>{ocupado ? 'Unificando…' : 'Unificar'}</button>
               </div>
             </>
           )}
@@ -132,20 +132,20 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
       {modo === 'separar' && sep && (
         <>
           <div style={S.texto}>Para cuando este código en realidad son dos productos. Este código sigue con su historial (dejale el producto que más se vende) y se crea uno nuevo para el otro, desde hoy. Los dos quedan en el mismo grupo, así Rotación sigue mostrando la tendencia junta.</div>
-          <label style={S.label}>NOMBRE DE ESTE ({editando.id})</label>
+          <label style={S.label}>Nombre de este ({editando.id})</label>
           <input style={S.input} value={sep.nombreEste} onChange={e => setSep(s => ({ ...s, nombreEste: e.target.value }))} />
-          <label style={S.label}>NOMBRE DEL NUEVO</label>
+          <label style={S.label}>Nombre del nuevo</label>
           <input style={S.input} autoFocus placeholder="Ej: Buzo canguro azul (proveedor nuevo)" value={sep.nombreNuevo} onChange={e => setSep(s => ({ ...s, nombreNuevo: e.target.value }))} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div><label style={S.label}>PRECIO DEL NUEVO</label><input style={S.input} inputMode="numeric" value={sep.precio} onChange={e => setSep(s => ({ ...s, precio: e.target.value }))} /></div>
-            <div><label style={S.label}>COSTO DEL NUEVO</label><input style={S.input} inputMode="numeric" value={sep.costo} onChange={e => setSep(s => ({ ...s, costo: e.target.value }))} /></div>
+            <div><label style={S.label}>Precio del nuevo</label><input style={S.input} inputMode="numeric" value={sep.precio} onChange={e => setSep(s => ({ ...s, precio: e.target.value }))} /></div>
+            <div><label style={S.label}>Costo del nuevo</label><input style={S.input} inputMode="numeric" value={sep.costo} onChange={e => setSep(s => ({ ...s, costo: e.target.value }))} /></div>
           </div>
-          <label style={S.label}>GRUPO DE LOS DOS</label>
+          <label style={S.label}>Grupo de los dos</label>
           <input style={S.input} value={sep.grupo} onChange={e => setSep(s => ({ ...s, grupo: e.target.value }))} />
           <div style={S.texto}>El nuevo arranca con stock 0: después de separar, contá los dos en Conteo.</div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button style={S.btnSec} disabled={ocupado} onClick={() => setModo(null)}>Cancelar</button>
-            <button style={S.btn} disabled={ocupado} onClick={separar}>{ocupado ? 'Separando…' : 'CREAR Y SEPARAR'}</button>
+            <button style={S.btn} disabled={ocupado} onClick={separar}>{ocupado ? 'Separando…' : 'Crear y separar'}</button>
           </div>
         </>
       )}
@@ -155,14 +155,14 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
 }
 
 const S = {
-  caja: { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1.5px dashed var(--border)', borderRadius: 10 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 13, color:'var(--accent-text)', letterSpacing: 1 },
+  caja: { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, border: '1px dashed var(--border)', borderRadius: 6 },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 13, color:'var(--accent-text)' },
   texto: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', lineHeight: 1.4 },
-  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 12, color:'var(--accent-text)', letterSpacing: 1, fontWeight: 700 },
-  input: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', outline: 'none', width: '100%', boxSizing: 'border-box' },
-  opcion: { display: 'block', textAlign: 'left', width: '100%', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 10px', cursor: 'pointer', boxSizing: 'border-box' },
-  opcionActiva: { border: '1.5px solid var(--accent)', background: 'rgba(245,200,0,0.08)' },
-  btn: { flex: 2, padding: '11px', background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 15, letterSpacing: 1, cursor: 'pointer' },
-  btnSec: { flex: 1, padding: '10px 12px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#ef4444' },
+  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, color:'var(--accent-text)', fontWeight: 700 },
+  input: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 12px', outline: 'none', width: '100%', boxSizing: 'border-box' },
+  opcion: { display: 'block', textAlign: 'left', width: '100%', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 10px', cursor: 'pointer', boxSizing: 'border-box' },
+  opcionActiva: { border: '1px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 5%, transparent)' },
+  btn: { flex: 2, padding: '11px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 15, cursor: 'pointer' },
+  btnSec: { flex: 1, padding: '10px 12px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--mal)' },
 }

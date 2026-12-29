@@ -24,7 +24,7 @@ export default function ElegirRegalo({ articulos = [], stockMap = {}, onElegir, 
   return (
     <div style={S.overlay} onClick={onCerrar}>
       <div style={S.caja} onClick={e => e.stopPropagation()} role="dialog" aria-label="Agregar regalo">
-        <div style={S.tit}>AGREGAR SIN CARGO</div>
+        <div style={S.tit}>Agregar sin cargo</div>
         <input style={S.buscar} placeholder="Buscar producto o código…" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar regalo" />
         <div style={S.lista}>
           {lista.map(a => {
@@ -58,19 +58,19 @@ export default function ElegirRegalo({ articulos = [], stockMap = {}, onElegir, 
 
 const S = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  caja: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 520, maxHeight: '92vh', display: 'flex', flexDirection: 'column', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' },
-  tit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 10 },
-  buscar: { padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, marginBottom: 10 },
+  caja: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 520, maxHeight: '92vh', display: 'flex', flexDirection: 'column', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' },
+  tit: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color: 'var(--accent-text)', marginBottom: 10 },
+  buscar: { padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, marginBottom: 10 },
   lista: { flex: 1, overflowY: 'auto', minHeight: 120 },
-  fila: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 6, borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
-  filaOn: { borderColor: 'var(--accent)', background: 'rgba(250,204,21,0.12)' },
-  foto: { width: 44, height: 44, objectFit: 'contain', borderRadius: 4, background: '#fff', flexShrink: 0 },
+  fila: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 6, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
+  filaOn: { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 7%, transparent)' },
+  foto: { width: 44, height: 44, objectFit: 'contain', borderRadius: 3, background: '#fff', flexShrink: 0 },
   fotoPH: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 },
-  habitual: { marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 4, padding: '0 5px' },
-  sub: { display: 'block', fontSize: 12, color: 'var(--muted)' },
+  habitual: { marginLeft: 8, fontSize:13, fontWeight:700, color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 3, padding: '0 5px' },
+  sub: { display: 'block', fontSize:13, color: 'var(--muted)' },
   pie: { display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' },
-  qtyBtn: { width: 40, height: 40, borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
-  qty: { minWidth: 28, textAlign: 'center', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22 },
-  btn: { flex: 2, padding: '12px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, cursor: 'pointer' },
-  btnSec: { flex: 1, padding: '12px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, cursor: 'pointer' },
+  qtyBtn: { width: 40, height: 40, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
+  qty: { minWidth: 28, textAlign: 'center', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22 },
+  btn: { flex: 2, padding: '12px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
+  btnSec: { flex: 1, padding: '12px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 17, cursor: 'pointer' },
 }

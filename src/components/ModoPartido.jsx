@@ -12,7 +12,7 @@ export function BotonModoPartido({ activo, cambiando, onCambiar }) {
       <button style={{ ...S.boton, ...(activo ? S.botonActivo : {}), ...(angosto ? { padding: '4px 9px' } : {}) }} onClick={() => setConfirmar(c => !c)} disabled={cambiando} aria-pressed={activo}
         aria-label={activo ? 'Modo partido prendido' : 'Modo partido'}
         title={activo ? 'Apagar el modo partido en todos los dispositivos' : 'Prender el modo partido en todos los dispositivos'}>
-        {cambiando ? '…' : activo ? (angosto ? '⚡ ON' : '⚡ PARTIDO · ON') : (angosto ? '⚡' : '⚡ Partido')}
+        {cambiando ? '…' : activo ? (angosto ? '⚡ ON' : '⚡ Partido · on') : (angosto ? '⚡' : '⚡ Partido')}
       </button>
       {confirmar && (
         <div style={S.confirmWrap} role="group" aria-label="Confirmar modo partido">
@@ -35,7 +35,7 @@ export function BarraModoPartido({ activo, quien, cola, esAdmin, perfilNombre })
   return (
     <>
       <div style={{ ...S.barra, ...(activo ? S.barraActiva : S.barraNormal) }} role="status">
-        {activo && <span style={S.titulo}>⚡ MODO PARTIDO{quien ? <span style={S.quien}> · lo prendió {quien}</span> : null}</span>}
+        {activo && <span style={S.titulo}>⚡ Modo partido{quien ? <span style={S.quien}> · lo prendió {quien}</span> : null}</span>}
         <span style={S.estado}>
           {pendientes > 0
             ? <>⏳ {pendientes === 1 ? '1 venta guardándose' : `${pendientes} ventas guardándose`}{sinConexion ? ' · esperando conexión' : ''} · <b>no cierres la app</b></>
@@ -61,7 +61,7 @@ export function BarraModoPartido({ activo, quien, cola, esAdmin, perfilNombre })
                 </div>
                 <button style={S.itemBtn} onClick={() => reintentarVenta(v.uid)}>Reintentar</button>
                 {descartando === v.uid
-                  ? <button style={{ ...S.itemBtn, background: '#ef4444', color: '#fff' }} onClick={() => { descartarVenta(v.uid, perfilNombre); setDescartando(null) }}>¿Seguro? Descartar</button>
+                  ? <button style={{ ...S.itemBtn, background: 'var(--mal)', color: 'var(--on-accent)' }} onClick={() => { descartarVenta(v.uid, perfilNombre); setDescartando(null) }}>¿Seguro? Descartar</button>
                   : <button style={{ ...S.itemBtn, background: 'none', color: 'var(--muted)', border: '1px solid var(--border)' }} onClick={() => setDescartando(v.uid)}>Descartar</button>}
               </div>
             ))}
@@ -74,27 +74,27 @@ export function BarraModoPartido({ activo, quien, cola, esAdmin, perfilNombre })
 }
 
 const S = {
-  boton: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color:'var(--accent-text)', background: 'none', border: '1.5px solid var(--accent)', borderRadius: 20, padding: '4px 12px', cursor: 'pointer', whiteSpace: 'nowrap' },
-  botonActivo: { color: '#000', background: '#f97316', borderColor: '#f97316' },
-  confirmWrap: { position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 250, width: 230, background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 12, padding: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' },
+  boton: { minWidth:44, height:44, padding:'0 12px', border:'none', borderRadius:6, background:'var(--surface2)', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
+  botonActivo: { color:'var(--on-accent)', background: 'var(--aviso)', borderColor: 'var(--aviso)' },
+  confirmWrap: { position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 250, width: 230, background: 'var(--surface2)', border: '1px solid var(--accent)', borderRadius: 6, padding: 12, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' },
   confirmTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.3 },
-  confirmSi: { flex: 1, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 8, padding: '8px 12px', cursor: 'pointer' },
-  confirmNo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 14px', cursor: 'pointer' },
+  confirmSi: { flex: 1, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'var(--accent)', color:'var(--on-accent)', border: 'none', borderRadius: 6, padding: '8px 12px', cursor: 'pointer' },
+  confirmNo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 6, padding: '8px 14px', cursor: 'pointer' },
   barra: { display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '6px 16px', fontFamily: 'Barlow, sans-serif', fontSize: 14, flexShrink: 0 },
-  barraActiva: { background: '#f97316', color: '#000' },
+  barraActiva: { background: 'var(--aviso)', color:'var(--on-accent)' },
   barraNormal: { background: 'var(--surface2)', color: 'var(--text)', borderBottom: '1px solid var(--border)' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, letterSpacing: 1 },
-  quien: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize: 13, letterSpacing: 0 },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16 },
+  quien: { fontFamily: 'Barlow, sans-serif', fontWeight: 400, fontSize: 13 },
   estado: { flex: 1, minWidth: 180 },
-  errBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: '#7f1d1d', color: '#fff', border: 'none', borderRadius: 16, padding: '4px 12px', cursor: 'pointer' },
+  errBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: '#7f1d1d', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', cursor: 'pointer' },
   errTxt: { fontWeight: 700, color: '#7f1d1d' },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 20, width: '100%', maxWidth: 560, maxHeight: '85vh', overflowY: 'auto' },
-  modalTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, color: 'var(--text)', marginBottom: 6 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 20, width: '100%', maxWidth: 560, maxHeight: '85vh', overflowY: 'auto' },
+  modalTitulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22, color: 'var(--text)', marginBottom: 6 },
   modalSub: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', marginBottom: 12 },
   item: { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' },
   itemResumen: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)' },
-  itemSub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#f87171' },
-  itemBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: 'var(--accent)', color: '#000', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer' },
-  cerrar: { marginTop: 12, width: '100%', padding: 12, background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
+  itemSub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--mal)' },
+  itemBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, background: 'var(--accent)', color:'var(--on-accent)', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer' },
+  cerrar: { marginTop: 12, width: '100%', padding: 12, background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow, sans-serif', fontSize: 15, cursor: 'pointer' },
 }

@@ -40,7 +40,7 @@ export default function CambiarCodigo({ nombre, onListo, onCerrar }) {
   return (
     <div style={S.overlay} onClick={() => !ocupado && onCerrar()}>
       <form style={S.modal} onClick={e => e.stopPropagation()} onSubmit={guardar} role="dialog" aria-label="Cambiar mi código">
-        <div style={S.titulo}>🔑 CAMBIAR MI CÓDIGO</div>
+        <div style={S.titulo}>🔑 Cambiar mi código</div>
         <div style={S.sub}>En la planilla queda guardado cifrado: nadie puede leerlo. Tus sesiones en otros dispositivos se cierran en el día y vas a tener que entrar con el código nuevo.</div>
         {campo('Código actual', actual, setActual, 'current-password')}
         {campo('Código nuevo (4 a 6 números)', nuevo, setNuevo, 'new-password')}
@@ -58,12 +58,12 @@ export default function CambiarCodigo({ nombre, onListo, onCerrar }) {
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 420, fontFamily: BA, color: 'var(--text)' },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 6 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 420, fontFamily: BA, color: 'var(--text)' },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 6 },
   sub: { fontSize: 13, color: 'var(--muted)', marginBottom: 8, lineHeight: 1.45 },
   lbl: { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--muted)', marginTop: 10 },
-  input: { padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 20, letterSpacing: 6 },
-  error: { marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontSize: 14 },
-  btnPri: { padding: '10px 16px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 17, cursor: 'pointer' },
-  btnSec: { padding: '10px 16px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
+  input: { padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 20 },
+  error: { marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', fontSize: 14 },
+  btnPri: { padding: '10px 16px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 17, cursor: 'pointer' },
+  btnSec: { padding: '10px 16px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 17, cursor: 'pointer' },
 }

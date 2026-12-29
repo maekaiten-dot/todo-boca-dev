@@ -133,17 +133,17 @@ export function calcularAsistencia({ empleadas, fichadas, cambios, mes, hoy, tol
 }
 
 export const ESTADOS = {
-  aTiempo: { texto: 'A tiempo', color: '#22c55e' },
-  presente: { texto: 'Presente', color: '#22c55e' },
-  tarde: { texto: 'Tarde', color: '#f59e0b' },
-  franco: { texto: 'Franco', color: '#6a8ccc' },
+  aTiempo: { texto: 'A tiempo', color: 'var(--success)' },
+  presente: { texto: 'Presente', color: 'var(--success)' },
+  tarde: { texto: 'Tarde', color: 'var(--aviso)' },
+  franco: { texto: 'Franco', color: 'var(--muted)' },
   francoProbable: { texto: '¿Franco?', color: '#eab308' },
   olvido: { texto: 'Sin fichar (trabajó)', color: '#a78bfa' },
-  ausencia: { texto: 'Ausencia', color: '#ef4444' },
-  falta: { texto: 'Falta fichada', color: '#ef4444' },
-  pendiente: { texto: 'Pendiente', color: '#6a8ccc' },
-  noTrabaja: { texto: 'No trabaja', color: '#6a8ccc' },
-  futuro: { texto: '', color: '#6a8ccc' },
+  ausencia: { texto: 'Ausencia', color: 'var(--mal)' },
+  falta: { texto: 'Falta fichada', color: 'var(--mal)' },
+  pendiente: { texto: 'Pendiente', color: 'var(--muted)' },
+  noTrabaja: { texto: 'No trabaja', color: 'var(--muted)' },
+  futuro: { texto: '', color: 'var(--muted)' },
 }
 
 // ── Presentismo y bono de fin de semana (solo admin) ───────────────────────

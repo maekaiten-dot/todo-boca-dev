@@ -37,15 +37,15 @@ export default function PagarModal({ pago, empleado = '', onCerrar, onCambio }) 
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Registrar pago">
         <div style={S.header}>
           <div>
-            <div style={S.titulo}>REGISTRAR PAGO</div>
+            <div style={S.titulo}>Registrar pago</div>
             <div style={S.sub}>{pago.articuloNombre || pago.descripcion}{pago.proveedor ? ` · ${pago.proveedor}` : ''} · {pago.idPago}</div>
           </div>
           <button style={S.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
         <div style={S.resumen}>
           <div><div style={S.num}>{fmt$(total)}</div><div style={S.lbl}>Total</div></div>
-          <div><div style={{ ...S.num, color: '#22c55e' }}>{fmt$(yaPagado)}</div><div style={S.lbl}>Ya pagado</div></div>
-          <div><div style={{ ...S.num, color: '#f59e0b' }}>{fmt$(saldo)}</div><div style={S.lbl}>Falta pagar</div></div>
+          <div><div style={{ ...S.num, color: 'var(--success)' }}>{fmt$(yaPagado)}</div><div style={S.lbl}>Ya pagado</div></div>
+          <div><div style={{ ...S.num, color: 'var(--aviso)' }}>{fmt$(saldo)}</div><div style={S.lbl}>Falta pagar</div></div>
         </div>
         <label style={S.label}>Monto que pagaste ahora</label>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -68,18 +68,18 @@ export default function PagarModal({ pago, empleado = '', onCerrar, onCambio }) 
 const BC = 'Barlow Condensed, sans-serif'
 const S = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 440, color: 'var(--text)', fontFamily: 'Barlow, sans-serif' },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 440, color: 'var(--text)', fontFamily: 'Barlow, sans-serif' },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)' },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)' },
   sub: { fontSize: 13, color: 'var(--muted)' },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' },
   resumen: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12, textAlign: 'center' },
-  num: { fontFamily: BC, fontWeight: 800, fontSize: 22 },
-  lbl: { fontSize: 12, color: 'var(--muted)' },
+  num: { fontFamily: BC, fontWeight:700, fontSize: 22 },
+  lbl: { fontSize:13, color: 'var(--muted)' },
   label: { display: 'block', fontSize: 13, color: 'var(--muted)', margin: '10px 0 4px' },
-  input: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 18 },
+  input: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 18 },
   nota: { marginTop: 10, fontSize: 14, color: 'var(--accent-text)' },
-  error: { marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontSize: 14 },
-  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  btnPri: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
+  error: { marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', fontSize: 14 },
+  btnSec: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnPri: { padding: '9px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
 }

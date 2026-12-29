@@ -2,6 +2,7 @@
 // Más → "Plata por persona" (solo Admin, donde LOCAL.plataPorPersona): cuánto le entra a Adrián y a Jorge
 // cada día (efectivo que se llevan, transferencias, posnet) y el acumulado del período. Es un aproximado:
 // las reglas están en src/lib/plataPorPersona.js.
+import { ListaHuesos, useActualizar, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { guardarAcreditacionPayway, guardarCalendarioPayway } from '../api/sheets.js'
 import { cargarDatosPlata, conReintentos } from '../lib/datosPlata.js'
@@ -11,7 +12,7 @@ import { calcularPlata, PERSONAS, isoDeDia, diaDeIso, leerCalendarioPayway, text
 const $ = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('es-AR')
 const DIAS_SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const COLOR = { 'Adrián': '#60a5fa', 'Jorge': '#facc15' }
+const COLOR = { 'Adrián': 'var(--info)', 'Jorge': 'var(--aviso)' }
 function hoyISO() { const [d, m, a] = new Date().toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }).split('/'); return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` }
 const etiquetaDia = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${DIAS_SEM[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}` }
 const finDeMes = iso => { const [a, m] = iso.split('-').map(Number); return isoDeDia(Math.floor(Date.UTC(a, m, 0) / 86400000)) }
@@ -59,6 +60,7 @@ export default function PlataPorPersona({ usuario = '' }) {
     finally { setGuardando(false) }
   }
 
+  const [actualizando, actualizar] = useActualizar()
   async function cargar() {
     setError('')
     try {
@@ -88,16 +90,16 @@ export default function PlataPorPersona({ usuario = '' }) {
   }
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(actualizando)} style={S.page}>
       <div style={S.head}>
         <div>
-          <div style={S.titulo}>💰 PLATA POR PERSONA</div>
+          <div style={S.titulo}>💰 Plata por persona</div>
           <div style={S.sub}>Aproximado de lo que le entra a cada uno por día: efectivo que se lleva, transferencias a su cuenta y lo que acredita su posnet.</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <input ref={archivoRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={elegirCalendario} />
           <button style={S.btnSec} onClick={() => archivoRef.current?.click()} title="Subir el CSV del calendario de pagos de Payway">📅 Calendario Payway</button>
-          <button style={S.btnSec} onClick={() => { setDatos(null); cargar() }} aria-label="Actualizar">↻</button>
+          <button style={S.btnSec} onClick={() => actualizar(cargar)} aria-label="Actualizar"><span className="giro">↻</span></button>
         </div>
       </div>
       <div style={S.filtros}>
@@ -108,9 +110,9 @@ export default function PlataPorPersona({ usuario = '' }) {
       {error && <div style={S.error}>{error}</div>}
       {avisos.map(t => <div key={t} style={S.aviso}>{t}</div>)}
       {res?.fallo && <div style={S.error}>No se pudo hacer la cuenta. ({res.fallo})</div>}
-      {!res || res.fallo ? <div style={S.vacio}>{error || res?.fallo ? '' : 'Calculando…'}</div> : <>
+      {!res || res.fallo ? (error || res?.fallo ? null : <ListaHuesos />) : <>
         <div style={S.banda}>
-          <div style={S.bandaTitulo}>📆 {MESES[+hoy.slice(5, 7) - 1].toUpperCase()}: LO QUE YA ENTRÓ Y LO QUE VA A ENTRAR HASTA FIN DE MES</div>
+          <div style={S.bandaTitulo}>📆 En {MESES[+hoy.slice(5, 7) - 1]}, lo que ya entró y lo que falta entrar</div>
           <div style={S.bandaFila}>
             {PERSONAS.map(p => {
               const t = res.hoyAFin.totales[p], m = res.mesActual.totales[p]
@@ -133,7 +135,7 @@ export default function PlataPorPersona({ usuario = '' }) {
             const t = res.totales[p]
             return (
               <div key={p} style={{ ...S.card, borderColor: COLOR[p] }}>
-                <div style={{ ...S.cardNombre, color: COLOR[p] }}>{p.toUpperCase()}</div>
+                <div style={{ ...S.cardNombre, color: COLOR[p] }}>{p}</div>
                 <div style={S.cardTotal}>{$(t.total)}</div>
                 <div style={S.sub}>entró {textoRango}{hasta > hoy && desde <= hoy ? ' (hasta hoy)' : ''}</div>
                 <div style={S.desglose}>
@@ -146,13 +148,13 @@ export default function PlataPorPersona({ usuario = '' }) {
               </div>
             )
           })}
-          <div style={{ ...S.card, borderColor: '#34d399' }}>
-            <div style={{ ...S.cardNombre, color: '#34d399' }}>PIX · CUENTA DEL PROVEEDOR</div>
+          <div style={{ ...S.card, borderColor: 'var(--success)' }}>
+            <div style={{ ...S.cardNombre, color: 'var(--success)' }}>Pix · cuenta del proveedor</div>
             <div style={S.cardTotal}>{$(res.pix)}</div>
             <div style={S.sub}>Cobrado con Pix {textoRango}. No es de ninguno de los dos: el proveedor lo descuenta del pago de mercadería.</div>
           </div>
           <div style={{ ...S.card, borderColor: 'var(--border)' }}>
-            <div style={S.cardNombre}>CUENTA DE LAS CHICAS</div>
+            <div style={S.cardNombre}>Cuenta de las chicas</div>
             <div style={S.cardTotal}>{$(res.hoyAFin.saldoChicas)}</div>
             <div style={S.sub}>Hoy: transferencias de cuando estaban solas las empleadas, sin pasar todavía. Adrián se las pasa los miércoles.</div>
             {res.hoyAFin.pendientesChicas.length > 0 && (
@@ -168,9 +170,9 @@ export default function PlataPorPersona({ usuario = '' }) {
             <thead>
               <tr>
                 <th style={S.th} rowSpan={2}>Día</th>
-                <th style={{ ...S.th, ...S.thPersona, color: COLOR['Adrián'] }} colSpan={5}>ADRIÁN</th>
-                <th style={{ ...S.th, ...S.thPersona, color: COLOR['Jorge'] }} colSpan={5}>JORGE</th>
-                <th style={{ ...S.th, color: '#34d399' }} rowSpan={2}>Pix (proveedor)</th>
+                <th style={{ ...S.th, ...S.thPersona, color: COLOR['Adrián'] }} colSpan={5}>Adrián</th>
+                <th style={{ ...S.th, ...S.thPersona, color: COLOR['Jorge'] }} colSpan={5}>Jorge</th>
+                <th style={{ ...S.th, color: 'var(--success)' }} rowSpan={2}>Pix (proveedor)</th>
                 <th style={S.th} rowSpan={2}>Cuenta chicas</th>
               </tr>
               <tr>
@@ -223,7 +225,7 @@ export default function PlataPorPersona({ usuario = '' }) {
       {importe && (
         <div style={S.overlay} onClick={() => !guardando && setImporte(null)}>
           <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Calendario de Payway">
-            <div style={S.titulo}>📅 CALENDARIO PAYWAY</div>
+            <div style={S.titulo}>📅 Calendario Payway</div>
             {importe.ok ? <div style={S.sub}>Listo: se cargaron {importe.ok} días.</div>
               : importe.filas ? <>
                 <div style={S.sub}>{importe.nombre}: {importe.filas.length} días, del {etiquetaDia(importe.filas[0].iso)} al {etiquetaDia(importe.filas[importe.filas.length - 1].iso)}.</div>
@@ -245,7 +247,7 @@ export default function PlataPorPersona({ usuario = '' }) {
       {cargaPayway && (
         <div style={S.overlay} onClick={() => !guardando && setCargaPayway(null)}>
           <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Acreditación de Payway">
-            <div style={S.titulo}>PAYWAY · {etiquetaDia(cargaPayway.iso).toUpperCase()}</div>
+            <div style={S.titulo}>Payway · {etiquetaDia(cargaPayway.iso)}</div>
             <div style={S.sub}>Monto acreditado ese día según el calendario de pagos de Payway. Reemplaza al estimado. Dejalo vacío para volver al estimado.</div>
             <input style={{ ...S.input, width: '100%', boxSizing: 'border-box', marginTop: 10, fontSize: 20 }} inputMode="decimal" autoFocus value={cargaPayway.monto} onChange={e => setCargaPayway({ ...cargaPayway, monto: e.target.value })} placeholder="Ej.: 1250000" />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
@@ -263,42 +265,42 @@ const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, fontFamily: BA, color: 'var(--text)' },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', marginBottom: 12 },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 4 },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)', marginBottom: 4 },
   sub: { fontSize: 13, color: 'var(--muted)' },
-  input: { padding: '9px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
-  btnSec: { padding: '9px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  btnPri: { padding: '9px 14px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: '#000', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', marginBottom: 10 },
-  aviso: { padding: '8px 12px', borderRadius: 8, background: 'rgba(250,204,21,0.12)', color: 'var(--accent-text)', marginBottom: 10, fontSize: 14 },
+  input: { padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 15 },
+  btnSec: { padding: '9px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnPri: { padding: '9px 14px', borderRadius: 6, border: 'none', background: 'var(--accent)', color:'var(--on-accent)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  error: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', marginBottom: 10 },
+  aviso: { padding: '8px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--accent-text)', marginBottom: 10, fontSize: 14 },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)' },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 14 },
-  card: { background: 'var(--surface)', border: '1.5px solid', borderRadius: 12, padding: 14 },
-  cardNombre: { fontFamily: BC, fontWeight: 800, fontSize: 16, letterSpacing: 1 },
-  cardTotal: { fontFamily: BC, fontWeight: 800, fontSize: 32 },
+  card: { background: 'var(--surface)', border: '1px solid', borderRadius: 6, padding: 14 },
+  cardNombre: { fontFamily: BC, fontWeight:700, fontSize: 16 },
+  cardTotal: { fontFamily: BC, fontWeight:700, fontSize: 32 },
   desglose: { display: 'flex', flexDirection: 'column', gap: 3, marginTop: 8, fontSize: 14 },
-  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10 },
+  tablaWrap: { overflowX: 'auto', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6 },
   tabla: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   th: { padding: '6px 8px', fontFamily: BC, fontWeight: 700, color: 'var(--muted)', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
-  thPersona: { textAlign: 'center', fontSize: 15, letterSpacing: 1 },
+  thPersona: { textAlign: 'center', fontSize: 15 },
   td: { padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
-  trHoy: { background: 'rgba(250,204,21,0.08)' },
-  chip: { marginLeft: 6, fontSize: 11, fontWeight: 700 },
-  mini: { fontSize: 10, color: 'var(--muted)' },
+  trHoy: { background: 'color-mix(in srgb, var(--accent) 5%, transparent)' },
+  chip: { marginLeft: 6, fontSize:13, fontWeight: 700 },
+  mini: { fontSize:13, color: 'var(--muted)' },
   celdaBtn: { background: 'none', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0, textDecoration: 'underline dotted' },
   filtros: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 },
-  chipBtn: { padding: '7px 12px', borderRadius: 999, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 14, cursor: 'pointer' },
+  chipBtn: { padding: '7px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 14, cursor: 'pointer' },
   chipBtnOn: { borderColor: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 700 },
   fecha: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--muted)' },
-  banda: { background: 'var(--surface)', border: '1.5px solid var(--accent)', borderRadius: 12, padding: '10px 14px', marginBottom: 12 },
-  bandaTitulo: { fontFamily: BC, fontWeight: 800, fontSize: 15, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 6 },
+  banda: { background: 'var(--surface)', border: '1px solid var(--accent)', borderRadius: 6, padding: '10px 14px', marginBottom: 12 },
+  bandaTitulo: { fontFamily: BC, fontWeight:700, fontSize: 15, color: 'var(--accent-text)', marginBottom: 6 },
   bandaFila: { display: 'flex', gap: 24, flexWrap: 'wrap' },
   bandaItem: { display: 'flex', flexDirection: 'column' },
-  bandaMonto: { fontFamily: BC, fontWeight: 800, fontSize: 26 },
-  bandaMini: { fontFamily: BA, fontWeight: 400, fontSize: 12, color: 'var(--muted)' },
+  bandaMonto: { fontFamily: BC, fontWeight:700, fontSize: 26 },
+  bandaMini: { fontFamily: BA, fontWeight: 400, fontSize:13, color: 'var(--muted)' },
   listaChicas: { marginTop: 8, maxHeight: 140, overflowY: 'auto', fontSize: 13, borderTop: '1px solid var(--border)', paddingTop: 6 },
   lineaChicas: { display: 'flex', justifyContent: 'space-between', padding: '2px 0' },
-  presencia: { fontSize: 11, color: 'var(--muted)', marginTop: 2, whiteSpace: 'normal', maxWidth: 260 },
-  nota: { fontSize: 12, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 },
+  presencia: { fontSize:13, color: 'var(--muted)', marginTop: 2, whiteSpace: 'normal', maxWidth: 260 },
+  nota: { fontSize:13, color: 'var(--muted)', marginTop: 12, lineHeight: 1.5 },
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  modal: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 18, width: '100%', maxWidth: 420 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 18, width: '100%', maxWidth: 420 },
 }

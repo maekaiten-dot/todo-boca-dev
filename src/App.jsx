@@ -21,6 +21,7 @@ import { calcularMasVendidos } from './lib/masVendidos.js'
 import { prepararGuardadoVentas, getModoPartido, setModoPartido, setModoPartidoLog, getHistoricoVentas, guardarCodigosUsuarios, getPromos, getAlias, getArticulos, cargarCodigosProveedor, getUsuarios, registrarLog, calcularStockTodos, leerArticulosVistos, guardarArticulosVistos, getTutoriales, leerTutorialesVistos, guardarTutorialesVistos, getConfig, getPagos, leerPagosVistos, guardarPagosVistos, leerPagosPropios, limpiarPagosPropios, firmaPago, leerReenvioPendiente, guardarReenvioPendiente, borrarReenvioPendiente, reenvioYaAplicado, marcarReenvioAplicado } from './api/sheets.js'
 import { datoVisto, calcularCambiosArticulos, vistoDespues, unirCambios, detalleLogCambios, calcularCambiosPagos } from './lib/novedades.js'
 import { tocaRevisar, CLAVES_REPOSICION, REPOSICION_DEFAULT, puedeVerReposicion } from './lib/reposicion.js'
+import { CSS_TEMA, Esqueleto } from './tema/tema.jsx'
 // Las solapas que no son Vender ni Hoy se bajan aparte (la app abre más rápido). Unos segundos
 // después de abrir se precargan en segundo plano, así al tocarlas ya están.
 const CARGAS = {
@@ -68,7 +69,7 @@ const CobrosMP = lazy(CARGAS.CobrosMP)
 const Reposicion = lazy(CARGAS.Reposicion)
 const Rentabilidad = lazy(CARGAS.Rentabilidad)
 const precargarSolapas = () => Object.values(CARGAS).forEach(f => f().catch(() => {}))
-const CargandoSolapa = () => <div style={{ padding: 24, fontFamily: 'Barlow, sans-serif', color: 'var(--muted)' }}>Cargando…</div>
+const CargandoSolapa = () => <Esqueleto />
 
 
 // Aviso de cambios en artículos (precios, productos nuevos, activados / desactivados): cada dispositivo
@@ -88,8 +89,8 @@ if (typeof document !== 'undefined') {
 
 // Barra inferior: solapas de uso diario. El resto de las solapas de Admin va en el menú "Más".
 const TABS_POR_TIPO = {
-  Admin: [{ id:'venta', label:'Vender', icon:'🛒' }, { id:'hoy', label:'Hoy', icon:'📊' }, { id:'caja', label:'Gastos', icon:'🧾' }, { id:'log', label:'Historial', icon:'📋' }, { id:'arts', label:'Arts.', icon:'📦' }],
-  Caja:  [{ id:'venta', label:'Vender', icon:'🛒' }, { id:'hoy', label:'Hoy', icon:'📊' }, { id:'caja', label:'Gastos', icon:'🧾' }, { id:'conteo', label:'Conteo', icon:'🔢' }, { id:'arts', label:'Arts.', icon:'📦' }, { id:'asis', label:'Asistencia', icon:'🗓' }, { id:'tutos', label:'Tutoriales', icon:'📘' }],
+  Admin: [{ id:'venta', label:'Vender', icon:'🛒' }, { id:'hoy', label:'Hoy', icon:'📊' }, { id:'caja', label:'Gastos', icon:'💵' }, { id:'log', label:'Historial', icon:'📋' }, { id:'arts', label:'Artículos', icon:'🏷' }],
+  Caja:  [{ id:'venta', label:'Vender', icon:'🛒' }, { id:'hoy', label:'Hoy', icon:'📊' }, { id:'caja', label:'Gastos', icon:'💵' }, { id:'conteo', label:'Conteo', icon:'🔢' }, { id:'arts', label:'Artículos', icon:'🏷' }, { id:'asis', label:'Asistencia', icon:'🗓' }, { id:'tutos', label:'Tutoriales', icon:'📘' }],
 }
 // Solapas del menú "Más" (solo Admin). Para agregar una nueva, sumala acá y renderizala abajo con esAdmin.
 const TABS_MAS_ADMIN = [
@@ -131,6 +132,17 @@ function agruparMas(tabs) {
 }
 
 // Fila de arriba para moverse dentro de un grupo
+// Aviso del encabezado: un ícono con la cantidad (el detalle se abre al tocarlo)
+function AvisoIcono({ icono, cantidad, fuerte, texto, label, onClick }) {
+  return (
+    <button className="aviso-icono" style={{ ...S.avisoIcono, ...(fuerte ? S.avisoFuerte : {}) }} onClick={onClick} aria-label={label} title={label}>
+      <span aria-hidden="true" style={{ fontSize:22, lineHeight:1 }}>{icono}</span>
+      <span className="aviso-texto">{texto}</span>
+      {(cantidad === '!' || cantidad > 0) && <span style={{ ...S.avisoCant, ...(fuerte ? S.avisoCantFuerte : {}) }}>{cantidad}</span>}
+    </button>
+  )
+}
+
 function FilaGrupo({ items, activa, onElegir, aviso }) {
   return (
     <div style={S.filaGrupo} role="tablist">
@@ -184,18 +196,18 @@ function MenuMas({ grupos, tabActual, onElegir, onCerrar }) {
 }
 
 const M = {
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.6)', zIndex:400, display:'flex', alignItems:'flex-end', justifyContent:'center' },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', zIndex:400, display:'flex', alignItems:'flex-end', justifyContent:'center' },
   // maxHeight + scroll: si no entran todas las secciones (pantallas bajas o zoom), se puede bajar dentro del menú
-  sheet: { width:'100%', maxWidth:900, maxHeight:'80dvh', overflowY:'auto', overscrollBehavior:'contain', background:'var(--surface)', borderTop:'2px solid var(--accent)', borderRadius:'18px 18px 0 0', padding:'10px 16px calc(16px + env(safe-area-inset-bottom, 0px))', display:'flex', flexDirection:'column', gap:12, boxSizing:'border-box' },
-  cab: { display:'flex', alignItems:'center', justifyContent:'space-between', position:'sticky', top:-10, margin:'-10px 0 0', padding:'8px 0', background:'var(--surface)', zIndex:1 },
-  cerrar: { width:44, height:44, borderRadius:10, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontSize:18, cursor:'pointer' },
-  title: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:18, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase' },
-  grid: { display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))', gap:8 },
-  item: { display:'flex', alignItems:'center', gap:12, minHeight:58, padding:'8px 14px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:12, cursor:'pointer', textAlign:'left' },
-  itemActivo: { borderColor:'var(--accent)' },
-  icon: { fontSize:24, flexShrink:0 },
-  label: { display:'block', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:19, color:'var(--text)', letterSpacing:0.5 },
-  desc: { display:'block', fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', lineHeight:1.3 },
+  sheet: { width:'100%', maxWidth:900, maxHeight:'80dvh', overflowY:'auto', overscrollBehavior:'contain', background:'var(--surface)', borderRadius:'6px 6px 0 0', padding:'10px 20px calc(16px + env(safe-area-inset-bottom))' },
+  cab: { flexWrap:'wrap', rowGap:10, columnGap:10, display:'flex', alignItems:'center', justifyContent:'space-between', position:'sticky', top:-10, margin:'-10px 0 0', padding:'8px 0', background:'var(--surface)', zIndex:1 },
+  cerrar: { width:44, height:44, border:'none', background:'none', color:'var(--text)', fontSize:22, cursor:'pointer' },
+  title: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--text)' },
+  grid: { display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(300px, 1fr))', columnGap:28 },
+  item: { display:'flex', alignItems:'center', gap:16, minHeight:68, padding:'8px 0', background:'none', borderWidth:'1px 0 0', borderStyle:'solid', borderColor:'var(--border)', cursor:'pointer', textAlign:'left' },
+  itemActivo: { color:'var(--text)' },
+  icon: { fontSize:26, lineHeight:1, color:'var(--text)', flexShrink:0 },
+  label: { display:'block', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:18, color:'var(--text)' },
+  desc: { display:'block', fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)', lineHeight:1.3 },
 }
 
 function PinModal({ onConfirm, onCancel, usuario }) {
@@ -223,7 +235,7 @@ function PinModal({ onConfirm, onCancel, usuario }) {
   return (
     <div style={P.overlay} onClick={onCancel}>
       <div style={{...P.box, ...(shake ? {transform:'translateX(6px)'} : {})}} onClick={e => e.stopPropagation()}>
-        <div style={P.title}>CÓDIGO DE ACCESO</div>
+        <div style={P.title}>Código de acceso</div>
         <div style={P.subtitle}>{usuario?.nombre} · ingresá tu código</div>
         <div style={P.dots}>{[0,1,2,3,4,5].map(i => <div key={i} style={{...P.dot, ...(i < pin.length ? P.dotFilled : {}), ...(error ? P.dotError : {})}} />)}</div>
         {error && <div style={P.errorMsg}>Código incorrecto</div>}
@@ -245,21 +257,21 @@ function PinModal({ onConfirm, onCancel, usuario }) {
 }
 
 const P = {
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.9)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:500, backdropFilter:'blur(8px)' },
-  box: { background:'var(--surface)', border:'2px solid var(--border)', borderRadius:20, padding:'32px 28px', width:320, display:'flex', flexDirection:'column', alignItems:'center', gap:16, transition:'transform 0.1s' },
-  title: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:26, color:'var(--accent-text)', letterSpacing:2, textTransform:'uppercase' },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:500 },
+  box: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, padding:'32px 28px', width:320, display:'flex', flexDirection:'column', alignItems:'center', gap:16, transition:'transform 0.1s' },
+  title: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   subtitle: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)', marginTop:-8 },
   dots: { display:'flex', gap:12, margin:'8px 0' },
-  dot: { width:14, height:14, borderRadius:'50%', border:'2px solid var(--border)', background:'transparent', transition:'all 0.15s' },
-  dotFilled: { background:'var(--accent)', border:'2px solid var(--accent)' },
-  dotError: { border:'2px solid #ef4444' },
-  errorMsg: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, color:'#ef4444', marginTop:-8 },
+  dot: { width:14, height:14, borderRadius:'50%', border:'1px solid var(--border)', background:'transparent', transition:'all 0.15s' },
+  dotFilled: { background:'var(--accent)', border:'1px solid var(--accent)' },
+  dotError: { border:'1px solid var(--mal)' },
+  errorMsg: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:15, color:'var(--mal)', marginTop:-8 },
   grid: { display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:10, width:'100%' },
-  key: { height:60, background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:12, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
+  key: { height:60, background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:24, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
   keyEmpty: { background:'transparent', border:'none', cursor:'default' },
   keyDel: { color:'var(--muted)', fontSize:20 },
-  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
-  confirmBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:10, color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer', letterSpacing:1 },
+  cancelBtn: { flex:1, padding:'13px', background:'none', border:'1px solid var(--border)', borderRadius:6, color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontSize:15, cursor:'pointer' },
+  confirmBtn: { flex:2, padding:'13px', background:'var(--accent)', border:'none', borderRadius:6, color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
 }
 
 export default function App() {
@@ -886,8 +898,8 @@ export default function App() {
         <style>{CSS_GLOBAL}</style>
         <div style={S.setupOverlay}>
           <div style={S.setupBox}>
-            <div style={S.setupLogo}><span style={S.logoTodo}>{LOCAL.logo[0]}</span><span style={S.logoBoca}>{LOCAL.logo[1]}</span></div>
-            {avisoSesion && <div role="alert" style={{ background: 'rgba(250,204,21,0.15)', border: '1px solid var(--accent)', color: 'var(--accent-text)', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontFamily: 'Barlow, sans-serif', fontSize: 15 }}>🔒 {avisoSesion}</div>}
+            <div style={S.setupLogo}><span style={{ ...S.logoTodo, fontSize:44 }}>{LOCAL.nombre === 'TODO BOCA' ? 'Todo Boca' : LOCAL.nombre}</span></div>
+            {avisoSesion && <div role="alert" style={{ background: 'color-mix(in srgb, var(--accent) 9%, transparent)', border: '1px solid var(--accent)', color: 'var(--accent-text)', borderRadius: 6, padding: '10px 12px', marginBottom: 12, fontFamily: 'Barlow, sans-serif', fontSize: 15 }}>🔒 {avisoSesion}</div>}
             <div style={S.setupTitle}>¿Quién sos?</div>
             <div style={S.setupSub}>{loadingUsuarios ? 'Cargando usuarios...' : 'Elegí tu usuario para continuar.'}</div>
             <div style={S.setupBtns}>
@@ -922,10 +934,10 @@ export default function App() {
       {verVencimientos && misVencimientos.length > 0 && (
         <div style={S.vencOverlay} onClick={() => setVerVencimientos(false)}>
           <div style={S.vencCaja} onClick={e => e.stopPropagation()} role="dialog" aria-label="Impuestos por pagar">
-            <div style={S.vencTit}>🧾 IMPUESTOS POR PAGAR</div>
+            <div style={S.vencTit}>🧾 Impuestos por pagar</div>
             {misVencimientos.map(v => (
               <div key={v.etiqueta + v.mes} style={S.vencFila}>
-                <b>{v.nombre}</b> de {v.nombreMes}: vence el {v.vence} · <span style={{ color: v.dias < 0 ? '#ef4444' : 'var(--accent-text)', fontWeight: 700 }}>{textoVencimiento(v)}</span>
+                <b>{v.nombre}</b> de {v.nombreMes}: vence el {v.vence} · <span style={{ color: v.dias < 0 ? 'var(--mal)' : 'var(--accent-text)', fontWeight: 700 }}>{textoVencimiento(v)}</span>
                 <div style={S.vencSub}>{v.cargado ? 'Está cargado en Pagos pero todavía sin pagar.' : `No está cargado en Pagos (gasto con etiqueta "${v.etiqueta}" de ${v.nombreMes}).`}</div>
               </div>
             ))}
@@ -940,41 +952,34 @@ export default function App() {
       <div style={S.app}>
         <div style={S.header}>
           <div style={S.logo} onClick={handleLogoTap} role="button">
-            <span style={{ ...S.logoTodo, color:'var(--header-text)' }}>{LOCAL.logo[0]}</span><span style={{ ...S.logoBoca, color:'var(--accent)' }}>{LOCAL.logo[1]}</span>
+            <span style={{ ...S.logoTodo, color:'var(--header-text)' }}>{LOCAL.nombre === 'TODO BOCA' ? 'Todo Boca' : LOCAL.nombre}</span>
+            <span className="perfil-angosto" style={{ fontSize:14, color:'var(--header-text)', opacity:.8 }}>{empleadoActual}</span>
           </div>
-          <div style={S.headerRight}>
+          <div style={S.headerRight} className="cab-der">
             {avisoPorEmpleada && pendientesTablet.length > 0 && !avisoTablet.abierto && (
               <button style={S.avisoPreciosPill} onClick={() => setAvisoTablet({ abierto: true, para: null })} title="Ver las novedades que faltan leer">
                 📢 Falta leer: {pendientesTablet.length > 1 ? `${pendientesTablet.slice(0, -1).join(', ')} y ${pendientesTablet[pendientesTablet.length - 1]}` : pendientesTablet[0]}
               </button>
             )}
             {veAdmin && totalCambios(avisoCambios) > 0 && (
-              <button style={S.avisoPreciosPill} onClick={() => setVerAvisoPrecios(true)} title="Ver qué cambió en los artículos">
-                📢 {resumenCambios(avisoCambios)}
-              </button>
+              <AvisoIcono icono="📢" texto="Novedades" cantidad={totalCambios(avisoCambios)} label={resumenCambios(avisoCambios)} onClick={() => setVerAvisoPrecios(true)} />
             )}
             {misVencimientos.length > 0 && (
-              <button style={{ ...S.avisoPreciosPill, ...(misVencimientos.some(v => v.dias < 0) ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerVencimientos(true)} aria-label="Impuestos por pagar">
-                🧾 {misVencimientos.length === 1 ? `${misVencimientos[0].nombre}: ${textoVencimiento(misVencimientos[0])}` : `${misVencimientos.length} impuestos por pagar`}
-              </button>
+              <AvisoIcono icono="📅" texto="Impuestos" cantidad={misVencimientos.length} fuerte={misVencimientos.some(v => v.dias < 0)} label={misVencimientos.length === 1 ? `${misVencimientos[0].nombre}: ${textoVencimiento(misVencimientos[0])}` : `${misVencimientos.length} impuestos por pagar`} onClick={() => setVerVencimientos(true)} />
             )}
             {veoPresupuesto && presupuesto && presupuesto.estado !== 'verde' && (
-              <button style={{ ...S.avisoPreciosPill, ...(presupuesto.estado === 'rojo' ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={verPresupuesto} aria-label="Presupuesto del mes">
-                {etiquetaPresupuesto(presupuesto).etiqueta}
-              </button>
+              <AvisoIcono icono="💰" texto="Presupuesto" cantidad="!" fuerte={presupuesto.estado === 'rojo'} label={etiquetaPresupuesto(presupuesto).etiqueta} onClick={verPresupuesto} />
             )}
             {veoAvisosStock && avisosStock.length > 0 && (
-              <button style={{ ...S.avisoPreciosPill, ...(avisosStock.some(a => a.nivel === 'rojo') ? { background: '#ef4444', color: '#fff' } : {}) }} onClick={() => setVerAvisosStock(true)} aria-label="Productos por agotarse">
-                📦 {avisosStock.length === 1 ? `Se agota: ${avisosStock[0].nombre.slice(0, 28)}` : `${avisosStock.length} productos por agotarse`}
-              </button>
+              <AvisoIcono icono="📦" texto="Por agotarse" cantidad={avisosStock.length} fuerte={avisosStock.some(a => a.nivel === 'rojo' && a.masVendido)} label={avisosStock.length === 1 ? `Se agota: ${avisosStock[0].nombre}` : `${avisosStock.length} productos por agotarse${avisosStock.some(a => a.masVendido) ? ` (${avisosStock.filter(a => a.masVendido).length} de los más vendidos)` : ''}`} onClick={() => setVerAvisosStock(true)} />
             )}
             {avisoReposicion && (
-              <button style={S.avisoPreciosPill} onClick={() => handleTabChange('repo')} title="Toca revisar qué hay que reponer" aria-label="Revisar reposición">{typeof window !== 'undefined' && window.innerWidth < 600 ? '🚚' : '🚚 Revisar reposición'}</button>
+              <AvisoIcono icono="🚚" texto="Reponer" cantidad="!" label="Toca revisar qué hay que reponer" onClick={() => handleTabChange('repo')} />
             )}
             {esAdmin && LOCAL.modoPartido && <BotonModoPartido activo={modo.activo} cambiando={cambiandoModo} onCambiar={cambiarModo} />}
             {LOCAL.fichar && <FicharTablet onFichada={alFichar} recordar={recordarFichar} />}
-            <div style={S.perfilPill}><span style={S.perfilLabel}>{empleadoActual}</span></div>
-            {loadingArticulos && <span style={S.loadingPill}>Cargando...</span>}
+            <div style={S.perfilPill} className="perfil-ancho"><span style={S.perfilLabel}>{empleadoActual}</span></div>
+            
           </div>
         </div>
 
@@ -1061,17 +1066,16 @@ export default function App() {
           )}
         </div>
 
-        <nav style={S.nav}>
+        <nav style={S.nav} aria-label="Secciones">
+          <span aria-hidden="true" className="nav-marca" style={{ width: `${100 / (tabs.length + (tabsMas.length > 0 ? 1 : 0))}%`, transform: `translateX(${100 * (tabs.some(t => t.id === tab) ? tabs.findIndex(t => t.id === tab) : tabs.length)}%)` }} />
           {tabs.map(t => (
             <button key={t.id} style={{ ...S.navBtn, ...(tab === t.id ? S.navBtnActive : {}) }} onClick={() => handleTabChange(t.id)}>
-              {tab === t.id && <div style={S.navBar} />}
               <span style={LOCAL.barraGrande ? S.navIconGrande : S.navIcon}>{t.icon}</span>
               <span style={LOCAL.barraGrande ? S.navLabelGrande : S.navLabel}>{t.label}</span>
             </button>
           ))}
           {tabsMas.length > 0 && (
             <button style={{ ...S.navBtn, ...(grupoActivo || menuMasAbierto ? S.navBtnActive : {}) }} onClick={() => setMenuMasAbierto(v => !v)} aria-expanded={menuMasAbierto}>
-              {grupoActivo && <div style={S.navBar} />}
               <span style={S.navIcon}>{grupoActivo ? grupoActivo.icon : '☰'}</span>
               <span style={S.navLabel}>{grupoActivo ? grupoActivo.label : 'Más'}</span>
             </button>
@@ -1088,8 +1092,12 @@ export const CSS_GLOBAL = `
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root { ${cssVariablesTema()} }
   html, body, #root { height: 100%; width: 100%; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow: hidden; }
-  button { transition: opacity 0.1s, transform 0.1s; }
-  button:active { opacity: 0.75; transform: scale(0.97); }
+  body, button, input, select, textarea { font-family: Barlow, sans-serif; }
+  button { transition: opacity 0.12s, background-color 0.16s, color 0.16s; }
+  button:active { opacity: 0.7; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  ${CSS_TEMA}
   select option { background: var(--surface); color: var(--text); }
   ::-webkit-scrollbar { width: 3px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -1097,43 +1105,48 @@ export const CSS_GLOBAL = `
 `
 
 const S = {
+  avisoIcono: { position:'relative', minWidth:44, height:44, padding:'0 10px', display:'flex', alignItems:'center', justifyContent:'center', gap:8, border:'none', borderRadius:6, background:'var(--surface2)', color:'var(--text)', fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
+  // Urgente: el botón entero en coral. Lo demás, solo el número en naranja.
+  avisoFuerte: { background:'var(--mal)', color:'var(--on-accent)' },
+  avisoCant: { position:'absolute', top:-6, right:-6, minWidth:20, height:20, padding:'0 5px', borderRadius:10, background:'var(--aviso)', color:'var(--on-accent)', boxShadow:'0 0 0 2px var(--header-bg)', fontFamily:'Barlow, sans-serif', fontWeight:700, fontSize:13, lineHeight:'20px', textAlign:'center' },
+  avisoCantFuerte: { background:'var(--text)' },
   app: { height:'100%', display:'flex', flexDirection:'column', overflow:'hidden' },
-  header: { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'8px 16px', borderBottom:'2px solid var(--accent)', background:'var(--header-bg)', flexShrink:0 },
-  logo: { display:'flex', alignItems:'baseline', gap:5, cursor:'pointer', userSelect:'none' },
-  logoTodo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--text)', letterSpacing:3 },
-  logoBoca: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--accent-text)', letterSpacing:3 },
-  headerRight: { display:'flex', alignItems:'center', gap:8 },
+  header: { display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, minHeight:60, padding:'8px 14px 8px 20px', background:'var(--header-bg)', flexShrink:0 },
+  logo: { display:'flex', flexDirection:'column', justifyContent:'center', gap:1, cursor:'pointer', userSelect:'none' },
+  logoTodo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:26, lineHeight:1, color:'var(--text)', whiteSpace:'nowrap' },
+  logoBoca: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:24, color:'var(--accent-text)' },
+  headerRight: { display:'flex', alignItems:'center', gap:8, minWidth:0 },
   vencOverlay: { position:'fixed', inset:0, background:'rgba(0,0,0,0.6)', zIndex:400, display:'flex', alignItems:'center', justifyContent:'center', padding:16 },
-  vencCaja: { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, padding:20, maxWidth:460, width:'100%', fontFamily:'Barlow, sans-serif', color:'var(--text)' },
-  vencTit: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, letterSpacing:1, color:'var(--accent-text)', marginBottom:12 },
+  vencCaja: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, padding:20, maxWidth:460, width:'100%', fontFamily:'Barlow, sans-serif', color:'var(--text)' },
+  vencTit: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, color:'var(--accent-text)', marginBottom:12 },
   vencFila: { padding:'8px 0', borderBottom:'1px solid var(--border)', fontSize:15, lineHeight:1.4 },
   vencSub: { fontSize:13, color:'var(--muted)', marginTop:4 },
-  vencBtn: { flex:2, padding:'10px 14px', borderRadius:8, border:'none', background:'var(--accent)', color:'#000', fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:17, cursor:'pointer' },
-  vencBtnSec: { flex:1, padding:'10px 14px', borderRadius:8, border:'1.5px solid var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
+  vencBtn: { flex:2, padding:'10px 14px', borderRadius:6, border:'none', background:'var(--accent)', color:'var(--on-accent)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:17, cursor:'pointer' },
+  vencBtnSec: { flex:1, padding:'10px 14px', borderRadius:6, border:'1px solid var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer' },
   // Con varias líneas si no entran: que nunca quede una solapa escondida a un costado
-  filaGrupo: { display:'flex', flexWrap:'wrap', gap:6, padding:'8px 12px', flexShrink:0, borderBottom:'1px solid var(--border)' },
-  tabGrupo: { flex:'1 0 auto', maxWidth:220, minHeight:40, padding:'0 10px', borderRadius:999, borderWidth:1.5, borderStyle:'solid', borderColor:'var(--border)', background:'none', color:'var(--text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, cursor:'pointer', whiteSpace:'nowrap' },
-  tabGrupoOn: { borderColor:'var(--accent)', background:'var(--accent)', color:'#000' },
-  avisoPreciosPill: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'#000', background:'var(--accent)', border:'none', borderRadius:20, padding:'4px 12px', cursor:'pointer', whiteSpace:'nowrap' },
-  perfilPill: { background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:20, padding:'3px 12px' },
-  perfilLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' },
-  loadingPill: { fontFamily:'Barlow, sans-serif', fontSize:11, color:'var(--muted)', background:'var(--bg)', padding:'3px 10px', borderRadius:20, border:'1px solid var(--border)' },
+  filaGrupo: { display:'flex', flexWrap:'wrap', columnGap:26, padding:'0 20px', flexShrink:0, borderBottom:'1px solid var(--border)' },
+  tabGrupo: { minHeight:48, padding:0, borderWidth:'0 0 3px', borderStyle:'solid', borderColor:'transparent', background:'none', color:'var(--muted)', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:17, cursor:'pointer', whiteSpace:'nowrap' },
+  tabGrupoOn: { borderColor:'var(--text)', color:'var(--text)', fontWeight:600 },
+  avisoPreciosPill: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:15, minHeight:40, color:'var(--text)', background:'var(--surface2)', border:'none', borderRadius:6, padding:'0 12px', cursor:'pointer', whiteSpace:'nowrap' },
+  perfilPill: { padding:'0 8px' },
+  perfilLabel: { fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, color:'var(--header-text)' },
+  loadingPill: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', background:'var(--bg)', padding:'3px 10px', borderRadius:6, border:'1px solid var(--border)' },
   content: { flex:1, overflow:'hidden', display:'flex', flexDirection:'column', position:'relative' },
-  nav: { display:'flex', borderTop:'1.5px solid var(--border)', background:'var(--surface)', flexShrink:0 },
-  navBtn: { flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:2, padding:'8px 0 10px', background:'none', border:'none', cursor:'pointer', color:'var(--muted)', position:'relative' },
-  navBtnActive: { color:'var(--accent-text)' },
+  nav: { position:'relative', display:'flex', height:68, background:'var(--barra)', flexShrink:0 },
+  navBtn: { position:'relative', flex:'1 1 0', minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:4, padding:0, background:'none', border:'none', cursor:'pointer', color:'var(--muted)' },
+  navBtnActive: { color:'var(--text)' },
   navBar: { position:'absolute', top:0, left:'50%', transform:'translateX(-50%)', width:32, height:2, background:'var(--accent)', borderRadius:'0 0 3px 3px' },
-  navIcon: { fontSize:20 },
+  navIcon: { fontSize:24, lineHeight:1 },
   navIconGrande: { fontSize:30, lineHeight:1.1 },
-  navLabelGrande: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, textTransform:'uppercase', letterSpacing:1, paddingBottom:4 },
-  navLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:11, textTransform:'uppercase', letterSpacing:1 },
+  navLabelGrande: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, paddingBottom:4 },
+  navLabel: { fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:'clamp(11.5px, 3vw, 14px)', whiteSpace:'nowrap' },
   setupOverlay: { height:'100%', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)' },
   setupBox: { display:'flex', flexDirection:'column', alignItems:'center', gap:20, padding:32, maxWidth:380, width:'100%' },
   setupLogo: { display:'flex', alignItems:'baseline', gap:6 },
-  setupTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:28, color:'var(--text)', letterSpacing:2, textTransform:'uppercase' },
-  setupSub: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', textAlign:'center', lineHeight:1.5 },
+  setupTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:22, color:'var(--text)' },
+  setupSub: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--muted)', textAlign:'center', lineHeight:1.5 },
   setupBtns: { display:'flex', flexDirection:'column', gap:10, width:'100%' },
-  setupBtn: { width:'100%', display:'flex', flexDirection:'column', alignItems:'flex-start', padding:'16px 20px', background:'var(--surface)', border:'2px solid var(--border)', borderRadius:12, cursor:'pointer', gap:4 },
-  setupBtnLabel: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)', letterSpacing:1 },
-  setupBtnDesc: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)' },
+  setupBtn: { width:'100%', display:'flex', justifyContent:'space-between', alignItems:'center', padding:'18px 20px', background:'var(--surface2)', border:'none', borderRadius:6, cursor:'pointer', gap:8 },
+  setupBtnLabel: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--text)' },
+  setupBtnDesc: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)' },
 }

@@ -1,6 +1,7 @@
 // src/pages/Asistencia.jsx — Asistencia del mes por empleada (tardes, francos, fichadas faltantes).
 // Todos la pueden VER (así cada empleada controla sus llegadas y sus cambios de horario).
 // Solo los administradores modifican horarios y cambios, y para eso piden el PIN de fichadas.
+import { ListaHuesos, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { asistencia, getPinFichadas, setPinFichadas } from '../api/fichadas.js'
 import BonosMes from '../components/BonosMes.jsx'
@@ -70,7 +71,7 @@ export default function Asistencia({ usuarios = [], esAdmin = false, verBonos = 
       <div style={S.page}>
         <div style={S.titulo}>Asistencia</div>
         {error ? <div style={S.card}><div style={S.error}>{error}</div><button style={S.btnSec} onClick={() => pedir('datos')}>Reintentar</button></div>
-          : <div style={S.muted}>Cargando asistencia…</div>}
+          : <ListaHuesos />}
       </div>
     )
   }
@@ -84,11 +85,11 @@ export default function Asistencia({ usuarios = [], esAdmin = false, verBonos = 
   }
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(cargando)} style={S.page}>
       <div style={S.filaTitulo}>
         <div style={S.titulo}>Asistencia</div>
         <div style={S.fila}>
-          <button style={S.btnChico} onClick={() => pedir('datos')} disabled={cargando}>{cargando ? '…' : '↻'}</button>
+          <button style={S.btnChico} onClick={() => pedir('datos')} disabled={cargando}><span className="giro">↻</span></button>
           {esAdmin
             ? <button style={S.btnChico} onClick={() => setEditandoHorarios(true)}>Horarios</button>
             : <button style={S.btnChico} onClick={() => setVerHorarios(true)}>Ver horarios</button>}
@@ -272,7 +273,7 @@ function EditorHorarios({ usuarios, empleadas, cargando, error, onGuardar, onCan
           <div style={S.gridDias}>
             {[1, 2, 3, 4, 5, 6, 7].map(d => (
               <label key={d} style={S.labelDia}>{DIAS_CORTOS[d]}
-                <input style={{ ...S.inputDia, ...(e.dias[d] && !parseTurno(e.dias[d]) ? { borderColor: '#ef4444' } : {}) }}
+                <input style={{ ...S.inputDia, ...(e.dias[d] && !parseTurno(e.dias[d]) ? { borderColor: 'var(--mal)' } : {}) }}
                   value={e.dias[d] || ''} onChange={ev => cambiarDia(i, d, ev.target.value)} placeholder="—" />
               </label>
             ))}
@@ -302,38 +303,38 @@ function EditorHorarios({ usuarios, empleadas, cargando, error, onGuardar, onCan
 
 const S = {
   page: { flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 720, width: '100%', margin: '0 auto' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 26, color:'var(--accent-text)', letterSpacing: 1.5, textTransform: 'uppercase' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   filaTitulo: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   fila: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 },
-  label: { display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)', letterSpacing: 0.5 },
-  input: { padding: '11px 12px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 },
+  label: { display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)' },
+  input: { padding: '11px 12px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
   muted: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 },
   textoChico: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.5 },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: '#ef4444' },
-  btn: { padding: '12px 16px', background: 'var(--accent)', border: 'none', borderRadius: 10, color: '#000', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  btnSec: { padding: '12px 16px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  btnChico: { padding: '7px 12px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
-  btnBaja: { padding: '8px 12px', background: 'none', border: '1.5px solid #ef4444', borderRadius: 8, color: '#ef4444', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer', alignSelf: 'flex-start' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--mal)' },
+  btn: { padding: '12px 16px', background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  btnSec: { padding: '12px 16px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnChico: { padding: '7px 12px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
+  btnBaja: { padding: '8px 12px', background: 'none', border: '1px solid var(--mal)', borderRadius: 6, color: 'var(--mal)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer', alignSelf: 'flex-start' },
   mesNav: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16 },
-  flecha: { width: 40, height: 40, background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
-  mesTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, color: 'var(--text)', minWidth: 170, textAlign: 'center' },
+  flecha: { width: 40, height: 40, background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 22, cursor: 'pointer' },
+  mesTxt: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22, color: 'var(--text)', minWidth: 170, textAlign: 'center' },
   check: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)' },
-  empNombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 21, color: 'var(--text)', letterSpacing: 0.5 },
+  empNombre: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 21, color: 'var(--text)' },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6 },
-  chip: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 10px' },
+  chip: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', border: '1px solid var(--border)', borderRadius: 6, padding: '3px 10px' },
   tabla: { display: 'flex', flexDirection: 'column', gap: 2 },
   filaDia: { display: 'grid', gridTemplateColumns: '64px 52px 52px 1fr', alignItems: 'center', gap: 6, padding: '8px 6px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', textAlign: 'left' },
   colFecha: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, color: 'var(--text)' },
   colHora: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)' },
   estado: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15 },
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.8)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 450 },
-  modal: { width: '100%', maxWidth: 520, background: 'var(--surface)', borderTop: '2px solid var(--accent)', borderRadius: '18px 18px 0 0', padding: '18px 16px calc(18px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '90%', overflowY: 'auto' },
-  cambioBox: { display: 'flex', flexDirection: 'column', gap: 10, padding: 12, background: 'var(--surface2)', borderRadius: 10 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 450 },
+  modal: { width: '100%', maxWidth: 520, background: 'var(--surface)', borderTop: '1px solid var(--accent)', borderRadius:'6px 6px 0 0', padding: '18px 16px calc(18px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '90%', overflowY: 'auto' },
+  cambioBox: { display: 'flex', flexDirection: 'column', gap: 10, padding: 12, background: 'var(--surface2)', borderRadius: 6 },
   opciones: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 },
-  opcion: { padding: '12px 10px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
+  opcion: { padding: '12px 10px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
   opcionActiva: { borderColor: 'var(--accent)', color:'var(--accent-text)' },
   gridDias: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 8 },
   labelDia: { display: 'flex', flexDirection: 'column', gap: 3, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)' },
-  inputDia: { padding: '9px 8px', background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, width: '100%' },
+  inputDia: { padding: '9px 8px', background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, width: '100%' },
 }

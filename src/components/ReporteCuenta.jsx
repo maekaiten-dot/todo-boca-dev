@@ -143,7 +143,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
     <div style={S.overlay} role="dialog" aria-label="Reporte de cuenta">
       <div style={S.panel}>
         <div style={S.cabecera}>
-          <div style={S.titulo}>🧾 REPORTE DE CUENTA</div>
+          <div style={S.titulo}>🧾 Reporte de cuenta</div>
           <button style={S.cerrarX} onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
         {vista !== 'ver' && (
@@ -165,13 +165,13 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                 ))}
               </div>
               <div style={S.buscaWrap}>
-                <input style={S.busca} value={busca} onChange={e => setBusca(e.target.value)} placeholder="🔍 Buscar producto, código, fecha o monto…" aria-label="Buscar en las líneas" />
+                <input style={S.busca} value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar producto, código, fecha o monto…" aria-label="Buscar en las líneas" />
                 {busca && <button style={S.buscaX} onClick={() => setBusca('')} aria-label="Borrar búsqueda">✕</button>}
               </div>
               {ocultasElegidas > 0 && <div style={S.vacioChico}>Hay {ocultasElegidas} línea{ocultasElegidas > 1 ? 's' : ''} elegida{ocultasElegidas > 1 ? 's' : ''} que no se ve{ocultasElegidas > 1 ? 'n' : ''} con esta búsqueda (siguen en el reporte).</div>}
               {lados.map(({ lado, lista }) => (
                 <div key={lado} style={{ marginTop: 18 }}>
-                  <div style={{ ...S.ladoTitulo, color: lado === 'cobrar' ? '#2dd4bf' : '#f59e0b' }}>
+                  <div style={{ ...S.ladoTitulo, color: lado === 'cobrar' ? 'var(--info)' : 'var(--aviso)' }}>
                     <span>{lado === 'cobrar' ? `A COBRAR · suman a favor de ${nombreLocal()}` : `PAGOS · restan, a favor de ${contraparte}`}</span>
                     {lista.length > 0 && <button style={S.todas} onClick={() => alternarTodas(lista)}>{todasDe(lista) ? 'Sacar todas' : `Elegir todas (${lista.length})`}</button>}
                   </div>
@@ -183,7 +183,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                         <span style={S.filaFecha}>{l.fecha || '—'}</span>
                         {l.producto && <Foto src={l.foto} tam={44} />}
                         <span style={S.filaDet}>{l.detalle}<span style={S.filaExtra}>{[l.grupo !== 'Mercadería' ? l.grupo : '', l.extra, p.idPago].filter(Boolean).join(' · ')}</span></span>
-                        <span style={{ ...S.filaMonto, color: lado === 'cobrar' ? '#2dd4bf' : '#f59e0b' }}>{lado === 'pagar' ? '− ' : ''}{fmt$(saldoPago(p))}</span>
+                        <span style={{ ...S.filaMonto, color: lado === 'cobrar' ? 'var(--info)' : 'var(--aviso)' }}>{lado === 'pagar' ? '− ' : ''}{fmt$(saldoPago(p))}</span>
                         {editarMonto && editable(p) && (
                           <button style={S.lapiz} title="Cambiar el monto (recargo por pago vencido)" aria-label={`Cambiar el monto de ${l.detalle}`}
                             onClick={e => { e.preventDefault(); e.stopPropagation(); setEditando({ p, monto: String(Math.round(p.costoTotal || 0)), motivo: 'Recargo por pago vencido', detalle: '', error: '' }) }}>✏️</button>
@@ -197,9 +197,9 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
           </div>
           <div style={S.pie}>
             <div style={S.pieTotales}>
-              <span>A cobrar <b style={{ color: '#2dd4bf' }}>{fmt$(t.totalCobrar)}</b></span>
-              <span>Pagos <b style={{ color: '#f59e0b' }}>− {fmt$(t.totalPagar)}</b></span>
-              <span>Saldo <b style={{ color: t.saldo >= 0 ? '#2dd4bf' : '#f59e0b' }}>{t.saldo >= 0 ? fmt$(t.saldo) : `− ${fmt$(-t.saldo)}`}</b></span>
+              <span>A cobrar <b style={{ color: 'var(--info)' }}>{fmt$(t.totalCobrar)}</b></span>
+              <span>Pagos <b style={{ color: 'var(--aviso)' }}>− {fmt$(t.totalPagar)}</b></span>
+              <span>Saldo <b style={{ color: t.saldo >= 0 ? 'var(--info)' : 'var(--aviso)' }}>{t.saldo >= 0 ? fmt$(t.saldo) : `− ${fmt$(-t.saldo)}`}</b></span>
             </div>
             <button style={{ ...S.btnPrincipal, ...(elegidas.length ? {} : S.btnOff) }} disabled={!elegidas.length} onClick={verBorrador}>Ver reporte ({elegidas.length})</button>
           </div>
@@ -212,7 +212,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                 <span style={S.repId}>{r.id}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b>{nombreContraparte(r.contraparte)}</b> · {r.fecha} · {r.nLineas} líneas · por {r.usuario || '—'}
-                  <span style={S.filaExtra}>{r.saldo > 0 ? `${nombreContraparte(r.contraparte)} debía ${fmt$(r.saldo)}` : r.saldo < 0 ? `${nombreLocal()} debía ${fmt$(-r.saldo)}` : 'A mano'} · {r.forma}{r.estado !== 'CERRADO' ? ` · REABIERTO ${r.reabierto}` : ''}</span>
+                  <span style={S.filaExtra}>{r.saldo > 0 ? `${nombreContraparte(r.contraparte)} debía ${fmt$(r.saldo)}` : r.saldo < 0 ? `${nombreLocal()} debía ${fmt$(-r.saldo)}` : 'A mano'} · {r.forma}{r.estado !== 'CERRADO' ? ` · Reabierto ${r.reabierto}` : ''}</span>
                 </span>
                 <span style={S.ver}>Ver ›</span>
               </button>
@@ -241,7 +241,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
           return (
             <div style={S.overlay2} onClick={() => !ocupado && setConfirmar(null)}>
               <div style={S.dialogo} onClick={e => e.stopPropagation()} role="alertdialog" aria-label="Cerrar reporte">
-                <div style={S.dialogoTitulo}>CERRAR EL REPORTE</div>
+                <div style={S.dialogoTitulo}>Cerrar el reporte</div>
                 <div style={S.dialogoTexto}>
                   Las <b>{rep.lineas.length} líneas</b> quedan pagadas con su total como monto pagado, con fecha <b>{hoyAR()}</b> y el número del reporte. Ya no se pueden elegir para otro reporte. Si te equivocás, se puede reabrir.
                 </div>
@@ -258,7 +258,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                 {error && <div style={S.error} role="alert">{error}</div>}
                 <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                   <button style={{ ...S.btnSec, flex: 1 }} onClick={() => setConfirmar(null)} disabled={!!ocupado}>Cancelar</button>
-                  <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={hacerCierre} disabled={!!ocupado}>{ocupado === 'cerrar' ? 'Cerrando…' : 'CERRAR REPORTE'}</button>
+                  <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={hacerCierre} disabled={!!ocupado}>{ocupado === 'cerrar' ? 'Cerrando…' : 'Cerrar reporte'}</button>
                 </div>
               </div>
             </div>
@@ -270,12 +270,12 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
           return (
             <div style={S.overlay2} onClick={() => !e.guardando && setEditando(null)}>
               <div style={S.dialogo} onClick={ev => ev.stopPropagation()} role="dialog" aria-label="Cambiar monto">
-                <div style={S.dialogoTitulo}>CAMBIAR MONTO</div>
+                <div style={S.dialogoTitulo}>Cambiar monto</div>
                 <div style={S.dialogoTexto}><b>{l.detalle}</b><span style={S.filaExtra}>{e.p.idPago} · cargado por {fmt$(e.p.costoTotal)}</span></div>
                 <div style={S.etiqueta}>Monto nuevo</div>
                 <input style={S.inputMonto} inputMode="decimal" autoFocus value={e.monto} disabled={e.guardando}
                   onChange={ev => setEditando({ ...e, monto: ev.target.value, error: '' })} onKeyDown={ev => ev.key === 'Enter' && guardarMonto()} aria-label="Monto nuevo" />
-                {Math.abs(dif) >= 0.5 && nuevo > 0 && <div style={{ ...S.filaExtra, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: dif > 0 ? '#f59e0b' : '#2dd4bf' }}>{dif > 0 ? `+ ${fmt$(dif)} de recargo` : `− ${fmt$(-dif)} menos`}</div>}
+                {Math.abs(dif) >= 0.5 && nuevo > 0 && <div style={{ ...S.filaExtra, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: dif > 0 ? 'var(--aviso)' : 'var(--info)' }}>{dif > 0 ? `+ ${fmt$(dif)} de recargo` : `− ${fmt$(-dif)} menos`}</div>}
                 <div style={S.etiqueta}>¿Por qué?</div>
                 <div style={S.chips}>
                   {['Recargo por pago vencido', 'Monto mal cargado', 'Otro'].map(m => (
@@ -288,7 +288,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
                 {e.error && <div style={S.error} role="alert">{e.error}</div>}
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                   <button style={{ ...S.btnSec, flex: 1 }} onClick={() => setEditando(null)} disabled={e.guardando}>Cancelar</button>
-                  <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={guardarMonto} disabled={e.guardando}>{e.guardando ? 'Guardando…' : 'GUARDAR'}</button>
+                  <button style={{ ...S.btnPrincipal, flex: 2 }} onClick={guardarMonto} disabled={e.guardando}>{e.guardando ? 'Guardando…' : 'Guardar'}</button>
                 </div>
               </div>
             </div>
@@ -298,7 +298,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
         {confirmar === 'reabrir' && rep && (
           <div style={S.overlay2} onClick={() => !ocupado && setConfirmar(null)}>
             <div style={S.dialogo} onClick={e => e.stopPropagation()} role="alertdialog" aria-label="Reabrir reporte">
-              <div style={S.dialogoTitulo}>REABRIR {rep.id}</div>
+              <div style={S.dialogoTitulo}>Reabrir {rep.id}</div>
               <div style={S.dialogoTexto}>
                 Las {rep.lineas.length} líneas vuelven a como estaban antes del cierre (monto pagado, pagado y fecha) y quedan libres para otro reporte.
                 {rep.lineaSaldo && <> La línea de la diferencia ({rep.lineaSaldo}) se anula.</>} El reporte queda en la lista como reabierto.
@@ -306,7 +306,7 @@ export default function ReporteCuenta({ pagos, articulos = [], empleado = '', co
               {error && <div style={S.error} role="alert">{error}</div>}
               <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                 <button style={{ ...S.btnSec, flex: 1 }} onClick={() => setConfirmar(null)} disabled={!!ocupado}>Cancelar</button>
-                <button style={{ ...S.btnPeligro, flex: 2 }} onClick={hacerReapertura} disabled={!!ocupado}>{ocupado === 'reabrir' ? 'Reabriendo…' : 'REABRIR'}</button>
+                <button style={{ ...S.btnPeligro, flex: 2 }} onClick={hacerReapertura} disabled={!!ocupado}>{ocupado === 'reabrir' ? 'Reabriendo…' : 'Reabrir'}</button>
               </div>
             </div>
           </div>
@@ -323,7 +323,7 @@ function NombreLocal({ n }) {
 
 function Foto({ src, tam }) {
   const [mal, setMal] = useState(false)
-  const caja = { width: tam, height: tam, flexShrink: 0, borderRadius: 4, background: '#f3f4f6', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontSize: 10, color: '#9ca3af', textAlign: 'center' }
+  const caja = { width: tam, height: tam, flexShrink: 0, borderRadius: 3, background: '#f3f4f6', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontSize:13, color: '#9ca3af', textAlign: 'center' }
   return <span style={caja}>{src && !mal ? <img src={urlLiviana(src, 300)} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} onError={() => setMal(true)} /> : 'sin foto'}</span>
 }
 
@@ -332,7 +332,7 @@ function HojaReporte({ rep }) {
   const t = totales(rep.lineas), forma = textoForma(rep)
   return (
     <div style={H.hoja}>
-      {!rep.id && <div style={H.marca} aria-hidden="true">BORRADOR</div>}
+      {!rep.id && <div style={H.marca} aria-hidden="true">Borrador</div>}
       <div style={H.titulo}><NombreLocal n={rep.local} /> <span style={{ color: '#6b7280' }}>·</span> <NombreLocal n={rep.contraparte} /></div>
       <div style={H.sub}><b style={{ color: rep.id ? '#111827' : '#b91c1c' }}>{rep.id ? `Reporte ${rep.id}${rep.estado === 'REABIERTO' ? ' (reabierto)' : ''}` : 'BORRADOR — sin cerrar'}</b> · {rep.fecha}{rep.hora ? ` ${String(rep.hora).slice(0, 5)}` : ''} · hecho por {rep.usuario || '—'}</div>
       {secciones(rep).map(s => {
@@ -369,63 +369,63 @@ function HojaReporte({ rep }) {
 const BC = 'Barlow Condensed, sans-serif', BA = 'Barlow, sans-serif'
 const S = {
   buscaWrap: { position: 'relative', marginTop: 14 },
-  busca: { width: '100%', boxSizing: 'border-box', padding: '10px 36px 10px 12px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, fontFamily: 'Barlow, sans-serif' },
+  busca: { width: '100%', boxSizing: 'border-box', padding: '10px 36px 10px 12px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, fontFamily: 'Barlow, sans-serif' },
   buscaX: { position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer' },
   overlay: { position: 'fixed', inset: 0, background: 'var(--overlay, rgba(0,0,0,0.6))', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 },
-  panel: { position: 'relative', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, width: '100%', maxWidth: 900, maxHeight: '94vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  panel: { position: 'relative', background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, width: '100%', maxWidth: 900, maxHeight: '94vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   cabecera: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--border)' },
-  titulo: { fontFamily: BC, fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)' },
+  titulo: { fontFamily: BC, fontWeight:700, fontSize: 22, color: 'var(--accent-text)' },
   cerrarX: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', padding: 6 },
   tabs: { display: 'flex', gap: 8, padding: '10px 18px 0' },
-  tab: { padding: '8px 14px', borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--muted)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  tab: { padding: '8px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--muted)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
   tabOn: { background: 'var(--accent)', color: 'var(--on-accent, #00122e)', borderColor: 'var(--accent)' },
   cuerpo: { flex: 1, overflowY: 'auto', padding: '12px 18px 18px' },
-  etiqueta: { fontFamily: BC, fontWeight: 700, fontSize: 14, letterSpacing: 1, color: 'var(--muted)', textTransform: 'uppercase', margin: '6px 0' },
+  etiqueta: { fontFamily: BC, fontWeight: 700, fontSize: 14, color: 'var(--muted)', margin: '6px 0' },
   chips: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  chip: { padding: '8px 14px', borderRadius: 20, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 15, cursor: 'pointer' },
-  chipOn: { borderColor: '#2dd4bf', background: 'rgba(45,212,191,0.15)', fontWeight: 700 },
-  chipSub: { fontSize: 12, color: 'var(--muted)', marginLeft: 4 },
-  ladoTitulo: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontFamily: BC, fontWeight: 800, fontSize: 16, letterSpacing: 0.5, marginBottom: 6 },
+  chip: { padding: '8px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 15, cursor: 'pointer' },
+  chipOn: { borderColor: 'var(--info)', background: 'rgba(45,212,191,0.15)', fontWeight: 700 },
+  chipSub: { fontSize:13, color: 'var(--muted)', marginLeft: 4 },
+  ladoTitulo: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontFamily: BC, fontWeight:700, fontSize: 16, marginBottom: 6 },
   todas: { background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: BA, fontSize: 13, padding: '4px 10px', cursor: 'pointer' },
-  fila: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 8, border: '1px solid var(--border)', marginBottom: 6, cursor: 'pointer', fontFamily: BA, fontSize: 15, color: 'var(--text)' },
-  filaOn: { borderColor: '#2dd4bf', background: 'rgba(45,212,191,0.08)' },
-  check: { width: 20, height: 20, flexShrink: 0, accentColor: '#2dd4bf', cursor: 'pointer' },
+  fila: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 6, border: '1px solid var(--border)', marginBottom: 6, cursor: 'pointer', fontFamily: BA, fontSize: 15, color: 'var(--text)' },
+  filaOn: { borderColor: 'var(--info)', background: 'rgba(45,212,191,0.08)' },
+  check: { width: 20, height: 20, flexShrink: 0, accentColor: 'var(--info)', cursor: 'pointer' },
   filaFecha: { width: 82, flexShrink: 0, color: 'var(--muted)', fontSize: 13 },
   filaDet: { flex: 1, minWidth: 0 },
-  filaExtra: { display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
+  filaExtra: { display: 'block', fontSize:13, color: 'var(--muted)', marginTop: 2 },
   filaMonto: { fontWeight: 700, whiteSpace: 'nowrap' },
-  lapiz: { flexShrink: 0, minWidth: 40, minHeight: 40, background: 'none', border: '1px solid var(--border)', borderRadius: 8, fontSize: 17, cursor: 'pointer', padding: 0 },
-  inputMonto: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 8, border: '1.5px solid var(--accent)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontWeight: 700, fontFamily: 'Barlow, sans-serif' },
+  lapiz: { flexShrink: 0, minWidth: 40, minHeight: 40, background: 'none', border: '1px solid var(--border)', borderRadius: 6, fontSize: 17, cursor: 'pointer', padding: 0 },
+  inputMonto: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--accent)', background: 'var(--bg)', color: 'var(--text)', fontSize: 22, fontWeight: 700, fontFamily: 'Barlow, sans-serif' },
   vacio: { padding: 30, textAlign: 'center', color: 'var(--muted)', fontFamily: BA },
   vacioChico: { padding: '6px 4px', color: 'var(--muted)', fontFamily: BA, fontSize: 14 },
   pie: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px', borderTop: '1px solid var(--border)', background: 'var(--surface2, var(--surface))' },
   pieTotales: { flex: 1, display: 'flex', gap: 14, flexWrap: 'wrap', fontFamily: BA, fontSize: 15, color: 'var(--text)' },
-  btnPrincipal: { padding: '10px 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--on-accent, #00122e)', fontFamily: BC, fontWeight: 800, fontSize: 17, cursor: 'pointer' },
+  btnPrincipal: { padding: '10px 18px', borderRadius: 6, border: 'none', background: 'var(--accent)', color: 'var(--on-accent, #00122e)', fontFamily: BC, fontWeight:700, fontSize: 17, cursor: 'pointer' },
   btnOff: { opacity: 0.4, cursor: 'default' },
-  btnSec: { padding: '10px 14px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  btnPeligro: { padding: '10px 16px', borderRadius: 8, border: '1.5px solid #ef4444', background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontFamily: BC, fontWeight: 800, fontSize: 16, cursor: 'pointer' },
-  filaRep: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px', marginBottom: 8, borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 15, textAlign: 'left', cursor: 'pointer' },
-  repId: { fontFamily: BC, fontWeight: 800, fontSize: 18, color: 'var(--accent-text)', minWidth: 90 },
+  btnSec: { padding: '10px 14px', borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BC, fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  btnPeligro: { padding: '10px 16px', borderRadius: 6, border: '1px solid var(--mal)', background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', fontFamily: BC, fontWeight:700, fontSize: 16, cursor: 'pointer' },
+  filaRep: { width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px', marginBottom: 8, borderRadius: 6, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontFamily: BA, fontSize: 15, textAlign: 'left', cursor: 'pointer' },
+  repId: { fontFamily: BC, fontWeight:700, fontSize: 18, color: 'var(--accent-text)', minWidth: 90 },
   ver: { color: 'var(--muted)', fontFamily: BC, fontWeight: 700 },
-  aviso: { padding: '10px 12px', borderRadius: 8, background: 'rgba(34,197,94,0.12)', color: '#22c55e', fontFamily: BA, fontSize: 15, marginBottom: 10 },
-  error: { padding: '10px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontFamily: BA, fontSize: 15, margin: '10px 0' },
+  aviso: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--success) 12%, transparent)', color: 'var(--success)', fontFamily: BA, fontSize: 15, marginBottom: 10 },
+  error: { padding: '10px 12px', borderRadius: 6, background: 'color-mix(in srgb, var(--mal) 12%, transparent)', color: 'var(--mal)', fontFamily: BA, fontSize: 15, margin: '10px 0' },
   overlay2: { position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 2 },
-  dialogo: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, maxWidth: 500, width: '100%', maxHeight: '90%', overflowY: 'auto' },
-  dialogoTitulo: { fontFamily: BC, fontWeight: 800, fontSize: 20, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 10 },
+  dialogo: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 20, maxWidth: 500, width: '100%', maxHeight: '90%', overflowY: 'auto' },
+  dialogoTitulo: { fontFamily: BC, fontWeight:700, fontSize: 20, color: 'var(--accent-text)', marginBottom: 10 },
   dialogoTexto: { fontFamily: BA, fontSize: 15, lineHeight: 1.5, color: 'var(--text)', marginBottom: 10 },
-  opcion: { display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', marginBottom: 6, cursor: 'pointer', fontFamily: BA, fontSize: 15, color: 'var(--text)' },
+  opcion: { display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', marginBottom: 6, cursor: 'pointer', fontFamily: BA, fontSize: 15, color: 'var(--text)' },
 }
 const H = {
   hoja: { position: 'relative', overflow: 'hidden', background: '#ffffff', color: '#111827', borderRadius: 6, padding: '28px 30px', fontFamily: 'Barlow, Arial, sans-serif', fontSize: 15, boxShadow: '0 2px 10px rgba(0,0,0,0.25)' },
-  marca: { position: 'absolute', top: '40%', left: '50%', transform: 'translate(-50%,-50%) rotate(-30deg)', fontSize: 110, fontWeight: 800, color: 'rgba(185,28,28,0.07)', pointerEvents: 'none', whiteSpace: 'nowrap' },
+  marca: { position: 'absolute', top: '40%', left: '50%', transform: 'translate(-50%,-50%) rotate(-30deg)', fontSize: 110, fontWeight:700, color: 'rgba(185,28,28,0.07)', pointerEvents: 'none', whiteSpace: 'nowrap' },
   titulo: { fontSize: 26, fontWeight: 700 },
   sub: { fontSize: 14, color: '#6b7280', marginTop: 4 },
   seccion: { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 10px', fontWeight: 700, fontSize: 15 },
   grupo: { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 4px 4px', fontWeight: 700, fontSize: 14 },
   linea: { display: 'flex', gap: 12, padding: '8px 4px', borderBottom: '1px solid #e5e7eb', alignItems: 'flex-start' },
   fecha: { width: 78, flexShrink: 0, color: '#6b7280', fontSize: 13 },
-  extra: { display: 'block', fontSize: 12, color: '#6b7280' },
-  id: { display: 'block', fontSize: 10, color: '#9ca3af', fontWeight: 400 },
+  extra: { display: 'block', fontSize:13, color: '#6b7280' },
+  id: { display: 'block', fontSize:13, color: '#9ca3af', fontWeight: 400 },
   suave: { color: '#6b7280', fontWeight: 400, fontSize: 13 },
   saldo: { marginTop: 18, background: '#f3f4f6', padding: '14px 16px', borderRadius: 6 },
   saldoFila: { display: 'flex', justifyContent: 'space-between', padding: '3px 0' },

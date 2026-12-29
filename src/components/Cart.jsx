@@ -98,7 +98,7 @@ export default function Cart({ items, onUpdateQty, onRemove, onDescCarrito, desc
           </div>
         )}
         <div style={styles.totalRow}>
-          <span>TOTAL</span>
+          <span>Total</span>
           <span style={styles.totalAmount}>${Math.round(totalFinal).toLocaleString('es-AR')}</span>
         </div>
       </div>
@@ -152,7 +152,7 @@ const styles = {
     width: 44,
     height: 44,
     objectFit: 'cover',
-    borderRadius: 8,
+    borderRadius: 6,
     flexShrink: 0,
   },
   thumbPlaceholder: {
@@ -162,7 +162,7 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     background: 'var(--border)',
-    borderRadius: 8,
+    borderRadius: 6,
     fontSize: 20,
     flexShrink: 0,
   },
@@ -181,12 +181,12 @@ const styles = {
   },
   itemSku: {
     fontFamily: 'Barlow Condensed, sans-serif',
-    fontSize: 11,
+    fontSize:13,
     color: 'var(--muted)',
   },
   itemPrecioUnit: {
     fontFamily: 'Barlow Condensed, sans-serif',
-    fontSize: 12,
+    fontSize:13,
     color: 'var(--muted)',
   },
   itemActions: {
@@ -200,7 +200,7 @@ const styles = {
     alignItems: 'center',
     gap: 6,
     background: 'var(--surface2)',
-    borderRadius: 8,
+    borderRadius: 6,
     padding: '2px 4px',
   },
   qtyBtn: {
@@ -261,7 +261,7 @@ const styles = {
   descInput: {
     width: 60,
     background: 'var(--surface2)',
-    border: '1.5px solid var(--accent)',
+    border: '1px solid var(--accent)',
     borderRadius: 6,
     color: 'var(--text)',
     fontFamily: 'Barlow Condensed, sans-serif',
@@ -277,7 +277,7 @@ const styles = {
   },
   descValue: {
     background: 'none',
-    border: '1.5px dashed var(--border)',
+    border: '1px dashed var(--border)',
     borderRadius: 6,
     color:'var(--accent-text)',
     fontFamily: 'Barlow Condensed, sans-serif',
@@ -314,7 +314,7 @@ const styles = {
   },
   totalAmount: {
     fontFamily: 'Barlow Condensed, sans-serif',
-    fontWeight: 800,
+    fontWeight:700,
     fontSize: 28,
     color:'var(--accent-text)',
   },

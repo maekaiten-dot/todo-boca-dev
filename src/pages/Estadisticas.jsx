@@ -1,4 +1,5 @@
 // src/pages/Estadisticas.jsx
+import { Esqueleto, usePrimeraCarga, clasePagina } from '../tema/tema.jsx'
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { parseMonto as parseMontoAR } from '../lib/montos.js'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts'
@@ -68,7 +69,7 @@ const tienePosnet = v => ['AMARILLO', 'BLANCO'].includes(String(v.posnet || '').
 
 // Tarjeta + QR por mes, separado por posnet (amarillo / blanco / sin dato). "Sin dato" son las ventas
 // con tarjeta o QR de antes de que la app registrara el posnet. Porcentajes sobre el total vendido del mes.
-const COLORES_POSNET = { amarillo: '#f5c800', blanco: '#e8eefc', sinDato: '#4b5f8a' }
+const COLORES_POSNET = { amarillo: 'var(--posnet-amarillo)', blanco: 'var(--text)', sinDato: '#4F68A8' }
 function calcularTarjetaQRPorPosnet(ventas, mesTotales) {
   const porMes = {}
   // Con 2 medios de pago solo cuenta la parte cobrada con tarjeta o QR
@@ -103,16 +104,16 @@ const PosnetTooltip = ({ active, payload, label, modo }) => {
       <span style={{ width:14, height:9, borderRadius:3, background:color, flexShrink:0 }} />
       <span style={{ flex:1 }}>{nombre}</span>
       <strong>{modo === 'pct' ? `${pctTotal.toFixed(1)}%` : `$${Math.round(monto).toLocaleString('es-AR')}`}</strong>
-      <span style={{ color:'var(--muted)', fontSize:12 }}>{modo === 'pct' ? `$${Math.round(monto).toLocaleString('es-AR')}` : `${pctTotal.toFixed(1)}%`}</span>
+      <span style={{ color:'var(--muted)', fontSize:13 }}>{modo === 'pct' ? `$${Math.round(monto).toLocaleString('es-AR')}` : `${pctTotal.toFixed(1)}%`}</span>
     </div>
   )
   return (
-    <div style={{ background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px', minWidth:230 }}>
+    <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px', minWidth:230 }}>
       <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}</div>
-      <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, color:'var(--accent-text)' }}>
+      <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, color:'var(--accent-text)' }}>
         {modo === 'pct' ? `${d.pct.toFixed(1)}% del total` : `$${Math.round(d.total).toLocaleString('es-AR')}`}
       </div>
-      <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)' }}>
+      <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)' }}>
         Tarjeta + QR · {modo === 'pct' ? `$${Math.round(d.total).toLocaleString('es-AR')}` : `${d.pct.toFixed(1)}% del total del mes`}
       </div>
       {fila('Posnet blanco', COLORES_POSNET.blanco, d.blanco, d.pctBlanco)}
@@ -123,7 +124,7 @@ const PosnetTooltip = ({ active, payload, label, modo }) => {
 }
 
 const LeyendaPosnet = () => (
-  <div style={{ display:'flex', flexWrap:'wrap', gap:'4px 16px', fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', margin:'-4px 0 8px' }}>
+  <div style={{ display:'flex', flexWrap:'wrap', gap:'4px 16px', fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', margin:'-4px 0 8px' }}>
     {[['Posnet blanco', COLORES_POSNET.blanco], ['Posnet amarillo', COLORES_POSNET.amarillo], ['Sin posnet registrado (ventas anteriores)', COLORES_POSNET.sinDato]].map(([t, c]) => (
       <span key={t} style={{ display:'inline-flex', alignItems:'center', gap:6 }}><span style={{ width:14, height:9, borderRadius:3, background:c }} />{t}</span>
     ))}
@@ -220,25 +221,25 @@ const MesTooltip = ({ active, payload, label, modo = 'ARS' }) => {
   if (!active || !payload?.length) return null
   const r = payload[0].payload
   const pf = prefijo(modo)
-  const caja = { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px' }
+  const caja = { background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px' }
   const t = { fontFamily:'Barlow Condensed, sans-serif' }
   return (
     <div style={caja}>
       <div style={{ ...t, fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}{r.proy ? ' · mes en curso' : ''}</div>
-      <div style={{ ...t, fontWeight:800, fontSize:20, color:'var(--accent-text)' }}>{pf}{Math.round(r.total).toLocaleString('es-AR')}{r.proy ? <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}> vendido</span> : null}</div>
+      <div style={{ ...t, fontWeight:700, fontSize:20, color:'var(--accent-text)' }}>{pf}{Math.round(r.total).toLocaleString('es-AR')}{r.proy ? <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}> vendido</span> : null}</div>
       {r.proy && (
         <>
-          <div style={{ ...t, fontWeight:800, fontSize:18, color:'#90caf9', marginTop:4 }}>≈ {pf}{Math.round(r.proy.proyectado).toLocaleString('es-AR')} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>proyectado a fin de mes</span></div>
-          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', maxWidth:260 }}>según el ritmo de las últimas {SEMANAS_PROYECCION} semanas</div>
+          <div style={{ ...t, fontWeight:700, fontSize:18, color:'var(--info)', marginTop:4 }}>≈ {pf}{Math.round(r.proy.proyectado).toLocaleString('es-AR')} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>proyectado a fin de mes</span></div>
+          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', maxWidth:260 }}>según el ritmo de las últimas {SEMANAS_PROYECCION} semanas</div>
           {r.proy.temporada && (
             <>
-              <div style={{ ...t, fontWeight:800, fontSize:18, color:'#c4b5fd', marginTop:6 }}>≈ {pf}{Math.round(r.proy.temporada.proyectado).toLocaleString('es-AR')} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>si se repite la temporada</span></div>
-              <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', maxWidth:260 }}>
+              <div style={{ ...t, fontWeight:700, fontSize:18, color:'var(--text)', marginTop:6 }}>≈ {pf}{Math.round(r.proy.temporada.proyectado).toLocaleString('es-AR')} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>si se repite la temporada</span></div>
+              <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', maxWidth:260 }}>
                 El año pasado, el resto de este mes se vendió {r.proy.temporada.factor >= 1 ? `un ${Math.round((r.proy.temporada.factor - 1) * 100)}% más` : `un ${Math.round((1 - r.proy.temporada.factor) * 100)}% menos`} de lo que marcaba el ritmo de las semanas anteriores.
               </div>
             </>
           )}
-          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:6 }}>Faltan {r.proy.diasQuedan} {r.proy.diasQuedan === 1 ? 'día' : 'días'}.</div>
+          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:6 }}>Faltan {r.proy.diasQuedan} {r.proy.diasQuedan === 1 ? 'día' : 'días'}.</div>
         </>
       )}
     </div>
@@ -251,22 +252,22 @@ const UnidadesTooltip = ({ active, payload, label }) => {
   const t = { fontFamily:'Barlow Condensed, sans-serif' }
   const n = v => Math.round(v).toLocaleString('es-AR')
   return (
-    <div style={{ background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px' }}>
+    <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px' }}>
       <div style={{ ...t, fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}{r.proy ? ' · mes en curso' : ''}</div>
-      <div style={{ ...t, fontWeight:800, fontSize:20, color:'var(--accent-text)' }}>{n(r.unidades)} unidades{r.proy ? <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}> vendidas</span> : null}</div>
+      <div style={{ ...t, fontWeight:700, fontSize:20, color:'var(--accent-text)' }}>{n(r.unidades)} unidades{r.proy ? <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}> vendidas</span> : null}</div>
       {r.proy && (
         <>
-          <div style={{ ...t, fontWeight:800, fontSize:18, color:'#fde68a', marginTop:4 }}>≈ {n(r.proy.proyectado)} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>proyectadas a fin de mes</span></div>
-          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', maxWidth:260 }}>según el ritmo de las últimas {SEMANAS_PROYECCION} semanas</div>
+          <div style={{ ...t, fontWeight:700, fontSize:18, color:'var(--aviso)', marginTop:4 }}>≈ {n(r.proy.proyectado)} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>proyectadas a fin de mes</span></div>
+          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', maxWidth:260 }}>según el ritmo de las últimas {SEMANAS_PROYECCION} semanas</div>
           {r.proy.temporada && (
             <>
-              <div style={{ ...t, fontWeight:800, fontSize:18, color:'#c4b5fd', marginTop:6 }}>≈ {n(r.proy.temporada.proyectado)} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>si se repite la temporada</span></div>
-              <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', maxWidth:260 }}>
+              <div style={{ ...t, fontWeight:700, fontSize:18, color:'var(--text)', marginTop:6 }}>≈ {n(r.proy.temporada.proyectado)} <span style={{ fontSize:13, fontWeight:600, color:'var(--muted)' }}>si se repite la temporada</span></div>
+              <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', maxWidth:260 }}>
                 El año pasado, el resto de este mes se vendieron {r.proy.temporada.factor >= 1 ? `un ${Math.round((r.proy.temporada.factor - 1) * 100)}% más` : `un ${Math.round((1 - r.proy.temporada.factor) * 100)}% menos`} unidades de lo que marcaba el ritmo de las semanas anteriores.
               </div>
             </>
           )}
-          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:6 }}>Faltan {r.proy.diasQuedan} {r.proy.diasQuedan === 1 ? 'día' : 'días'}.</div>
+          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:6 }}>Faltan {r.proy.diasQuedan} {r.proy.diasQuedan === 1 ? 'día' : 'días'}.</div>
         </>
       )}
     </div>
@@ -276,9 +277,9 @@ const UnidadesTooltip = ({ active, payload, label }) => {
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
     return (
-      <div style={{ background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px' }}>
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px' }}>
         <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}</div>
-        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, color:'var(--accent-text)' }}>
+        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, color:'var(--accent-text)' }}>
           ${Math.round(payload[0].value).toLocaleString('es-AR')}
         </div>
       </div>
@@ -326,10 +327,10 @@ const FrecuenciaTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length && payload[0].payload.prom != null) {
     const d = payload[0].payload
     return (
-      <div style={{ background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px' }}>
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px' }}>
         <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}</div>
-        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, color:'#38bdf8' }}>Una venta cada {fmtMin(d.prom)}</div>
-        <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:2, lineHeight:1.5 }}>
+        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, color:'var(--info)' }}>Una venta cada {fmtMin(d.prom)}</div>
+        <div style={{ fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:2, lineHeight:1.5 }}>
           {d.tickets} tickets entre {d.desde} y {d.hasta}<br />
           Mediana: {fmtMin(d.mediana)}<br />Hueco más largo: {fmtMin(d.maxGap)} (de {d.huecoDesde} a {d.huecoHasta})
           {d.fueraN > 0 && <><br /><span style={{ color:'var(--accent-text)' }}>+ {d.fueraN} {d.fueraN === 1 ? 'venta' : 'ventas'} fuera de horario ({d.fueraDesde}{d.fueraN > 1 ? ` a ${d.fueraHasta}` : ''}), no incluidas</span></>}
@@ -400,7 +401,7 @@ function MapaHoras({ ventas }) {
     <div style={S.chartCard}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12, flexWrap:'wrap' }}>
         <div>
-          <div style={S.chartTitle}>Tickets por hora y día de la semana</div>
+          <div style={S.chartTitle} role="heading" aria-level={2}>Tickets por hora y día de la semana</div>
           <div style={S.chartHint}>Promedio de ventas cerradas en cada franja horaria. Rojo = horario más flojo; verde = más ventas. Pasá el dedo o el mouse por un casillero para ver el detalle.</div>
         </div>
         <div style={{ display:'flex', gap:6 }}>
@@ -452,9 +453,9 @@ function MapaHoras({ ventas }) {
 const PctTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
     return (
-      <div style={{ background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:8, padding:'10px 14px' }}>
+      <div style={{ background:'var(--surface)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px' }}>
         <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', marginBottom:4 }}>{label}</div>
-        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:20, color:'#ff4dd2' }}>
+        <div style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:20, color:'#ff4dd2' }}>
           {payload[0].value.toFixed(2)}%
         </div>
       </div>
@@ -527,12 +528,12 @@ function DetalleDia({ dia, ventas, onCerrar, esAdmin = false, usuarios = [], per
               <div style={D.ticketHead}>
                 <div style={{ minWidth: 0 }}>
                   <div style={D.ticketMeta}>
-                    {t.anulado && <span style={D.badgeAnulada}>ANULADA</span>}
+                    {t.anulado && <span style={D.badgeAnulada}>Anulada</span>}
                     {t.hora.slice(0, 5)} · {t.empleado}
                   </div>
                   <div style={D.ticketMetodo}>
                     {t.pagos ? t.pagos.map(p => `${p.metodo} ${fmt$(p.monto)}`).join(' + ') : t.metodoPago}
-                    {t.posnet && <span style={{ ...D.posnetDot, background: t.posnet.toUpperCase() === 'AMBOS' ? 'linear-gradient(90deg, #f5c800 50%, #f0f4ff 50%)' : t.posnet.toUpperCase() === 'AMARILLO' ? '#f5c800' : '#f0f4ff' }} title={t.posnet.toUpperCase() === 'AMBOS' ? 'Posnet amarillo y blanco (crédito en el blanco, débito o QR en el amarillo)' : `Posnet ${t.posnet.toLowerCase()}`} />}
+                    {t.posnet && <span style={{ ...D.posnetDot, background: t.posnet.toUpperCase() === 'AMBOS' ? 'linear-gradient(90deg, var(--accent) 50%, var(--text) 50%)' : t.posnet.toUpperCase() === 'AMARILLO' ? 'var(--accent)' : 'var(--text)' }} title={t.posnet.toUpperCase() === 'AMBOS' ? 'Posnet amarillo y blanco (crédito en el blanco, débito o QR en el amarillo)' : `Posnet ${t.posnet.toLowerCase()}`} />}
                     {t.correccionPosnet && <span style={{ color: 'var(--muted)' }} title={t.correccionPosnet}>corregido</span>}
                     {esAdmin && !t.anulado && usaPosnet(t.metodoPago) && (
                       <button style={D.posnetBtn} onClick={() => setCorrigiendo({ idVenta: t.id, hora: t.hora.slice(0, 5), total: t.total, posnet: t.posnet })}>
@@ -568,32 +569,41 @@ function DetalleDia({ dia, ventas, onCerrar, esAdmin = false, usuarios = [], per
 }
 
 const D = {
-  overlay: { position:'fixed', inset:0, background:'rgba(0,0,10,0.7)', zIndex:400, display:'flex', alignItems:'flex-end', justifyContent:'center' },
-  sheet: { width:'100%', maxWidth:720, maxHeight:'88vh', display:'flex', flexDirection:'column', background:'var(--surface)', borderTop:'2px solid var(--accent)', borderRadius:'18px 18px 0 0', padding:'14px 16px calc(12px + env(safe-area-inset-bottom, 0px))', gap:10 },
+  overlay: { position:'fixed', inset:0, background:'var(--overlay)', zIndex:400, display:'flex', alignItems:'flex-end', justifyContent:'center' },
+  sheet: { width:'100%', maxWidth:720, maxHeight:'88vh', display:'flex', flexDirection:'column', background:'var(--surface)', borderTop:'1px solid var(--border)', borderRadius:'6px 6px 0 0', padding:'14px 16px calc(12px + env(safe-area-inset-bottom, 0px))', gap:10 },
   head: { display:'flex', justifyContent:'space-between', alignItems:'center', gap:12 },
-  titulo: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:22, color:'var(--accent-text)', letterSpacing:0.5 },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
   sub: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)' },
-  total: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:26, color:'#00e676', whiteSpace:'nowrap' },
-  cerrar: { background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontSize:18, width:40, height:40, cursor:'pointer', flexShrink:0 },
+  total: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:26, color:'var(--success)', whiteSpace:'nowrap' },
+  cerrar: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontSize:18, width:40, height:40, cursor:'pointer', flexShrink:0 },
   metodos: { display:'flex', flexWrap:'wrap', gap:6 },
-  metodoChip: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:20, padding:'3px 10px' },
+  metodoChip: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, padding:'3px 10px' },
   lista: { overflowY:'auto', display:'flex', flexDirection:'column', gap:8, paddingBottom:4 },
   vacio: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)', padding:'16px 0' },
-  ticket: { background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:10, padding:'10px 12px' },
-  posnetBtn: { background:'none', border:'1px solid rgba(245,200,0,0.45)', borderRadius:6, color:'var(--accent-text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:11, padding:'2px 8px', cursor:'pointer', letterSpacing:0.5, textTransform:'uppercase' },
+  ticket: { background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, padding:'10px 12px' },
+  posnetBtn: { background:'none', border:'1px solid color-mix(in srgb, var(--accent) 27%, transparent)', borderRadius:6, color:'var(--accent-text)', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'2px 8px', cursor:'pointer' },
   ticketHead: { display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:10, marginBottom:4 },
   ticketMeta: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, color:'var(--text)' },
-  ticketMetodo: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' },
+  ticketMetodo: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' },
   posnetDot: { display:'inline-block', width:18, height:10, borderRadius:3 },
-  ticketTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:18, color:'var(--accent-text)', whiteSpace:'nowrap' },
+  ticketTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:18, color:'var(--accent-text)', whiteSpace:'nowrap' },
   item: { display:'flex', justifyContent:'space-between', gap:10, fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'2px 0' },
   itemNombre: { minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', opacity:0.9 },
   itemPrecio: { flexShrink:0, color:'var(--muted)' },
-  badgeAnulada: { fontSize:10, fontWeight:800, color:'#ef4444', background:'rgba(239,68,68,0.15)', borderRadius:4, padding:'1px 5px', marginRight:6, letterSpacing:1 },
+  badgeAnulada: { fontSize:13, fontWeight:700, color:'var(--mal)', background:'color-mix(in srgb, var(--mal) 15%, transparent)', borderRadius:3, padding:'1px 5px', marginRight:6 },
 }
 
 // veFinanzas: solo los Admin (no el Supervisor): sueldos, gastos y regalías
+const MES_LARGO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+const Opciones = ({ valor, onElegir, opciones, label }) => (
+  <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:14 }} role="group" aria-label={label}>
+    {opciones.map(([id, t]) => <button key={id} aria-pressed={valor === id} onClick={() => onElegir(id)} style={{ minHeight:44, padding:'0 14px', border:'none', borderRadius:6, cursor:'pointer', fontFamily:'Barlow, sans-serif', fontWeight:500, fontSize:16, background: valor === id ? 'var(--accent)' : 'var(--surface2)', color: valor === id ? 'var(--on-accent)' : 'var(--text)' }}>{t}</button>)}
+  </div>
+)
+
 export default function Estadisticas({ esAdmin = false, veFinanzas = false, usuarios = [], perfilNombre = '' }) {
+  const [verDia, setVerDia] = useState('ventas')
+  const [verMes, setVerMes] = useState('ARS')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [datosGrafico, setDatosGrafico] = useState([])
@@ -696,12 +706,8 @@ export default function Estadisticas({ esAdmin = false, veFinanzas = false, usua
     }
   }
 
-  if (loading) return (
-    <div style={S.center}>
-      <div style={S.loadingText}>Calculando estadísticas...</div>
-      <div style={S.loadingSub}>Esto puede tardar unos segundos</div>
-    </div>
-  )
+  const primera = usePrimeraCarga(loading, error)
+  if (primera) return <Esqueleto titulo="Últimos 35 días" franja tipo="grafico" />
 
   if (error) return (
     <div style={S.center}>
@@ -711,163 +717,130 @@ export default function Estadisticas({ esAdmin = false, veFinanzas = false, usua
   )
 
   const promedioDiario = totalPeriodo / 35
+  const proyMes = ventasTodas.length ? proyectarMesActual(ventasTodas) : null
 
   return (
-    <div style={S.page}>
-      <div style={S.header}>
-        <div style={S.headerTitle}>ESTADÍSTICAS</div>
-        <button style={S.refreshBtn} onClick={cargar}>↻</button>
+    <div className={clasePagina(loading)} style={S.page}>
+      <div style={S.cab} className="entra">
+        <div style={S.cabFila}><h1 style={S.titulo}>Últimos 35 días</h1><button style={S.refreshBtn} onClick={cargar} aria-label="Actualizar"><span className="giro">↻</span></button></div>
+        <div style={S.numero}>${Math.round(totalPeriodo).toLocaleString('es-AR')}</div>
+        <div style={S.sub}>${Math.round(promedioDiario).toLocaleString('es-AR')} por día en promedio. El mejor fue el {mejorDia?.label}, con ${Math.round(mejorDia?.total || 0).toLocaleString('es-AR')}.</div>
       </div>
-
-      <div style={S.statsRow}>
-        <div style={S.statCard}>
-          <div style={S.statValue}>${Math.round(totalPeriodo).toLocaleString('es-AR')}</div>
-          <div style={S.statLabel}>Total 35 días</div>
+      {proyMes && (
+        <div style={S.franja} className="franja">
+          <span style={S.franjaTxt}>{MES_LARGO[Number(proyMes.key.split('-')[1]) - 1]} cerraría cerca de<span style={S.franjaSub}>{proyMes.diasQuedan === 0 ? 'Hoy es el último día' : `Van $${Math.round(proyMes.vendido).toLocaleString('es-AR')}, ${proyMes.diasQuedan === 1 ? 'falta 1 día' : `faltan ${proyMes.diasQuedan} días`}`}</span></span>
+          <span style={S.franjaNum}>{`$${(proyMes.proyectado / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M`}</span>
         </div>
-        <div style={S.statCard}>
-          <div style={S.statValue}>${Math.round(promedioDiario).toLocaleString('es-AR')}</div>
-          <div style={S.statLabel}>Promedio diario</div>
-        </div>
-        <div style={S.statCard}>
-          <div style={S.statValue}>${Math.round(mejorDia?.total || 0).toLocaleString('es-AR')}</div>
-          <div style={S.statLabel}>Mejor día ({mejorDia?.label})</div>
-        </div>
-      </div>
+      )}
 
-      {esAdmin && <MetaAnual ventas={ventasTodas} />}
-      {esAdmin && <IndiceEficiencia ventas={ventasTodas} />}
-      {veFinanzas && <CostosSobreVentas ventas={ventasTodas} />}
-
-      {/* Gráfico diario */}
-      <div style={S.chartCard}>
-        <div style={S.chartTitle}>Ventas por día — últimos 35 días</div>
-        <div style={S.chartHint}>Tocá una columna para ver las ventas de ese día</div>
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={560}>
+      <section style={S.chartCard}>
+        <h2 style={S.chartTitle}>Por día</h2>
+        <Opciones valor={verDia} onElegir={setVerDia} opciones={[['ventas', 'Ventas'], ['frecuencia', 'Cada cuánto se vende']]} label="Qué mostrar por día" />
+        {verDia === 'ventas' ? (<>
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
             <BarChart data={datosGrafico} margin={{ top: 8, right: 8, left: 0, bottom: 40 }} style={{ cursor:'pointer', outline:'none' }} onClick={st => { const dia = st?.activePayload?.[0]?.payload || datosGrafico[Number(st?.activeTooltipIndex ?? st?.activeIndex)] || datosGrafico.find(x => x.label === st?.activeLabel); if (dia?.fechaKey) setDiaAbierto(dia) }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={2} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tickLine={false} axisLine={false} width={48} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={2} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tickLine={false} axisLine={false} width={48} />
               <Tooltip content={<CustomTooltip />} cursor={{ fill:'rgba(0,230,118,0.06)' }} />
-              <Bar dataKey="total" fill="#00e676" radius={[4, 4, 0, 0]} maxBarSize={32} cursor="pointer" onClick={d => { const dia = d?.payload || d; if (dia?.fechaKey) setDiaAbierto(dia) }} />
+              <Bar dataKey="total" fill="var(--barras)" radius={[2, 2, 0, 0]} maxBarSize={32} cursor="pointer" onClick={d => { const dia = d?.payload || d; if (dia?.fechaKey) setDiaAbierto(dia) }} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
-
-      {/* Frecuencia de cierre de tickets por día */}
-      <div style={S.chartCard}>
-        <div style={S.chartTitle}>Frecuencia de ventas por día — últimos 35 días</div>
-        <div style={S.chartHint}>Minutos promedio entre un ticket y el siguiente, dentro del horario del local. Barra más baja = se vende más seguido. Las ventas fuera de horario (aperturas después de un partido) no se cuentan y se avisan en el detalle.</div>
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={420}>
+          <p style={S.nota}>Tocá una columna para ver las ventas de ese día.</p>
+        </>) : (<>
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
             <BarChart data={datosFrecuencia} margin={{ top: 8, right: 8, left: 0, bottom: 40 }} style={{ cursor:'pointer', outline:'none' }} onClick={st => { const i = Number(st?.activeTooltipIndex ?? st?.activeIndex); const dia = datosGrafico[i] || datosGrafico.find(x => x.label === st?.activeLabel); if (dia?.fechaKey) setDiaAbierto(dia) }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={2} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickFormatter={v => `${v} min`} tickLine={false} axisLine={false} width={56} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={2} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickFormatter={v => `${v} min`} tickLine={false} axisLine={false} width={56} />
               <Tooltip content={<FrecuenciaTooltip />} cursor={{ fill:'rgba(56,189,248,0.08)' }} />
-              <Bar dataKey="prom" fill="#38bdf8" radius={[4, 4, 0, 0]} maxBarSize={32} />
+              <Bar dataKey="prom" fill="var(--barras)" radius={[2, 2, 0, 0]} maxBarSize={32} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
+          <p style={S.nota}>Minutos promedio entre un ticket y el siguiente, dentro del horario del local. Barra más baja es que se vende más seguido.</p>
+        </>)}
+      </section>
 
-      <MapaHoras ventas={ventasTodas} />
-
-      {/* Gráfico mensual total */}
-      <div style={S.chartCard}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-          <div style={S.chartTitle}>Ventas por mes — histórico</div>
-          <div style={{ display:'flex', gap:4, background:'var(--surface2)', borderRadius:10, padding:3 }} role="group" aria-label="Moneda del gráfico">
-            {MODOS_MONEDA.map(m => (
-              <button key={m.id} onClick={() => setModoMoneda(m.id)} aria-pressed={modoMoneda === m.id}
-                style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:14, padding:'6px 12px', borderRadius:8, border:'none', cursor:'pointer',
-                  background: modoMoneda === m.id ? 'var(--accent)' : 'transparent', color: modoMoneda === m.id ? '#000' : 'var(--muted)' }}>{m.label}</button>
-            ))}
-          </div>
-        </div>
-        <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', margin:'2px 0 6px' }}>
-          En el mes en curso, la parte transparente es la proyección de lo que falta vender hasta fin de mes.{notaMoneda ? ` ${notaMoneda}` : ''}
-        </div>
-        {modoMoneda !== 'ARS' && !indices ? (
-          <div style={{ fontFamily:'Barlow, sans-serif', fontSize:14, color: errorIndices ? '#ef4444' : 'var(--muted)', padding:'40px 0', textAlign:'center' }}>{errorIndices || 'Trayendo inflación y dólar…'}</div>
-        ) : (
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={560}>
-            <BarChart data={datosMesMoneda} margin={{ top: 26, right: 8, left: 0, bottom: 40 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : Math.round(v)} tickLine={false} axisLine={false} width={48} />
-              <Tooltip content={<MesTooltip modo={modoMoneda} />} cursor={{ fill:'rgba(33,150,243,0.08)' }} />
-              <Bar dataKey="total" stackId="mes" fill="#2196f3" radius={[4, 4, 0, 0]} maxBarSize={48} />
-              <Bar dataKey="resto" stackId="mes" fill="rgba(33,150,243,0.32)" stroke="#2196f3" strokeDasharray="4 3" strokeWidth={1.5} radius={[4, 4, 0, 0]} maxBarSize={48}>
-                <LabelList dataKey="proy" position="top" formatter={p => p ? `≈\u00a0${fmtCorto(p.proyectado, prefijo(modoMoneda))}` : ''} style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:12, fill:'#90caf9' }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        )}
-      </div>
-
-      {/* Unidades vendidas por mes */}
-      <div style={S.chartCard}>
-        <div style={S.chartTitle}>Unidades vendidas por mes</div>
-        <div style={{ fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', margin:'-4px 0 6px' }}>Cantidad de productos vendidos. No tiene inflación: muestra la temporada real y sirve para planificar compras. En el mes en curso, la parte transparente es la proyección de lo que falta vender.</div>
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={420}>
+      <section style={S.chartCard}>
+        <h2 style={S.chartTitle}>Por mes</h2>
+        <Opciones valor={verMes} onElegir={v => { setVerMes(v); if (MODOS_MONEDA.some(m => m.id === v)) setModoMoneda(v) }} opciones={[['ARS', 'Pesos'], ['REAL', 'Pesos de hoy'], ['USD', 'Dólares'], ['unidades', 'Unidades'], ['posnet', 'Tarjeta y QR'], ['pct', '% tarjeta y QR']]} label="Qué mostrar por mes" />
+        {verMes === 'unidades' ? (<>
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
             <BarChart data={unidadesMes} margin={{ top: 26, right: 8, left: 0, bottom: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickLine={false} axisLine={false} width={48} />
-              <Tooltip cursor={{ fill:'rgba(245,200,0,0.06)' }} content={<UnidadesTooltip />} />
-              <Bar dataKey="unidades" stackId="u" fill="#f5c800" radius={[4, 4, 0, 0]} maxBarSize={48} />
-              <Bar dataKey="resto" stackId="u" fill="rgba(245,200,0,0.28)" stroke="#f5c800" strokeDasharray="4 3" strokeWidth={1.5} radius={[4, 4, 0, 0]} maxBarSize={48}>
-                <LabelList dataKey="proy" position="top" formatter={p => p ? `≈\u00a0${Math.round(p.proyectado).toLocaleString('es-AR')}` : ''} style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:12, fill:'#fde68a' }} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickLine={false} axisLine={false} width={48} />
+              <Tooltip cursor={{ fill:'color-mix(in srgb, var(--accent) 4%, transparent)' }} content={<UnidadesTooltip />} />
+              <Bar dataKey="unidades" stackId="u" fill="var(--barras)" radius={[2, 2, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="resto" stackId="u" fill="color-mix(in srgb, var(--barras) 28%, transparent)" stroke="var(--barras)" strokeDasharray="4 3" strokeWidth={1.5} radius={[2, 2, 0, 0]} maxBarSize={48}>
+                <LabelList dataKey="proy" position="top" formatter={p => p ? `≈\u00a0${Math.round(p.proyectado).toLocaleString('es-AR')}` : ''} style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, fill:'var(--text)' }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
-
-      <MonotributoPosnet ventas={ventasTodas} />
-
-      {/* Tarjeta + QR por mes, separado por posnet */}
-      <div style={S.chartCard}>
-        <div style={S.chartTitle}>Ventas Tarjeta + QR por mes — por posnet</div>
-        <LeyendaPosnet />
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={560}>
+          <p style={S.nota}>Cantidad de productos vendidos: sin inflación, muestra la temporada real. La parte transparente es lo que falta del mes.</p>
+        </>) : verMes === 'posnet' || verMes === 'pct' ? (<>
+          <LeyendaPosnet />
+          {verMes === 'posnet' ? (
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
             <BarChart data={datosPosnet} margin={{ top: 8, right: 8, left: 0, bottom: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tickLine={false} axisLine={false} width={48} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : v} tickLine={false} axisLine={false} width={48} />
               <Tooltip content={<PosnetTooltip modo="pesos" />} cursor={{ fill:'rgba(255,255,255,0.05)' }} />
               <Bar dataKey="sinDato" stackId="p" fill={COLORES_POSNET.sinDato} maxBarSize={48} />
               <Bar dataKey="amarillo" stackId="p" fill={COLORES_POSNET.amarillo} maxBarSize={48} />
-              <Bar dataKey="blanco" stackId="p" fill={COLORES_POSNET.blanco} radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="blanco" stackId="p" fill={COLORES_POSNET.blanco} radius={[2, 2, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
-
-      {/* % Tarjeta + QR sobre el total del mes, separado por posnet */}
-      <div style={S.chartCard}>
-        <div style={S.chartTitle}>% Tarjeta + QR sobre total — por mes y posnet</div>
-        <LeyendaPosnet />
-        <div style={S.chartWrap}>
-          <ResponsiveContainer width="100%" height={560}>
+          ) : (
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
             <BarChart data={datosPosnet} margin={{ top: 8, right: 8, left: 0, bottom: 40 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
-              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:11, fill:'#6a8ccc' }} tickFormatter={v => `${v}%`} domain={[0, 100]} tickLine={false} axisLine={false} width={48} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickFormatter={v => `${v}%`} domain={[0, 100]} tickLine={false} axisLine={false} width={48} />
               <Tooltip content={<PosnetTooltip modo="pct" />} cursor={{ fill:'rgba(255,255,255,0.05)' }} />
               <Bar dataKey="pctSinDato" stackId="p" fill={COLORES_POSNET.sinDato} maxBarSize={48} />
               <Bar dataKey="pctAmarillo" stackId="p" fill={COLORES_POSNET.amarillo} maxBarSize={48} />
-              <Bar dataKey="pctBlanco" stackId="p" fill={COLORES_POSNET.blanco} radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="pctBlanco" stackId="p" fill={COLORES_POSNET.blanco} radius={[2, 2, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </div>
+          )}
+        </>) : verMes !== 'ARS' && !indices ? (
+          <p style={S.nota}>{errorIndices || 'Trayendo inflación y dólar…'}</p>
+        ) : (<>
+          <div style={S.chartWrap}>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={datosMesMoneda} margin={{ top: 26, right: 8, left: 0, bottom: 40 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} angle={-45} textAnchor="end" interval={0} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontFamily:'Barlow Condensed, sans-serif', fontSize:13, fill:'var(--muted)' }} tickFormatter={v => v >= 1000000 ? `${(v/1000000).toFixed(1)}M` : v >= 1000 ? `${(v/1000).toFixed(0)}k` : Math.round(v)} tickLine={false} axisLine={false} width={48} />
+              <Tooltip content={<MesTooltip modo={modoMoneda} />} cursor={{ fill:'rgba(33,150,243,0.08)' }} />
+              <Bar dataKey="total" stackId="mes" fill="var(--barras)" radius={[2, 2, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="resto" stackId="mes" fill="color-mix(in srgb, var(--barras) 28%, transparent)" stroke="var(--barras)" strokeDasharray="4 3" strokeWidth={1.5} radius={[2, 2, 0, 0]} maxBarSize={48}>
+                <LabelList dataKey="proy" position="top" formatter={p => p ? `≈\u00a0${fmtCorto(p.proyectado, prefijo(modoMoneda))}` : ''} style={{ fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, fill:'var(--text)' }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+          <p style={S.nota}>La parte transparente es lo que falta vender hasta fin de mes, al ritmo de las últimas 8 semanas.{notaMoneda ? ` ${notaMoneda}` : ''}</p>
+        </>)}
+      </section>
+
+      <MapaHoras ventas={ventasTodas} />
+      {esAdmin && <MetaAnual ventas={ventasTodas} />}
+      {esAdmin && <IndiceEficiencia ventas={ventasTodas} />}
+      {veFinanzas && <CostosSobreVentas ventas={ventasTodas} />}
+      <MonotributoPosnet ventas={ventasTodas} />
 
       {diaAbierto && (
         <DetalleDia
@@ -884,28 +857,38 @@ export default function Estadisticas({ esAdmin = false, veFinanzas = false, usua
 }
 
 const S = {
+  cab: { padding:'8px 20px 18px', flexShrink:0 },
+  cabFila: { display:'flex', alignItems:'center', justifyContent:'space-between' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20 },
+  numero: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:64, lineHeight:1 },
+  sub: { color:'var(--muted)', fontSize:16, lineHeight:1.4, paddingTop:6 },
+  nota: { color:'var(--muted)', fontSize:14, lineHeight:1.4 },
+  franja: { flexShrink:0, background:'var(--oro)', color:'var(--on-accent)', padding:'12px 20px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:16 },
+  franjaTxt: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:18, lineHeight:1.25 },
+  franjaSub: { display:'block', fontWeight:500, fontSize:14 },
+  franjaNum: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:42, lineHeight:1, whiteSpace:'nowrap' },
   page: { display:'flex', flexDirection:'column', height:'100%', overflowY:'auto' },
   center: { display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:'100%', gap:12 },
   loadingText: { fontFamily:'Barlow Condensed, sans-serif', fontSize:22, color:'var(--muted)' },
   loadingSub: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)' },
-  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'#ef4444', textAlign:'center' },
-  retryBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
-  header: { display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'2px solid var(--accent)', flexShrink:0 },
-  headerTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:28, color:'var(--accent-text)', textTransform:'uppercase', letterSpacing:2 },
-  refreshBtn: { background:'var(--surface)', border:'1.5px solid var(--border)', borderRadius:10, color:'var(--text)', fontSize:24, width:44, height:44, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
+  errorText: { fontFamily:'Barlow, sans-serif', fontSize:16, color:'var(--mal)', textAlign:'center' },
+  retryBtn: { background:'var(--surface)', border:'1px solid transparent', borderRadius:6, color:'var(--text)', fontFamily:'Barlow, sans-serif', fontSize:15, padding:'10px 24px', cursor:'pointer' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px 12px', borderBottom:'none', flexShrink:0 },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  refreshBtn: { background:'none', border:'none', color:'var(--text)', fontSize:24, width:44, height:44, marginRight:-10, cursor:'pointer' },
   statsRow: { display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:12, padding:'16px 20px 12px' },
-  statCard: { background:'var(--surface)', borderRadius:12, padding:'14px 16px', border:'1.5px solid var(--border)' },
-  statValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:800, fontSize:24, color:'var(--accent-text)' },
-  statLabel: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:2 },
-  chartCard: { margin:'0 20px 16px', background:'var(--surface)', borderRadius:14, border:'1.5px solid var(--border)', padding:'16px' },
-  chartTitle: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:16, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', marginBottom:12 },
+  statCard: { background:'var(--surface)', borderRadius:6, padding:'14px 16px', border:'1px solid transparent' },
+  statValue: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:24, color:'var(--accent-text)' },
+  statLabel: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:2 },
+  chartCard: { padding:'22px 20px', borderTop:'1px solid var(--border)' },
+  chartTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--text)', marginBottom:12 },
   chartWrap: { width:'100%' },
-  fueraChip: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--accent-text)', background:'rgba(245,200,0,0.08)', border:'1px solid rgba(245,200,0,0.3)', borderRadius:20, padding:'3px 10px' },
-  rangoBtn: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'6px 12px', background:'var(--surface2)', border:'1.5px solid var(--border)', borderRadius:8, color:'var(--muted)', cursor:'pointer' },
-  rangoBtnActivo: { borderColor:'var(--accent)', color:'var(--accent-text)', background:'rgba(245,200,0,0.1)' },
-  mapaHora: { fontFamily:'Barlow Condensed, sans-serif', fontSize:12, color:'var(--muted)', textAlign:'center', padding:'2px 0' },
+  fueraChip: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--accent-text)', background:'color-mix(in srgb, var(--accent) 5%, transparent)', border:'1px solid color-mix(in srgb, var(--accent) 18%, transparent)', borderRadius:6, padding:'3px 10px' },
+  rangoBtn: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, padding:'6px 12px', background:'var(--surface2)', border:'1px solid transparent', borderRadius:6, color:'var(--muted)', cursor:'pointer' },
+  rangoBtnActivo: { borderColor:'var(--accent)', color:'var(--accent-text)', background:'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  mapaHora: { fontFamily:'Barlow Condensed, sans-serif', fontSize:13, color:'var(--muted)', textAlign:'center', padding:'2px 0' },
   mapaDia: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', display:'flex', alignItems:'center' },
   mapaCelda: { height:34, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, border:'1px solid rgba(255,255,255,0.05)' },
-  chartHint: { fontFamily:'Barlow, sans-serif', fontSize:12, color:'var(--muted)', marginTop:-8, marginBottom:8 },
+  chartHint: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--muted)', marginTop:-8, marginBottom:8 },
   sinDatos: { fontFamily:'Barlow, sans-serif', fontSize:14, color:'var(--muted)', padding:'24px 0' },
 }

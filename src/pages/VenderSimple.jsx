@@ -64,7 +64,7 @@ export function FotoProducto({ src, size = 76 }) {
   const [rota, setRota] = useState(false)
   useEffect(() => setRota(false), [src])
   return (
-    <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface2)', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {src && !rota
         ? <img src={urlLiviana(src, 300)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={() => setRota(true)} />
         : <Icono tipo="caja" size={Math.round(size * 0.55)} />}
@@ -206,7 +206,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
   // ── Columnas ───────────────────────────────────────────────────────────────
   const colProductos = (
     <section style={angosto ? S.bloque : S.col}>
-      <div style={S.colHeader}><span style={S.colTitle}>PRODUCTOS</span>{loadingArticulos && <span style={{ color: 'var(--accent-text)', fontSize: 14 }}>Cargando…</span>}</div>
+      <div style={S.colHeader}><span style={S.colTitle}>Productos</span>{loadingArticulos && <span style={{ color: 'var(--accent-text)', fontSize: 14 }}>Cargando…</span>}</div>
       <div style={S.buscador}>
         <span style={{ color: 'var(--muted)', display: 'flex' }}><Icono tipo="lupa" size={26} /></span>
         <input style={S.buscadorInput} value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" />
@@ -243,7 +243,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
   const colVenta = (
     <section style={angosto ? S.bloque : S.col}>
       <div style={S.colHeader}>
-        <span style={S.colTitle}>ESTA VENTA</span>
+        <span style={S.colTitle}>Esta venta</span>
         {unidades > 0 && <span style={S.badge}>{unidades}</span>}
       </div>
       <div style={angosto ? undefined : S.lista}>
@@ -273,15 +273,15 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
 
   const colTotal = (
     <section style={angosto ? S.bloque : { ...S.col, borderRight: 'none' }}>
-      <div style={S.colHeader}><span style={S.colTitle}>TOTAL VENTA</span></div>
+      <div style={S.colHeader}><span style={S.colTitle}>Total venta</span></div>
       <div style={S.totalPanel}>
         <div>
           <div style={S.total}>{fmt(total)}</div>
-          <div style={S.totalLabel}>TOTAL</div>
+          <div style={S.totalLabel}>Total</div>
         </div>
         {pideVendedor && (<>
           <div style={S.divider} />
-          <div style={S.fieldLabel}>VENDE</div>
+          <div style={S.fieldLabel}>Vende</div>
           <div style={S.vendedores}>
             {vendedores.map(n => (
               <button key={n} style={vendedor === n ? S.vendOn : S.vend} onClick={() => elegirVendedor(n)} aria-pressed={vendedor === n}>{n}</button>
@@ -289,7 +289,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
           </div>
         </>)}
         <div style={S.divider} />
-        <div style={S.fieldLabel}>MÉTODO DE PAGO</div>
+        <div style={S.fieldLabel}>Método de pago</div>
         <div style={S.metodos}>
           {METODOS_SIMPLE.map(m => (
             <button key={m.valor} style={metodo === m.valor ? S.metodoOn : S.metodo} onClick={() => setMetodo(m.valor)} aria-pressed={metodo === m.valor}>
@@ -323,7 +323,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
         <div style={S.overlay}>
           <div style={S.okBox} role="dialog" aria-label="Venta guardada">
             <div style={S.okCirculo}><Icono tipo="ok" size={88} /></div>
-            <div style={S.okTitulo}>¡VENTA GUARDADA!</div>
+            <div style={S.okTitulo}>¡Venta guardada!</div>
             <div style={S.okDetalle}>{fmt(guardada.total)} · {guardada.metodo}</div>
             <div style={S.okBotones}>
               <button style={S.deshacerBtn} onClick={deshacer} disabled={deshaciendo}>{deshaciendo ? 'Deshaciendo…' : 'Me equivoqué, deshacer'}</button>
@@ -336,7 +336,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
       {otroAbierto && (
         <div style={S.overlay} onClick={() => setOtroAbierto(false)}>
           <div style={S.tecladoBox} onClick={e => e.stopPropagation()} role="dialog" aria-label="Otro producto">
-            <div style={S.tecladoTitulo}>OTRO PRODUCTO · PRECIO</div>
+            <div style={S.tecladoTitulo}>Otro producto · precio</div>
             <div style={S.tecladoVisor}>{fmt(parseInt(otro || '0', 10))}</div>
             <div style={S.teclas}>
               {['1','2','3','4','5','6','7','8','9','000','0','del'].map(k => (
@@ -345,7 +345,7 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
               <button style={S.cancelar} onClick={() => setOtroAbierto(false)}>Cancelar</button>
-              <button style={S.agregar} onClick={agregarOtro}>AGREGAR</button>
+              <button style={S.agregar} onClick={agregarOtro}>Agregar</button>
             </div>
           </div>
         </div>
@@ -355,69 +355,69 @@ export default function VenderSimple({ articulos = [], loadingArticulos, usuario
 }
 
 const CONDENSED = 'Barlow Condensed, sans-serif'
-const metodoBase = { height: 80, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, cursor: 'pointer', padding: '0 6px' }
-const chipBase = { minHeight: 54, padding: '4px 8px', borderRadius: 10, fontFamily: CONDENSED, fontSize: 20, lineHeight: 1.05, letterSpacing: 0.5, textTransform: 'uppercase', cursor: 'pointer', overflowWrap: 'anywhere' }
-const vendBase = { minHeight: 52, padding: '0 12px', borderRadius: 10, fontFamily: CONDENSED, fontWeight: 700, fontSize: 22, cursor: 'pointer' }
+const metodoBase = { minHeight: 80, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 6, cursor: 'pointer', padding: '8px 6px' }
+const chipBase = { minHeight: 54, padding: '4px 8px', borderRadius: 6, fontFamily: CONDENSED, fontSize: 20, lineHeight: 1.05, cursor: 'pointer', overflowWrap: 'anywhere' }
+const vendBase = { minHeight: 52, padding: '0 12px', borderRadius: 6, fontFamily: CONDENSED, fontWeight: 700, fontSize: 22, cursor: 'pointer' }
 
 const S = {
   layout: { display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr', height: '100%', width: '100%', overflow: 'hidden', position: 'relative', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' },
   layoutAngosto: { display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflowY: 'auto', position: 'relative', fontFamily: 'Barlow, sans-serif', color: 'var(--text)' },
-  col: { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: '2px solid var(--border)', overflow: 'hidden' },
-  bloque: { display: 'flex', flexDirection: 'column', borderBottom: '2px solid var(--border)' },
-  colHeader: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '0 18px', background: 'var(--surface2)', borderBottom: '2px solid var(--accent)', flexShrink: 0 },
-  colTitle: { fontFamily: CONDENSED, fontWeight: 800, fontSize: 22, letterSpacing: 2, color: 'var(--accent-text)' },
-  badge: { background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 18, borderRadius: 20, padding: '2px 12px' },
-  buscador: { display: 'flex', alignItems: 'center', gap: 8, margin: '12px 14px 0', padding: '0 12px', border: '1.5px solid var(--border)', borderRadius: 10, background: 'var(--surface)', flexShrink: 0 },
+  col: { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: '1px solid var(--border)', overflow: 'hidden' },
+  bloque: { display: 'flex', flexDirection: 'column', borderBottom: '1px solid var(--border)' },
+  colHeader: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '0 18px', background: 'var(--surface2)', borderBottom: '1px solid var(--border)', flexShrink: 0 },
+  colTitle: { fontFamily: CONDENSED, fontWeight:700, fontSize: 22, color: 'var(--accent-text)' },
+  badge: { background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight:700, fontSize: 18, borderRadius: 6, padding: '2px 12px' },
+  buscador: { display: 'flex', alignItems: 'center', gap: 8, margin: '12px 14px 0', padding: '0 12px', border:'1px solid transparent', borderRadius: 6, background: 'var(--surface)', flexShrink: 0 },
   buscadorInput: { flex: 1, minWidth: 0, height: 52, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 21 },
   limpiar: { width: 44, height: 44, background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' },
   chips: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0, maxHeight: 190, overflowY: 'auto' },
-  chip: { ...chipBase, fontWeight: 700, border: '1.5px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)' },
-  chipOn: { ...chipBase, fontWeight: 700, border: '1.5px solid var(--accent)', background: 'var(--accent)', color: 'var(--on-accent)' },
-  chipOtro: { ...chipBase, fontWeight: 700, border: '1.5px dashed var(--muted)', background: 'transparent', color: 'var(--text)' },
+  chip: { ...chipBase, fontWeight: 700, border:'1px solid transparent', background: 'var(--surface2)', color: 'var(--text)' },
+  chipOn: { ...chipBase, fontWeight: 700, border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--on-accent)' },
+  chipOtro: { ...chipBase, fontWeight: 700, border: '1px dashed var(--muted)', background: 'transparent', color: 'var(--text)' },
   lista: { flex: 1, minHeight: 0, overflowY: 'auto' },
   listaAngosta: { maxHeight: '60vh', overflowY: 'auto' },
   artRow: { width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', color: 'var(--text)', textAlign: 'left', cursor: 'pointer' },
-  globo: { position: 'absolute', top: -8, right: -8, minWidth: 34, height: 34, padding: '0 8px', borderRadius: 17, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' },
+  globo: { position: 'absolute', top: -8, right: -8, minWidth: 34, height: 34, padding: '0 8px', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight:700, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' },
   artNombre: { flex: 1, minWidth: 0, fontWeight: 600, fontSize: 24, lineHeight: 1.15 },
-  artPrecio: { flexShrink: 0, fontFamily: CONDENSED, fontWeight: 800, fontSize: 30, color: 'var(--accent-text)' },
+  artPrecio: { flexShrink: 0, fontFamily: CONDENSED, fontWeight:700, fontSize: 30, color: 'var(--accent-text)' },
   vacio: { padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 20 },
   carritoVacio: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '48px 24px', color: 'var(--muted)', textAlign: 'center', fontSize: 22, lineHeight: 1.3 },
   cartItem: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)' },
   cartNombre: { fontWeight: 600, fontSize: 21, lineHeight: 1.15 },
   cartUnit: { fontFamily: CONDENSED, fontSize: 18, color: 'var(--muted)' },
-  qtyBtn: { width: 50, height: 50, border: 'none', borderRadius: 8, background: 'var(--border)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  qtyBtn: { width: 50, height: 50, border: 'none', borderRadius: 6, background: 'var(--border)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
   qty: { minWidth: 30, textAlign: 'center', fontFamily: CONDENSED, fontWeight: 700, fontSize: 26 },
   cartLinea: { fontFamily: CONDENSED, fontWeight: 700, fontSize: 22, color: 'var(--accent-text)' },
   totalPanel: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 },
-  total: { fontFamily: CONDENSED, fontWeight: 800, fontSize: 62, lineHeight: 1, color: 'var(--accent-text)' },
-  totalLabel: { fontFamily: CONDENSED, fontSize: 18, letterSpacing: 2, color: 'var(--muted)' },
+  total: { fontFamily: CONDENSED, fontWeight:700, fontSize: 62, lineHeight: 1, color: 'var(--accent-text)' },
+  totalLabel: { fontFamily: CONDENSED, fontSize: 18, color: 'var(--muted)' },
   divider: { height: 1, background: 'var(--border)' },
-  fieldLabel: { fontFamily: CONDENSED, fontSize: 18, letterSpacing: 1, color: 'var(--accent-text)' },
+  fieldLabel: { fontFamily: CONDENSED, fontSize: 18, color: 'var(--accent-text)' },
   vendedores: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
   vend: { ...vendBase, border: '3px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)' },
-  vendOn: { ...vendBase, border: '3px solid var(--accent)', background: 'rgba(245, 200, 0, 0.16)', color: 'var(--accent-text)' },
+  vendOn: { ...vendBase, border: '3px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent-text)' },
   metodos: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 },
   // Mismo borde y letra elegido o no: así el texto no se mueve al tocarlo
   metodo: { ...metodoBase, border: '3px solid var(--border)', background: 'var(--surface2)', color: 'var(--text)' },
-  metodoOn: { ...metodoBase, border: '3px solid var(--accent)', background: 'rgba(245, 200, 0, 0.16)', color: 'var(--accent-text)' },
-  metodoLabel: { fontFamily: CONDENSED, fontWeight: 700, fontSize: 23, letterSpacing: 0.5, lineHeight: 1.05, textAlign: 'center', whiteSpace: 'pre-line' },
-  error: { padding: '12px 14px', borderRadius: 10, border: '2px solid #ef4444', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--text)', fontSize: 19, lineHeight: 1.3 },
-  cerrarBtn: { minHeight: 84, border: 'none', borderRadius: 12, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 30, letterSpacing: 1, textTransform: 'uppercase', cursor: 'pointer', boxShadow: '0 3px 12px rgba(245, 200, 0, 0.3)', flexShrink: 0 },
-  cerrarOff: { minHeight: 84, border: '1.5px dashed var(--border)', borderRadius: 12, background: 'var(--surface)', color: 'var(--muted)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 24, letterSpacing: 1, textTransform: 'uppercase', cursor: 'default', flexShrink: 0 },
-  reiniciarBtn: { minHeight: 50, border: '1.5px solid var(--border)', borderRadius: 10, background: 'none', color: 'var(--muted)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 18, letterSpacing: 1, textTransform: 'uppercase', cursor: 'pointer', flexShrink: 0 },
+  metodoOn: { ...metodoBase, border: '3px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 20%, transparent)', color: 'var(--accent-text)' },
+  metodoLabel: { fontFamily: CONDENSED, fontWeight: 700, fontSize: 23, lineHeight: 1.05, textAlign: 'center', whiteSpace: 'pre-line' },
+  error: { padding: '12px 14px', borderRadius: 6, border: '1px solid var(--mal)', background: 'color-mix(in srgb, var(--mal) 10%, transparent)', color: 'var(--text)', fontSize: 19, lineHeight: 1.3 },
+  cerrarBtn: { minHeight: 84, border: 'none', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight:700, fontSize: 30, cursor: 'pointer', boxShadow: '0 3px 12px color-mix(in srgb, var(--accent) 18%, transparent)', flexShrink: 0 },
+  cerrarOff: { minHeight: 84, border: '1px dashed var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--muted)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 24, cursor: 'default', flexShrink: 0 },
+  reiniciarBtn: { minHeight: 50, border: '1px solid var(--border)', borderRadius: 6, background: 'none', color: 'var(--muted)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 18, cursor: 'pointer', flexShrink: 0 },
   overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: 16 },
-  okBox: { width: 600, maxWidth: '100%', boxSizing: 'border-box', padding: '40px 36px', borderRadius: 20, border: '2px solid var(--success)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 },
-  okCirculo: { width: 140, height: 140, borderRadius: 70, background: '#22c55e', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  okTitulo: { fontFamily: CONDENSED, fontWeight: 800, fontSize: 48, letterSpacing: 2, color: 'var(--success)', textAlign: 'center' },
+  okBox: { width: 600, maxWidth: '100%', boxSizing: 'border-box', padding: '40px 36px', borderRadius: 6, border: '1px solid var(--success)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 },
+  okCirculo: { width: 140, height: 140, borderRadius: 6, background: 'var(--success)', color:'var(--on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  okTitulo: { fontFamily: CONDENSED, fontWeight:700, fontSize: 48, color: 'var(--success)', textAlign: 'center' },
   okDetalle: { fontFamily: CONDENSED, fontWeight: 700, fontSize: 34, color: 'var(--text)' },
   okBotones: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, width: '100%', marginTop: 8 },
-  deshacerBtn: { minHeight: 80, border: '1.5px solid var(--muted)', borderRadius: 12, background: 'none', color: 'var(--text)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 24, letterSpacing: 0.5, textTransform: 'uppercase', cursor: 'pointer' },
-  nuevaBtn: { minHeight: 80, border: 'none', borderRadius: 12, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 26, letterSpacing: 1, textTransform: 'uppercase', cursor: 'pointer' },
-  tecladoBox: { width: 480, maxWidth: '100%', boxSizing: 'border-box', padding: 28, borderRadius: 20, border: '2px solid var(--border)', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 14 },
-  tecladoTitulo: { fontFamily: CONDENSED, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: 'var(--accent-text)', textAlign: 'center' },
-  tecladoVisor: { height: 84, borderRadius: 12, border: '1.5px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 22px', fontFamily: CONDENSED, fontWeight: 800, fontSize: 54, color: 'var(--accent-text)' },
+  deshacerBtn: { minHeight: 80, border: '1px solid var(--muted)', borderRadius: 6, background: 'none', color: 'var(--text)', fontFamily: CONDENSED, fontWeight: 700, fontSize: 24, cursor: 'pointer' },
+  nuevaBtn: { minHeight: 80, border: 'none', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight:700, fontSize: 26, cursor: 'pointer' },
+  tecladoBox: { width: 480, maxWidth: '100%', boxSizing: 'border-box', padding: 28, borderRadius: 6, border:'1px solid transparent', background: 'var(--surface)', display: 'flex', flexDirection: 'column', gap: 14 },
+  tecladoTitulo: { fontFamily: CONDENSED, fontWeight:700, fontSize: 28, color: 'var(--accent-text)', textAlign: 'center' },
+  tecladoVisor: { height: 84, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 22px', fontFamily: CONDENSED, fontWeight:700, fontSize: 54, color: 'var(--accent-text)' },
   teclas: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 },
-  tecla: { height: 72, border: '1.5px solid var(--border)', borderRadius: 12, background: 'var(--surface2)', color: 'var(--text)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 32, cursor: 'pointer' },
-  cancelar: { height: 72, border: '1.5px solid var(--border)', borderRadius: 10, background: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' },
-  agregar: { height: 72, border: 'none', borderRadius: 10, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight: 800, fontSize: 26, letterSpacing: 1, cursor: 'pointer' },
+  tecla: { height: 72, border:'1px solid transparent', borderRadius: 6, background: 'var(--surface2)', color: 'var(--text)', fontFamily: CONDENSED, fontWeight:700, fontSize: 32, cursor: 'pointer' },
+  cancelar: { height: 72, border: '1px solid var(--border)', borderRadius: 6, background: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer' },
+  agregar: { height: 72, border: 'none', borderRadius: 6, background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: CONDENSED, fontWeight:700, fontSize: 26, cursor: 'pointer' },
 }

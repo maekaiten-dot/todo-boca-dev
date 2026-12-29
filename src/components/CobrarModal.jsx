@@ -132,24 +132,24 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
   return (
     <div style={S.overlay} onClick={() => !guardando && cerrar()}>
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label={modo === 'cobro' ? 'Registrar cobro' : ed ? 'Corregir a cobrar' : 'Nuevo a cobrar'}>
-        <div style={S.titulo}>{modo === 'cobro' ? '💵 REGISTRAR COBRO' : ed ? `✏️ CORREGIR ${ed.idPago}` : '🧾 NUEVO A COBRAR'}</div>
+        <div style={S.titulo}>{modo === 'cobro' ? '💵 Registrar cobro' : ed ? `✏️ Corregir ${ed.idPago}` : '🧾 Nuevo a cobrar'}</div>
 
         {modo === 'cobro' ? (
           <>
             <div style={S.info}><b>{renglon.proveedor}</b> · {renglon.articuloNombre || renglon.descripcion} · total {fmt$(renglon.costoTotal)}{renglon.montoPagado > 0 ? ` · ya cobrado ${fmt$(renglon.montoPagado)}` : ''}</div>
-            <div style={S.info}>Falta cobrar: <b style={{ color: '#2dd4bf' }}>{fmt$(saldo)}</b></div>
-            <label style={S.lbl}>CUÁNTO DEVOLVIÓ</label>
+            <div style={S.info}>Falta cobrar: <b style={{ color: 'var(--info)' }}>{fmt$(saldo)}</b></div>
+            <label style={S.lbl}>Cuánto devolvió</label>
             <input style={S.input} inputMode="numeric" value={monto} onChange={e => setMonto(e.target.value)} aria-label="Monto cobrado" />
-            <label style={S.lbl}>CÓMO</label>
+            <label style={S.lbl}>Cómo</label>
             <div style={S.fila}>{['Efectivo', 'Transferencia'].map(f => <button key={f} style={{ ...S.chip, ...(forma === f ? S.chipOn : {}) }} onClick={() => setForma(f)}>{f}</button>)}</div>
             <div style={S.nota}>Si en vez de pagar se descuenta de lo que el local le debe, usá "Compensar" en la cuenta de arriba.</div>
           </>
         ) : (
           <>
-            <label style={S.lbl}>QUIÉN LO DEBE</label>
+            <label style={S.lbl}>Quién lo debe</label>
             <input style={S.input} value={deudor} onChange={e => setDeudor(e.target.value)} list="deudores-a-cobrar" aria-label="Quién lo debe" disabled={!!ed || tanda.length > 0} />
             <datalist id="deudores-a-cobrar">{deudores.map(d => <option key={d} value={d} />)}</datalist>
-            <label style={S.lbl}>FECHA</label>
+            <label style={S.lbl}>Fecha</label>
             <input style={S.input} type="date" value={fecha} onChange={e => setFecha(e.target.value)} aria-label="Fecha" disabled={tanda.length > 0} />
             {!ed && !tanda.length && <div style={{ ...S.fila, marginTop: 12 }}>
               {[['MERCADERÍA', '📦 Mercadería que se le pasa'], ['GASTO', '💸 Gasto pagado por el local'], ...(SERV ? [['SERVICIOS', '🧾 Servicios de las propiedades']] : [])].map(([t, l]) => (
@@ -162,7 +162,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
               <>
                 {tanda.length > 0 && (
                   <div style={S.tanda} aria-label="Productos ya cargados">
-                    <div style={S.tandaTit}>YA CARGADOS{compra ? ` · ${compra}` : ''}</div>
+                    <div style={S.tandaTit}>Ya cargados{compra ? ` · ${compra}` : ''}</div>
                     {tanda.map(x => (
                       <div key={x.idPago} style={S.tandaFila}>
                         <FotoArticulo src={x.art.foto} tam={36} />
@@ -173,7 +173,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
                     <div style={S.nota}>Ya están guardados. Para cambiar uno, corregilo desde la lista con ✏️.</div>
                   </div>
                 )}
-                <label style={S.lbl}>{tanda.length ? 'OTRO ARTÍCULO' : 'ARTÍCULO'}</label>
+                <label style={S.lbl}>{tanda.length ? 'Otro artículo' : 'Artículo'}</label>
                 {art ? (
                   <div style={S.elegido}><FotoArticulo src={art.foto} /><span style={{ flex: 1 }}><b>{art.id}</b> · {art.nombre}</span><button style={S.cambiar} onClick={() => setArt(null)}>Cambiar</button></div>
                 ) : (
@@ -186,11 +186,11 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
                 )}
                 <div style={S.fila}>
                   <div style={{ flex: 1 }}>
-                    <label style={S.lbl}>CANTIDAD</label>
+                    <label style={S.lbl}>Cantidad</label>
                     <input style={S.input} inputMode="numeric" value={cantidad} onChange={e => setCantidad(e.target.value)} aria-label="Cantidad" />
                   </div>
                   <div style={{ flex: 2 }}>
-                    <label style={S.lbl}>PRECIO POR UNIDAD <span style={{ fontWeight: 400 }}>(por defecto, el costo)</span></label>
+                    <label style={S.lbl}>Precio por unidad <span style={{ fontWeight: 400 }}>(por defecto, el costo)</span></label>
                     <input style={S.input} inputMode="numeric" value={precio} onChange={e => setPrecio(e.target.value)} aria-label="Precio por unidad" />
                   </div>
                 </div>
@@ -198,9 +198,9 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
               </>
             ) : tipo === 'SERVICIOS' ? (
               <>
-                <label style={S.lbl}>DE QUÉ MES SON</label>
+                <label style={S.lbl}>De qué mes son</label>
                 <input style={S.input} type="month" value={mesServ} onChange={e => setMesServ(e.target.value)} aria-label="Mes de los servicios" />
-                <label style={S.lbl}>IMPORTES PAGADOS <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un renglón)</span></label>
+                <label style={S.lbl}>Importes pagados <span style={{ fontWeight: 400 }}>(solo los que pagaste; cada uno queda como un renglón)</span></label>
                 <div style={S.servWrap}>
                   <table style={S.servTabla}>
                     <thead><tr><th style={S.servTh}></th>{SERV.servicios.map(s => <th key={s} style={S.servTh}>{s}</th>)}</tr></thead>
@@ -222,19 +222,19 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
               </>
             ) : (
               <>
-                <label style={S.lbl}>QUÉ SE PAGÓ</label>
+                <label style={S.lbl}>Qué se pagó</label>
                 <input style={S.input} value={descripcion} onChange={e => setDescripcion(e.target.value)} placeholder="Ej: luz de Mitad de cuadra, bolsas para Mamá…" aria-label="Qué se pagó" />
-                <label style={S.lbl}>ETIQUETA <span style={{ fontWeight: 400 }}>(opcional)</span></label>
+                <label style={S.lbl}>Etiqueta <span style={{ fontWeight: 400 }}>(opcional)</span></label>
                 <div style={{ ...S.fila, flexWrap: 'wrap' }}>
                   {GRUPOS_GASTO.flatMap(g => g.etiquetas).filter(e => !/^(Sueldo|Bono|Aguinaldo|Regal|Impuesto 931|Obra social)/.test(e)).map(e => (
-                    <button key={e} style={{ ...S.chip, fontSize: 12, padding: '5px 9px', ...(etiqueta === e ? S.chipOn : {}) }} onClick={() => setEtiqueta(etiqueta === e ? '' : e)}>{e}</button>
+                    <button key={e} style={{ ...S.chip, fontSize:13, padding: '5px 9px', ...(etiqueta === e ? S.chipOn : {}) }} onClick={() => setEtiqueta(etiqueta === e ? '' : e)}>{e}</button>
                   ))}
                 </div>
-                <label style={S.lbl}>IMPORTE</label>
+                <label style={S.lbl}>Importe</label>
                 <input style={S.input} inputMode="numeric" value={importe} onChange={e => setImporte(e.target.value)} aria-label="Importe" />
               </>
             )}
-            <div style={S.total}>{tanda.length ? <>Este: {fmt$(total)} · en total debe: <b style={{ color: '#2dd4bf' }}>{fmt$(totalTanda + (art ? total : 0))}</b></> : <>Debe: <b style={{ color: '#2dd4bf' }}>{fmt$(total)}</b></>}</div>
+            <div style={S.total}>{tanda.length ? <>Este: {fmt$(total)} · en total debe: <b style={{ color: 'var(--info)' }}>{fmt$(totalTanda + (art ? total : 0))}</b></> : <>Debe: <b style={{ color: 'var(--info)' }}>{fmt$(total)}</b></>}</div>
             {ed && <MotivoCorreccion valor={motivoCorr} onChange={setMotivoCorr} editor={empleado} anteriores={ed.ediciones} />}
           </>
         )}
@@ -242,7 +242,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
         {error && <div style={S.error}>{error}</div>}
         <div style={{ ...S.fila, marginTop: 14 }}>
           <button style={S.cancelar} onClick={cerrar} disabled={guardando}>{tanda.length ? 'Listo' : 'Cancelar'}</button>
-          <button style={S.guardar} onClick={() => guardar()} disabled={guardando}>{guardando ? 'Guardando…' : tanda.length && !art ? 'TERMINAR' : 'GUARDAR'}</button>
+          <button style={S.guardar} onClick={() => guardar()} disabled={guardando}>{guardando ? 'Guardando…' : tanda.length && !art ? 'Terminar' : 'Guardar'}</button>
         </div>
         {modo === 'nuevo' && tipo === 'MERCADERÍA' && (
           <button style={S.sumarOtro} onClick={() => guardar(true)} disabled={guardando || !art}>➕ Guardar y sumar otro producto</button>
@@ -254,32 +254,32 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
 
 const S = {
   overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  modal: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 14, padding: 20, width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, letterSpacing: 1, color: 'var(--accent-text)', marginBottom: 10 },
+  modal: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: 20, width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto' },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color: 'var(--accent-text)', marginBottom: 10 },
   info: { fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)', marginBottom: 6 },
-  lbl: { display: 'block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 0.5, color: 'var(--muted)', margin: '12px 0 4px' },
-  input: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', background: 'var(--surface2, var(--bg))', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
+  lbl: { display: 'block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', margin: '12px 0 4px' },
+  input: { width: '100%', boxSizing: 'border-box', padding: '10px 12px', background: 'var(--surface2, var(--bg))', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 16 },
   fila: { display: 'flex', gap: 8 },
-  chip: { padding: '8px 12px', background: 'none', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
-  chipOn: { border: '1.5px solid #2dd4bf', background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', fontWeight: 700 },
-  lista: { maxHeight: 300, overflowY: 'auto', border: '1.5px solid var(--border)', borderRadius: 8, marginTop: 4 },
+  chip: { padding: '8px 12px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
+  chipOn: { border: '1px solid var(--info)', background: 'rgba(45,212,191,0.15)', color: 'var(--info)', fontWeight: 700 },
+  lista: { maxHeight: 300, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, marginTop: 4 },
   opcion: { display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '8px 10px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, cursor: 'pointer' },
-  elegido: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 12px', border: '1.5px solid #2dd4bf', borderRadius: 8, fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)' },
+  elegido: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 12px', border: '1px solid var(--info)', borderRadius: 6, fontFamily: 'Barlow, sans-serif', fontSize: 15, color: 'var(--text)' },
   cambiar: { background: 'none', border: 'none', color: 'var(--muted)', textDecoration: 'underline', cursor: 'pointer', fontSize: 13 },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 8 },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 8 },
   total: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 20, color: 'var(--text)', marginTop: 12, textAlign: 'right' },
-  tanda: { border: '1.5px solid var(--border)', borderRadius: 8, padding: 10, marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 },
-  tandaTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, letterSpacing: 0.5, color: '#2dd4bf' },
+  tanda: { border: '1px solid var(--border)', borderRadius: 6, padding: 10, marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 },
+  tandaTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--info)' },
   tandaFila: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
-  servWrap: { overflowX: 'auto', border: '1.5px solid var(--border)', borderRadius: 8 },
+  servWrap: { overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6 },
   servTabla: { borderCollapse: 'collapse', width: '100%', minWidth: 460 },
   servTh: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', padding: '6px 4px', textAlign: 'center', borderBottom: '1px solid var(--border)' },
   servProp: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', padding: '4px 8px', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' },
   servTd: { padding: 3, borderBottom: '1px solid var(--border)' },
   servInput: { width: '100%', minWidth: 74, boxSizing: 'border-box', padding: '6px 6px', background: 'var(--surface2, var(--bg))', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, textAlign: 'right' },
-  servInputOn: { border: '1.5px solid #2dd4bf', fontWeight: 700 },
-  sumarOtro: { width: '100%', marginTop: 8, padding: 11, background: 'none', border: '1.5px dashed #2dd4bf', borderRadius: 10, color: '#2dd4bf', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  error: { marginTop: 10, color: '#ef4444', fontFamily: 'Barlow, sans-serif', fontSize: 14 },
-  cancelar: { flex: 1, padding: 12, background: 'none', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
-  guardar: { flex: 2, padding: 12, background: '#2dd4bf', border: 'none', borderRadius: 10, color: '#00122e', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, cursor: 'pointer' },
+  servInputOn: { border: '1px solid var(--info)', fontWeight: 700 },
+  sumarOtro: { width: '100%', marginTop: 8, padding: 11, background: 'none', border: '1px dashed var(--info)', borderRadius: 6, color: 'var(--info)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  error: { marginTop: 10, color: 'var(--mal)', fontFamily: 'Barlow, sans-serif', fontSize: 14 },
+  cancelar: { flex: 1, padding: 12, background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer' },
+  guardar: { flex: 2, padding: 12, background: 'var(--info)', border: 'none', borderRadius: 6, color: '#00122e', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, cursor: 'pointer' },
 }

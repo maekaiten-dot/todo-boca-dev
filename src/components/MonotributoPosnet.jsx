@@ -20,8 +20,8 @@ const TOPE_K = TOPES_MONOTRIBUTO[TOPES_MONOTRIBUTO.length - 1][1]
 // estimar ventas viejas sin posnet anotado: las nuevas se cobran según el medio de pago.
 const CORTE_POSNET = 50000
 const POSNETS = [
-  { id: 'amarillo', nombre: 'Posnet amarillo', color: '#f5c800' },
-  { id: 'blanco', nombre: 'Posnet blanco', color: '#e8eefc' },
+  { id: 'amarillo', nombre: 'Posnet amarillo', color: 'var(--posnet-amarillo)' },
+  { id: 'blanco', nombre: 'Posnet blanco', color: 'var(--text)' },
 ]
 
 const esTarjetaOQR = m => ['tarjeta', 'tarjeta de credito', 'tarjeta de debito', 'qr'].includes(String(m || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''))
@@ -155,20 +155,20 @@ export default function MonotributoPosnet({ ventas = [] }) {
             <div key={p.id} style={{ ...S.posCard, ...(alerta ? S.posCardAlerta : {}) }}>
               <div style={S.posHead}><span style={{ ...S.rect, background: p.color }} />{p.nombre}</div>
               <div style={S.fila}><span>Últimos 12 meses</span><strong>{fmtM(r.ult12)}</strong></div>
-              <div style={S.fila}><span>Categoría hoy</span><strong style={{ color: pasaK ? '#ef4444' : 'var(--accent)' }}>{r.catActual}</strong></div>
+              <div style={S.fila}><span>Categoría hoy</span><strong style={{ color: pasaK ? 'var(--mal)' : 'var(--accent)' }}>{r.catActual}</strong></div>
               <div style={S.barra}>
-                <div style={{ ...S.barraFill, width: `${Math.min(100, r.ult12 / TOPE_K * 100)}%`, background: pasaK ? '#ef4444' : p.color }} />
+                <div style={{ ...S.barraFill, width: `${Math.min(100, r.ult12 / TOPE_K * 100)}%`, background: pasaK ? 'var(--mal)' : p.color }} />
                 {TOPES_MONOTRIBUTO.slice(6, 10).map(([l, t]) => <div key={l} style={{ ...S.marca, left: `${t / TOPE_K * 100}%` }} title={`Tope ${l}: ${fmtM(t)}`} />)}
               </div>
               <div style={S.barraTxt}>{Math.round(r.ult12 / TOPE_K * 100)}% del tope de la categoría K ({fmtM(TOPE_K)})</div>
               <div style={S.sep} />
               <div style={S.fila}><span>Ritmo (prom. 3 meses)</span><strong>{fmtM(r.ritmo)}/mes</strong></div>
-              <div style={S.fila}><span title="Meses que faltan estimados con el mismo mes del año pasado, ajustado por la tendencia de los últimos 3 meses">Proyección a {datos.recat.nombre}</span><strong style={{ color: pasaKProy ? '#ef4444' : 'var(--text)' }}>{fmtM(r.proy)} · {r.catProy}</strong></div>
+              <div style={S.fila}><span title="Meses que faltan estimados con el mismo mes del año pasado, ajustado por la tendencia de los últimos 3 meses">Proyección a {datos.recat.nombre}</span><strong style={{ color: pasaKProy ? 'var(--mal)' : 'var(--text)' }}>{fmtM(r.proy)} · {r.catProy}</strong></div>
               <div style={S.sep} />
               <div style={S.fila}><span title="Tope de la K menos lo facturado en los 11 meses anteriores: la exclusión se controla con los 12 meses corridos, en cada venta">Máximo en {mesActualNombre} (12 meses corridos)</span><strong>{r.maxEsteMes <= 0 ? 'ya se pasó' : fmtM(r.maxEsteMes)}</strong></div>
-              <div style={S.fila}><span>Vendido en {mesActualNombre} · queda</span><strong style={{ color: r.quedaEsteMes <= 0 ? '#ef4444' : r.quedaEsteMes < r.ritmo ? '#f59e0b' : '#22c55e' }}>{fmtM(r.vendidoEsteMes)} · {r.quedaEsteMes <= 0 ? 'nada' : fmtM(r.quedaEsteMes)}</strong></div>
+              <div style={S.fila}><span>Vendido en {mesActualNombre} · queda</span><strong style={{ color: r.quedaEsteMes <= 0 ? 'var(--mal)' : r.quedaEsteMes < r.ritmo ? 'var(--aviso)' : 'var(--success)' }}>{fmtM(r.vendidoEsteMes)} · {r.quedaEsteMes <= 0 ? 'nada' : fmtM(r.quedaEsteMes)}</strong></div>
               <div style={S.fila}><span title="Tope de la K dividido 12: vendiendo esto por mes nunca se pasa">Promedio sostenible</span><strong>{fmtM(TOPE_K / 12)}/mes</strong></div>
-              <div style={S.fila}><span title="La suma de 12 meses corridos más alta de acá a un año, si se sigue vendiendo como se estima">Pico de 12 meses (próximo año)</span><strong style={{ color: r.pico.monto > TOPE_K ? '#ef4444' : cerca ? '#f59e0b' : 'var(--text)' }}>{fmtM(r.pico.monto)} · {mesLabel(r.pico.k)}</strong></div>
+              <div style={S.fila}><span title="La suma de 12 meses corridos más alta de acá a un año, si se sigue vendiendo como se estima">Pico de 12 meses (próximo año)</span><strong style={{ color: r.pico.monto > TOPE_K ? 'var(--mal)' : cerca ? 'var(--aviso)' : 'var(--text)' }}>{fmtM(r.pico.monto)} · {mesLabel(r.pico.k)}</strong></div>
               {alerta && (
                 <div style={S.alerta}>
                   {pasaK ? `Ya supera el tope de la categoría K en los últimos 12 meses.` : `A este ritmo, los 12 meses corridos pasarían la K en ${MESES_LARGOS[Number(r.primerExceso.split('-')[1]) - 1]} ${r.primerExceso.split('-')[0]}.`} Conviene derivar ventas al otro posnet o a efectivo.
@@ -186,20 +186,20 @@ export default function MonotributoPosnet({ ventas = [] }) {
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={datos.serie} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-          <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickLine={false} axisLine={false} interval={1} />
-          <YAxis tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 11, fill: '#6a8ccc' }} tickFormatter={v => `${Math.round(v / 1e6)}M`} tickLine={false} axisLine={false} width={44} domain={[0, dataMax => Math.max(dataMax, TOPE_K) * 1.08]} />
+          <XAxis dataKey="label" tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickLine={false} axisLine={false} interval={1} />
+          <YAxis tick={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize:13, fill: 'var(--muted)' }} tickFormatter={v => `${Math.round(v / 1e6)}M`} tickLine={false} axisLine={false} width={44} domain={[0, dataMax => Math.max(dataMax, TOPE_K) * 1.08]} />
           <Tooltip content={<SerieTooltip />} />
-          <ReferenceLine y={TOPE_K} stroke="#ef4444" strokeDasharray="6 4" label={{ value: 'Tope K', fill: '#ef4444', fontSize: 11, position: 'insideTopLeft' }} />
-          {POSNETS.map(p => <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={2.5} dot={{ r: 3 }} />)}
+          <ReferenceLine y={TOPE_K} stroke="var(--mal)" strokeDasharray="6 4" label={{ value: 'Tope K', fill: 'var(--mal)', fontSize:13, position: 'insideTopLeft' }} />
+          {POSNETS.map(p => <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={3} dot={{ r: 3.5, fill: p.color, stroke: p.color }} activeDot={{ r: 6 }} />)}
         </LineChart>
       </ResponsiveContainer>
 
       {datos.hayEstimados && (
         <div style={S.nota}>
-          Algunos meses son <strong>estimados</strong>: la app empezó a registrar el posnet hace poco, y para las ventas anteriores reparte tarjeta + QR con la regla que se usaba hasta noviembre de 2026 (menos de {fmt$(CORTE_POSNET)} → amarillo; desde {fmt$(CORTE_POSNET)} → blanco). Para que el contador sea exacto, cargá los totales reales de cada titular en la hoja <strong>MONOTRIBUTO POSNET</strong> de la planilla (columnas MES aaaa-mm, AMARILLO, BLANCO): los meses cargados ahí reemplazan a los estimados.
+          Algunos meses son <strong>estimados</strong>: la app empezó a registrar el posnet hace poco, y para las ventas anteriores reparte tarjeta + QR con la regla que se usaba hasta noviembre de 2026 (menos de {fmt$(CORTE_POSNET)} → amarillo; desde {fmt$(CORTE_POSNET)} → blanco). Para que el contador sea exacto, cargá los totales reales de cada titular en la hoja <strong>Monotributo posnet</strong> de la planilla (columnas MES aaaa-mm, AMARILLO, BLANCO): los meses cargados ahí reemplazan a los estimados.
         </div>
       )}
-      {errorManual && <div style={{ ...S.nota, color: '#ef4444' }}>No se pudo leer la hoja MONOTRIBUTO POSNET; se muestran solo datos de la app.</div>}
+      {errorManual && <div style={{ ...S.nota, color: 'var(--mal)' }}>No se pudo leer la hoja MONOTRIBUTO POSNET; se muestran solo datos de la app.</div>}
     </div>
   )
 }
@@ -209,7 +209,7 @@ function SerieTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null
   const d = payload[0].payload
   return (
-    <div style={{ background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 8, padding: '10px 14px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)' }}>
+    <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, padding: '10px 14px', fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)' }}>
       <div style={{ fontFamily: 'Barlow Condensed, sans-serif', fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>12 meses hasta {label}</div>
       {POSNETS.map(p => (
         <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
@@ -218,7 +218,7 @@ function SerieTooltip({ active, payload, label }) {
           <strong>{fmtM(d[p.id])} · {categoriaDe(d[p.id])}</strong>
         </div>
       ))}
-      <div style={{ color: 'var(--muted)', fontSize: 12, marginTop: 6 }}>
+      <div style={{ color: 'var(--muted)', fontSize:13, marginTop: 6 }}>
         En {label}: amarillo {fmtM(d.mes_amarillo)} · blanco {fmtM(d.mes_blanco)} ({ORIGEN_TXT[d.origen] || d.origen})
       </div>
     </div>
@@ -226,21 +226,21 @@ function SerieTooltip({ active, payload, label }) {
 }
 
 const S = {
-  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 14, border: '1.5px solid var(--border)', padding: 16 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 },
-  hint: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 10 },
+  card: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border:'1px solid transparent', padding: 16 },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', marginBottom: 4 },
+  hint: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 10 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 },
-  posCard: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 6 },
-  posCardAlerta: { borderColor: '#ef4444' },
-  posHead: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--text)', marginBottom: 4 },
-  rect: { width: 28, height: 16, borderRadius: 5 },
+  posCard: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, padding: 14, display: 'flex', flexDirection: 'column', gap: 6 },
+  posCardAlerta: { borderColor: 'var(--mal)' },
+  posHead: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color: 'var(--text)', marginBottom: 4 },
+  rect: { width: 28, height: 16, borderRadius: 3 },
   fila: { display: 'flex', justifyContent: 'space-between', gap: 10, fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)' },
-  barra: { position: 'relative', height: 10, background: 'rgba(255,255,255,0.08)', borderRadius: 5, overflow: 'visible', marginTop: 4 },
-  barraFill: { height: '100%', borderRadius: 5 },
+  barra: { position: 'relative', height: 10, background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'visible', marginTop: 4 },
+  barraFill: { height: '100%', borderRadius: 3 },
   marca: { position: 'absolute', top: -3, width: 2, height: 16, background: 'rgba(255,255,255,0.35)' },
-  barraTxt: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)' },
+  barraTxt: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
   sep: { height: 1, background: 'var(--border)', margin: '4px 0' },
-  alerta: { marginTop: 4, fontFamily: 'Barlow, sans-serif', fontSize: 13, fontWeight: 600, color: '#fff', background: 'rgba(239,68,68,0.25)', border: '1px solid rgba(239,68,68,0.6)', borderRadius: 8, padding: '8px 10px' },
-  aviso: { background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.5)', color: 'var(--text)' },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5, marginTop: 10 },
+  alerta: { marginTop: 4, fontFamily: 'Barlow, sans-serif', fontSize: 13, fontWeight: 600, color: '#fff', background: 'color-mix(in srgb, var(--mal) 25%, transparent)', border: '1px solid color-mix(in srgb, var(--mal) 60%, transparent)', borderRadius: 6, padding: '8px 10px' },
+  aviso: { background: 'color-mix(in srgb, var(--aviso) 18%, transparent)', border: '1px solid color-mix(in srgb, var(--aviso) 50%, transparent)', color: 'var(--text)' },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5, marginTop: 10 },
 }

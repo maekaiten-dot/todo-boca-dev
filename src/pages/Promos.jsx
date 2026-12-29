@@ -160,7 +160,7 @@ function FormPromo({ inicial, articulos, perfilNombre, onCerrar, onGuardada }) {
       </div>
       {margen && (
         <div style={S.margen}>
-          {margen.texto} · margen <b>{pct(margen.sin)}</b> → <b style={{ color: margen.con < 0.3 ? '#f59e0b' : '#22c55e' }}>{pct(margen.con)}</b> · descuento de {$(margen.dto)} cada vez que se aplica
+          {margen.texto} · margen <b>{pct(margen.sin)}</b> → <b style={{ color: margen.con < 0.3 ? 'var(--aviso)' : 'var(--success)' }}>{pct(margen.con)}</b> · descuento de {$(margen.dto)} cada vez que se aplica
         </div>
       )}
       {error && <div style={S.error}>{error}</div>}
@@ -182,7 +182,7 @@ function Medicion({ p, ventas, cargando }) {
   const caja = (titulo, a, b, fmt, mejor = true) => (
     <div style={S.metrica}>
       <div style={S.metricaTit}>{titulo}</div>
-      <div style={S.metricaVal}>{fmt(a)} → <span style={{ color: b > a === mejor ? '#22c55e' : b < a === mejor ? '#f59e0b' : 'var(--text)' }}>{fmt(b)}</span></div>
+      <div style={S.metricaVal}>{fmt(a)} → <span style={{ color: b > a === mejor ? 'var(--success)' : b < a === mejor ? 'var(--aviso)' : 'var(--text)' }}>{fmt(b)}</span></div>
     </div>
   )
   return (
@@ -194,7 +194,7 @@ function Medicion({ p, ventas, cargando }) {
         {caja('Ganancia por semana (estos artículos)', m.antes.ganS, m.durante.ganS, $)}
         <div style={S.metrica}><div style={S.metricaTit}>Descuento dado por semana</div><div style={S.metricaVal}>{$(m.durante.dto)}</div></div>
       </div>
-      <div style={{ ...S.veredicto, color: m.tono === 'ok' ? '#22c55e' : m.tono === 'mal' ? '#ef4444' : 'var(--muted)' }}>{m.veredicto}</div>
+      <div style={{ ...S.veredicto, color: m.tono === 'ok' ? 'var(--success)' : m.tono === 'mal' ? 'var(--mal)' : 'var(--muted)' }}>{m.veredicto}</div>
       {m.efecto != null && <div style={S.mutedChico}>Ganancia de estos artículos {m.crecS >= 0 ? '+' : ''}{pct(m.crecS)} · resto del local {m.crecR >= 0 ? '+' : ''}{pct(m.crecR)} en el mismo período → efecto de la promo {m.efecto >= 0 ? '+' : ''}{pct(m.efecto)}</div>}
     </div>
   )
@@ -229,7 +229,7 @@ export default function Promos({ promos = [], articulos = [], perfilNombre = '',
   return (
     <div style={S.page}>
       <div style={S.header}>
-        <div><div style={S.titulo}>PROMOS</div><div style={S.sub}>Se aplican solas en caja al cargar el carrito</div></div>
+        <div><div style={S.titulo}>Promos</div><div style={S.sub}>Se aplican solas en caja al cargar el carrito</div></div>
         {!form && <button style={S.btnPri} onClick={() => setForm('nueva')}>+ Nueva promo</button>}
       </div>
       <div style={S.cuerpo}>
@@ -295,48 +295,48 @@ export default function Promos({ promos = [], articulos = [], perfilNombre = '',
 
 const S = {
   page: { display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto', paddingBottom: 24 },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '16px 20px 12px', borderBottom: '2px solid var(--accent)', flexShrink: 0 },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color:'var(--accent-text)', letterSpacing: 2 },
-  sub: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '16px 20px 12px', borderBottom: 'none', flexShrink: 0 },
+  titulo: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  sub: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
   cuerpo: { display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 20px' },
-  card: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 },
-  cardTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20, color:'var(--accent-text)', letterSpacing: 1 },
+  card: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 },
+  cardTit: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20, color:'var(--accent-text)' },
   filaTit: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   nombre: { fontFamily: 'Barlow, sans-serif', fontWeight: 600, fontSize: 16, color: 'var(--text)' },
-  armada: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: '#60a5fa', marginTop: 2 },
-  mutedChico: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 },
-  badge: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, padding: '3px 10px', borderRadius: 999, whiteSpace: 'nowrap' },
-  badgeOk: { background: 'rgba(34,197,94,0.15)', color: '#22c55e' },
+  armada: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--info)', marginTop: 2 },
+  mutedChico: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.45 },
+  badge: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, padding: '3px 10px', borderRadius: 6, whiteSpace: 'nowrap' },
+  badgeOk: { background: 'color-mix(in srgb, var(--success) 15%, transparent)', color: 'var(--success)' },
   badgeMuted: { background: 'rgba(106,140,204,0.15)', color: 'var(--muted)' },
-  badgeAmarillo: { background: 'rgba(245,200,0,0.15)', color:'var(--accent-text)' },
+  badgeAmarillo: { background: 'color-mix(in srgb, var(--accent) 9%, transparent)', color:'var(--accent-text)' },
   acciones: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-  btnChico: { fontFamily: 'Barlow, sans-serif', fontSize: 13, background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', padding: '6px 12px', cursor: 'pointer' },
-  btnPri: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, background: 'var(--accent)', border: 'none', borderRadius: 8, color: '#000', padding: '10px 16px', cursor: 'pointer', letterSpacing: 0.5 },
-  btnSec: { fontFamily: 'Barlow, sans-serif', fontSize: 14, background: 'none', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--muted)', padding: '10px 16px', cursor: 'pointer' },
-  btnLink: { fontFamily: 'Barlow, sans-serif', fontSize: 12, background: 'none', border: 'none', color: '#60a5fa', cursor: 'pointer', padding: 4 },
+  btnChico: { fontFamily: 'Barlow, sans-serif', fontSize: 13, background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', padding: '6px 12px', cursor: 'pointer' },
+  btnPri: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, background: 'var(--accent)', border: 'none', borderRadius: 6, color:'var(--on-accent)', padding: '10px 16px', cursor: 'pointer' },
+  btnSec: { fontFamily: 'Barlow, sans-serif', fontSize: 14, background: 'none', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--muted)', padding: '10px 16px', cursor: 'pointer' },
+  btnLink: { fontFamily: 'Barlow, sans-serif', fontSize:13, background: 'none', border: 'none', color: 'var(--info)', cursor: 'pointer', padding: 4 },
   detalle: { borderTop: '1px dashed var(--border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 },
   metricas: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, marginTop: 6 },
-  metrica: { background: 'var(--surface2)', borderRadius: 8, padding: '8px 10px' },
-  metricaTit: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', lineHeight: 1.3 },
+  metrica: { background: 'var(--surface2)', borderRadius: 6, padding: '8px 10px' },
+  metricaTit: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.3 },
   metricaVal: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 19, color: 'var(--text)', marginTop: 2 },
   veredicto: { fontFamily: 'Barlow, sans-serif', fontWeight: 600, fontSize: 14 },
-  historial: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 },
-  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 18, color:'var(--accent-text)', letterSpacing: 1.5, marginTop: 8 },
+  historial: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5 },
+  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 18, color:'var(--accent-text)', marginTop: 8 },
   vacio: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--muted)', padding: '8px 0' },
-  seg: { display: 'flex', border: '1.5px solid var(--border)', borderRadius: 10, overflow: 'hidden', alignSelf: 'flex-start' },
+  seg: { display: 'flex', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden', alignSelf: 'flex-start' },
   segBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, border: 'none', background: 'transparent', color: 'var(--muted)', padding: '8px 14px', cursor: 'pointer' },
-  segBtnOn: { background: 'var(--accent)', color: '#000' },
-  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 },
+  segBtnOn: { background: 'var(--accent)', color:'var(--on-accent)' },
+  ayuda: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.45 },
   campo: { display: 'flex', flexDirection: 'column', gap: 5, flex: 1, minWidth: 120 },
   fila: { display: 'flex', gap: 10, flexWrap: 'wrap' },
-  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 13, color:'var(--accent-text)', letterSpacing: 1, fontWeight: 700, textTransform: 'uppercase' },
-  input: { background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 8, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 11px', outline: 'none', minWidth: 0, width: '100%', boxSizing: 'border-box' },
-  resultados: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto', background: 'var(--surface2)', borderRadius: 8, padding: 6 },
+  label: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 13, color:'var(--accent-text)', fontWeight: 700 },
+  input: { background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '9px 11px', outline: 'none', minWidth: 0, width: '100%', boxSizing: 'border-box' },
+  resultados: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto', background: 'var(--surface2)', borderRadius: 6, padding: 6 },
   resultado: { display: 'flex', justifyContent: 'space-between', gap: 10, background: 'none', border: 'none', borderBottom: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 13, padding: '6px 4px', cursor: 'pointer', textAlign: 'left' },
   chips: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'Barlow, sans-serif', fontSize: 12, background: 'rgba(245,200,0,0.1)', border: '1px solid rgba(245,200,0,0.4)', color: 'var(--text)', borderRadius: 999, padding: '3px 4px 3px 10px' },
-  chipX: { background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 12, padding: '0 4px' },
-  margen: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', background: 'var(--surface2)', border: '1.5px dashed var(--border)', borderRadius: 8, padding: '8px 12px' },
-  error: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: '#ef4444' },
-  toast: { position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface2)', border: '1.5px solid var(--accent)', color: 'var(--text)', borderRadius: 10, padding: '10px 18px', fontFamily: 'Barlow, sans-serif', fontSize: 14, zIndex: 600 },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'Barlow, sans-serif', fontSize:13, background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 24%, transparent)', color: 'var(--text)', borderRadius: 6, padding: '3px 4px 3px 10px' },
+  chipX: { background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize:13, padding: '0 4px' },
+  margen: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', background: 'var(--surface2)', border: '1px dashed var(--border)', borderRadius: 6, padding: '8px 12px' },
+  error: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--mal)' },
+  toast: { position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: 'var(--surface2)', border: '1px solid var(--accent)', color: 'var(--text)', borderRadius: 6, padding: '10px 18px', fontFamily: 'Barlow, sans-serif', fontSize: 14, zIndex: 600 },
 }

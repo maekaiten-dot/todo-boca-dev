@@ -25,20 +25,20 @@ export default function DesgloseStock({ art, onCerrar }) {
     : f.tipo === 'INGRESO' ? `Ingreso ${corta(f.fecha)} ${String(f.hora).slice(0, 5)}${f.detalle ? ` · ${f.detalle}` : ''} · ${f.ref}`
     : f.tipo === 'BAJA' ? `Baja ${corta(f.fecha)} ${String(f.hora).slice(0, 5)} · ${f.detalle || ''}${f.quien ? ` · ${f.quien}` : ''}`
     : `Devolución (cambio) ${corta(f.fecha)} ${String(f.hora).slice(0, 5)} · ${f.ref}`
-  const color = f => f.cant > 0 ? '#22c55e' : f.tipo === 'BAJA' ? '#f59e0b' : 'var(--text)'
+  const color = f => f.cant > 0 ? 'var(--success)' : f.tipo === 'BAJA' ? 'var(--aviso)' : 'var(--text)'
 
   return (
     <div style={S.overlay} onClick={onCerrar}>
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Desglose del stock">
         <div style={S.header}>
           <div>
-            <div style={S.titulo}>¿DE DÓNDE SALE EL STOCK?</div>
+            <div style={S.titulo}>¿De dónde sale el stock?</div>
             <div style={S.sub}>{art.nombre} · {art.id}</div>
           </div>
           <button style={S.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
         <div style={S.cuerpo}>
-          {error && <div style={{ color: '#ef4444' }}>{error}</div>}
+          {error && <div style={{ color: 'var(--mal)' }}>{error}</div>}
           {!d && !error && <div style={S.chico}>Calculando…</div>}
           {d && (<>
             <div style={S.fila}>
@@ -55,7 +55,7 @@ export default function DesgloseStock({ art, onCerrar }) {
             {filas.map((f, k) => (
               <div key={k}>
                 <div style={{ ...S.fila, ...(f.tipo === 'DIA' ? { cursor: 'pointer' } : {}) }} onClick={f.tipo === 'DIA' ? () => setAbiertos(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n }) : undefined} data-tipo={f.tipo}>
-                  <span>{f.tipo === 'DIA' && <span style={{ color: '#60a5fa' }}>{abiertos.has(k) ? '▾ ' : '▸ '}</span>}{texto(f)}</span>
+                  <span>{f.tipo === 'DIA' && <span style={{ color: 'var(--info)' }}>{abiertos.has(k) ? '▾ ' : '▸ '}</span>}{texto(f)}</span>
                   <span style={{ ...S.num, color: color(f) }}>{sgn(f.cant)}</span><span style={S.saldo}>{f.saldo}</span>
                 </div>
                 {f.tipo === 'DIA' && abiertos.has(k) && f.items.map((e, j) => (
@@ -64,9 +64,9 @@ export default function DesgloseStock({ art, onCerrar }) {
               </div>
             ))}
             {d.unificados.map(u => (
-              <div key={u.id} style={S.fila}><span>Stock de {u.id} (unificado en este, hasta que se cuente)</span><span style={{ ...S.num, color: '#60a5fa' }}>{sgn(u.stock)}</span><span style={S.saldo}></span></div>
+              <div key={u.id} style={S.fila}><span>Stock de {u.id} (unificado en este, hasta que se cuente)</span><span style={{ ...S.num, color: 'var(--info)' }}>{sgn(u.stock)}</span><span style={S.saldo}></span></div>
             ))}
-            <div style={{ ...S.fila, ...S.total }}><span>STOCK SEGÚN LA APP</span><span></span><span style={{ ...S.saldo, color: d.total < 0 ? '#ef4444' : 'var(--accent)', fontSize: 22 }}>{d.total}</span></div>
+            <div style={{ ...S.fila, ...S.total }}><span>Stock según la app</span><span></span><span style={{ ...S.saldo, color: d.total < 0 ? 'var(--mal)' : 'var(--accent)', fontSize: 22 }}>{d.total}</span></div>
             <div style={S.chico}>Si en el local hay otra cantidad, contalo en Conteo: el conteo pasa a ser el nuevo punto de partida y la diferencia queda registrada.</div>
           </>)}
         </div>
@@ -76,18 +76,18 @@ export default function DesgloseStock({ art, onCerrar }) {
 }
 
 const S = {
-  aviso: { background: 'rgba(245,158,11,0.12)', border: '1px solid #f59e0b', borderRadius: 10, padding: '10px 12px', margin: '6px 0', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.45 },
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,10,0.85)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 520, backdropFilter: 'blur(6px)' },
-  modal: { background: 'var(--surface)', borderRadius: '20px 20px 0 0', width: '100%', maxWidth: 620, maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '16px 20px 10px', borderBottom: '1px solid var(--border)' },
-  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20, color:'var(--accent-text)', letterSpacing: 1 },
+  aviso: { background: 'color-mix(in srgb, var(--aviso) 12%, transparent)', border: '1px solid var(--aviso)', borderRadius: 6, padding: '10px 12px', margin: '6px 0', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', lineHeight: 1.45 },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 520, backdropFilter: 'blur(6px)' },
+  modal: { background: 'var(--surface)', borderRadius: '6px 6px 0 0', width: '100%', maxWidth: 620, maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: '16px 20px 10px', borderBottom: 'none' },
+  titulo: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20, color:'var(--accent-text)' },
   sub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)', marginTop: 2 },
   cerrar: { background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' },
   cuerpo: { overflowY: 'auto', padding: '10px 20px 20px', display: 'flex', flexDirection: 'column', gap: 2 },
   fila: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 56px 56px', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
-  sub2: { paddingLeft: 22, fontSize: 12, color: 'var(--muted)' },
+  sub2: { paddingLeft: 22, fontSize:13, color: 'var(--muted)' },
   num: { textAlign: 'right', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16 },
-  saldo: { textAlign: 'right', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--muted)' },
-  total: { borderBottom: 'none', borderTop: '2px solid var(--accent)', marginTop: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, letterSpacing: 1 },
-  chico: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.4, padding: '4px 0' },
+  saldo: { textAlign: 'right', fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 16, color: 'var(--muted)' },
+  total: { borderBottom: 'none', borderTop: '1px solid var(--accent)', marginTop: 6, fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700 },
+  chico: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.4, padding: '4px 0' },
 }

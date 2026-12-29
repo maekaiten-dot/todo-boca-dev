@@ -45,7 +45,7 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
   }, [datos, articulos, totalDia])
 
   if (error) return null
-  if (!r) return <div style={S.barra}><span style={S.etq}>Calculando punto de equilibrio…</span></div>
+  if (!r) return <div style={S.barra}><span className="hueso" style={{ height:50 }} /></div>
   if (!r.eq) return (
     <div style={S.barra}><span style={S.etq}>Punto de equilibrio: cargá en Pagos los gastos fijos con su etiqueta (sueldos, alquiler, servicios…) para calcularlo.</span></div>
   )
@@ -56,15 +56,15 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
     <div style={S.caja}>
       <button style={S.barraBtn} onClick={alternar} aria-expanded={abierto}>
         <div style={S.item}>
-          <span style={{ ...S.valor, color: okHoy ? '#22c55e' : '#f59e0b' }}>{okHoy ? '✓ Cubierto' : `Faltan ${fmt$(eq.faltaHoy)}`}</span>
-          <span style={S.etq}>Equilibrio de hoy: {fmt$(eq.diario)}</span>
+          <span style={{ ...S.valor, color: okHoy ? 'var(--success)' : 'var(--text)' }}>{okHoy ? 'El día está cubierto' : `Faltan ${fmt$(eq.faltaHoy)}`}</span>
+          <span style={S.etq}>{okHoy ? `había que vender ${fmt$(eq.diario)}` : `para cubrir el día (${fmt$(eq.diario)})`}</span>
         </div>
         <div style={S.barraWrap} aria-hidden="true">
-          <div style={{ ...S.relleno, width: `${Math.min(100, eq.pctHoy * 100)}%`, background: okHoy ? '#22c55e' : '#f59e0b' }} />
+          <div className="crece" style={{ ...S.relleno, width: `${Math.min(100, eq.pctHoy * 100)}%`, background: okHoy ? 'var(--success)' : 'var(--text)' }} />
         </div>
         <div style={S.item}>
-          <span style={{ ...S.valor, color: okMes ? '#22c55e' : '#f59e0b' }}>{okMes ? '+' : '−'}{fmt$(Math.abs(eq.diferenciaMes))}</span>
-          <span style={S.etq}>Mes {okMes ? 'adelantado' : 'atrasado'} · {Math.round(eq.pctMes * 100)}% de {fmt$(eq.mensual)}</span>
+          <span style={{ ...S.valor, color: okMes ? 'var(--success)' : 'var(--aviso)' }}>{okMes ? '+' : '−'}{fmt$(Math.abs(eq.diferenciaMes))}</span>
+          <span style={S.etq}>{okMes ? 'a favor en el mes' : 'faltan para cubrir el mes'} ({Math.round(eq.pctMes * 100)} % de {fmt$(eq.mensual)})</span>
         </div>
         <span style={S.toggle}>{abierto ? 'Ocultar ▴' : 'Detalle ▾'}</span>
       </button>
@@ -76,8 +76,8 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
           <div style={S.fila}><span>Gastos fijos del mes</span><b>{fmt$(fijos.total)}</b></div>
           {fijos.detalle.map(d => (
             <div key={d.etiqueta} style={S.subfila} title={d.actual ? 'Monto de este mes' : 'Estimado con un mes anterior'}>
-              <span>{d.etiqueta} <span style={{ ...S.mes, color: d.actual ? '#22c55e' : '#ef4444' }}>({d.mitadSueldo ? 'estimado: mitad del sueldo' : nombreMesGasto(d.mes)})</span></span>
-              <span style={{ color: d.actual ? '#22c55e' : '#ef4444' }}>{fmt$(d.monto)}</span>
+              <span>{d.etiqueta} <span style={{ ...S.mes, color: d.actual ? 'var(--success)' : 'var(--mal)' }}>({d.mitadSueldo ? 'estimado: mitad del sueldo' : nombreMesGasto(d.mes)})</span></span>
+              <span style={{ color: d.actual ? 'var(--success)' : 'var(--mal)' }}>{fmt$(d.monto)}</span>
             </div>
           ))}
           {r.regla
@@ -86,11 +86,11 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
           {r.final && (
             <div style={S.fila}>
               <span>Margen final estimado del mes <span style={S.mes}>(si sigue vendiendo como en {r.h.d === 1 ? 'el primer día' : `los primeros ${r.h.d} días`}: {fmt$(r.final.venta)} en el mes · después de gastos fijos y regalías)</span></span>
-              <b style={{ color: r.final.neto >= 0 ? '#22c55e' : '#f87171', whiteSpace: 'nowrap' }}>{fmt$(r.final.neto)} · {(r.final.pct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</b>
+              <b style={{ color: r.final.neto >= 0 ? 'var(--success)' : 'var(--mal)', whiteSpace: 'nowrap' }}>{fmt$(r.final.neto)} · {(r.final.pct * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</b>
             </div>
           )}
           {fijos.sinAlquiler && <div style={S.aviso}>⚠ No hay alquiler cargado en Pagos (etiqueta "Alquiler local"): el equilibrio da más bajo de lo real.</div>}
-          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos{r.regla ? '.' : ` y las regalías (sin regalías serían ${fmt$(eq.sinRegalias)}).`} Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado: <span style={{ color: '#22c55e' }}>en verde</span> si ya está el de este mes (para los de mes vencido, el del mes anterior), <span style={{ color: '#ef4444' }}>en rojo</span> si es una estimación con un mes más viejo. En junio y diciembre se suman los medios aguinaldos.</div>
+          <div style={S.nota}>Equilibrio del mes: lo que hay que vender para que el margen cubra los gastos fijos{r.regla ? '.' : ` y las regalías (sin regalías serían ${fmt$(eq.sinRegalias)}).`} Por día = el del mes ÷ {eq.diasMes} días. De cada gasto fijo y de los sueldos se usa el último mes cargado: <span style={{ color: 'var(--success)' }}>en verde</span> si ya está el de este mes (para los de mes vencido, el del mes anterior), <span style={{ color: 'var(--mal)' }}>en rojo</span> si es una estimación con un mes más viejo. En junio y diciembre se suman los medios aguinaldos.</div>
         </div>
       )}
     </div>
@@ -98,19 +98,19 @@ export default function EquilibrioBar({ totalDia = 0, articulos = [], refreshKey
 }
 
 const S = {
-  caja: { margin: '0 20px 10px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, flexShrink: 0 },
-  barra: { margin: '0 20px 10px', padding: '8px 16px', background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 12, flexShrink: 0 },
-  barraBtn: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 20px', width: '100%', padding: '8px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: 'inherit' },
+  caja: { flexShrink: 0 },
+  barra: { padding: '14px 20px', flexShrink: 0 },
+  barraBtn: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px', width: '100%', padding: '14px 20px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: 'inherit' },
   item: { display: 'flex', flexDirection: 'column' },
-  valor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 22, lineHeight: 1.1 },
-  etq: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  barraWrap: { flex: '1 1 120px', minWidth: 100, height: 10, background: 'var(--border)', borderRadius: 5, overflow: 'hidden' },
-  relleno: { height: '100%', borderRadius: 5 },
-  toggle: { marginLeft: 'auto', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)', letterSpacing: 0.5, textTransform: 'uppercase', whiteSpace: 'nowrap' },
+  valor: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 22, lineHeight: 1.1 },
+  etq: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  barraWrap: { flex: '1 1 120px', minWidth: 160, height: 8, background: 'var(--surface2)', borderRadius: 3, overflow: 'hidden' },
+  relleno: { height: '100%', borderRadius: 3 },
+  toggle: { marginLeft: 'auto', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--muted)', whiteSpace: 'nowrap' },
   detalle: { padding: '4px 16px 12px', borderTop: '1px solid var(--border)', fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)' },
   fila: { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '5px 0' },
   subfila: { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '2px 0 2px 14px', fontSize: 13, color: 'var(--muted)' },
-  mes: { fontSize: 11 },
-  aviso: { marginTop: 6, color: '#f59e0b', fontSize: 13 },
-  nota: { marginTop: 8, fontSize: 11, color: 'var(--muted)' },
+  mes: { fontSize:13 },
+  aviso: { marginTop: 6, color: 'var(--aviso)', fontSize: 13 },
+  nota: { marginTop: 8, fontSize:13, color: 'var(--muted)' },
 }

@@ -1,6 +1,7 @@
 // src/pages/Rotacion.jsx
 // Rotación de artículos: más vendidos en 30/60/90/365 días, ritmo semanal y
 // reposición sugerida según el stock calculado. Solo para Admin (lo controla App.jsx).
+import { Esqueleto, usePrimeraCarga, clasePagina } from '../tema/tema.jsx'
 import { aModelo, textoStockTalles } from '../lib/talles.js'
 import RotacionTalles from '../components/RotacionTalles.jsx'
 import { useState, useEffect, useMemo } from 'react'
@@ -409,12 +410,8 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
     setOrden(o => o.k === k ? { k, dir: -o.dir } : { k, dir: k === 'nombre' || k === 'cobertura' ? 1 : -1 })
   }
 
-  if (loading) return (
-    <div style={S.center}>
-      <div style={S.loadingText}>Calculando rotación...</div>
-      <div style={S.loadingSub}>Esto puede tardar unos segundos</div>
-    </div>
-  )
+  const primera = usePrimeraCarga(loading, error)
+  if (primera) return <Esqueleto titulo="Rotación" tipo="tarjetas" />
   if (error) return (
     <div style={S.center}>
       <div style={S.errorText}>{error}</div>
@@ -436,13 +433,13 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
   ]
 
   return (
-    <div style={S.page}>
+    <div className={clasePagina(loading)} style={S.page}>
       <div style={S.header}>
         <div>
-          <div style={S.headerTitle}>ROTACIÓN</div>
+          <div style={S.headerTitle}>Rotación</div>
           <div style={S.headerSub}>Hasta hoy {fechaDeDia(hoy)} · sin ventas anuladas</div>
         </div>
-        <button style={S.refreshBtn} onClick={cargar} aria-label="Actualizar">↻</button>
+        <button style={S.refreshBtn} onClick={cargar} aria-label="Actualizar"><span className="giro">↻</span></button>
       </div>
 
       <div style={S.controls}>
@@ -467,7 +464,7 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
       </div>
 
       <div style={S.legend}>
-        <span><i style={{ ...S.legendDot, background: '#2196f3' }} />También está en el top del año</span>
+        <span><i style={{ ...S.legendDot, background: 'var(--info)' }} />También está en el top del año</span>
         <span><i style={{ ...S.legendDot, background: 'var(--accent)' }} />No está en el top del año: viene subiendo</span>
       </div>
 
@@ -487,7 +484,7 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
                     <div style={{ minWidth: 0 }}>
                       <div style={S.barName} title={a.esGrupo ? `Grupo · ${a.nModelos} modelos` : `${a.id} · ${a.nombre}`}>{a.esGrupo && '🔗 '}{a.nombre}{a.esGrupo && <span style={S.nMod}> · {a.nModelos} mod.</span>}</div>
                       <div style={S.barLine}>
-                        <div style={{ ...S.bar, width: `${Math.max(1, a.w[w][metrica] / max * 80)}%`, background: sube ? 'var(--accent)' : '#2196f3' }} />
+                        <div style={{ ...S.bar, width: `${Math.max(1, a.w[w][metrica] / max * 80)}%`, background: sube ? 'var(--accent)' : 'var(--info)' }} />
                         <span style={S.barVal}>{fmtVal(a.w[w][metrica])}</span>
                       </div>
                     </div>
@@ -499,10 +496,10 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
         })}
       </div>
 
-      <div style={S.seccion}>MENOS VENDIDOS</div>
+      <div style={S.seccion}>Menos vendidos</div>
       <div style={S.legend}>
-        <span><i style={{ ...S.legendDot, background: '#ef4444' }} />Sin ventas en el período</span>
-        <span><i style={{ ...S.legendDot, background: '#6a8ccc' }} />Vendió poco</span>
+        <span><i style={{ ...S.legendDot, background: 'var(--mal)' }} />Sin ventas en el período</span>
+        <span><i style={{ ...S.legendDot, background: 'var(--muted)' }} />Vendió poco</span>
         <span>Solo artículos activos con stock. A igual venta, primero el que tiene más stock parado. Los que llegaron por primera vez dentro del período no se cuentan en ese período.</span>
       </div>
 
@@ -520,7 +517,7 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
                   <div style={{ minWidth: 0 }}>
                     <div style={S.barName} title={a.nModelos > 1 ? `Grupo · ${a.nModelos} modelos` : `${a.id} · ${a.nombre}`}>{a.nModelos > 1 && '🔗 '}{a.nombre}{a.nModelos > 1 && <span style={S.nMod}> · {a.nModelos} mod.</span>}</div>
                     <div style={S.barLine}>
-                      <div style={{ ...S.bar, width: `${a.valor > 0 ? Math.max(1, a.valor / max * 80) : 1}%`, background: a.valor > 0 ? '#6a8ccc' : '#ef4444' }} />
+                      <div style={{ ...S.bar, width: `${a.valor > 0 ? Math.max(1, a.valor / max * 80) : 1}%`, background: a.valor > 0 ? 'var(--muted)' : 'var(--mal)' }} />
                       <span style={S.barVal}>{a.valor === 0 ? '0' : fmtVal(a.valor)}</span>
                       <span style={S.barExtra}>
                         {a.stock != null ? `stock ${fmtN(a.stock)} · ` : ''}{a.ultimaVenta != null ? `últ. venta ${fechaDeDia(a.ultimaVenta)}` : 'sin ventas en el año'}
@@ -534,12 +531,12 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
         })}
       </div>
 
-      <div style={S.seccion}>RECUPERO DE LAS COMPRAS</div>
+      <div style={S.seccion}>Recupero de las compras</div>
       <div style={S.statsRow}>
         <div style={S.statCard}><div style={S.statValue}>{recResumen.mediana == null ? '–' : `${fmtN(recResumen.mediana)} días`}</div><div style={S.statLabel}>Tarda en recuperarse una compra (mediana de {fmtN(recResumen.nRecCompras)} compras ya recuperadas)</div></div>
         <div style={S.statCard}><div style={S.statValue}>{fmtM(recResumen.porRecuperar)}</div><div style={S.statLabel}>Falta recuperar de {fmtN(recResumen.nCursoCompras)} compras en curso o en espera</div></div>
-        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.sinVentas ? '#ef4444' : 'var(--accent)' }}>{fmtN(recResumen.sinVentas)}</div><div style={S.statLabel}>Compras sin ninguna venta desde que entraron</div></div>
-        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.nRevisar ? '#f59e0b' : 'var(--accent)' }}>{fmtN(recResumen.nRevisar)}</div><div style={S.statLabel}>Para revisar: vendieron más de lo que entró (falta cargar compras o había stock), no cubrieron el costo o entraron sin costo</div></div>
+        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.sinVentas ? 'var(--mal)' : 'var(--accent)' }}>{fmtN(recResumen.sinVentas)}</div><div style={S.statLabel}>Compras sin ninguna venta desde que entraron</div></div>
+        <div style={S.statCard}><div style={{ ...S.statValue, color: recResumen.nRevisar ? 'var(--aviso)' : 'var(--accent)' }}>{fmtN(recResumen.nRevisar)}</div><div style={S.statLabel}>Para revisar: vendieron más de lo que entró (falta cargar compras o había stock), no cubrieron el costo o entraron sin costo</div></div>
       </div>
       <div style={S.chartCard}>
         <div style={S.nota}>
@@ -649,7 +646,7 @@ function FilaRitmo({ r, abierto, modelo, onClick }) {
         {r.reponer || '–'}
         {r.esGrupo && <div style={{ ...S.codigo, fontFamily: 'Barlow, sans-serif', fontWeight: 400 }}>suma modelos {r.reponerModelos || 0}</div>}
       </td>
-      <td style={{ ...S.td, color: r.stock != null && r.stock <= 0 ? '#ef4444' : 'var(--text)' }}>{r.stock == null ? '–' : fmtN(r.stock)}</td>
+      <td style={{ ...S.td, color: r.stock != null && r.stock <= 0 ? 'var(--mal)' : 'var(--text)' }}>{r.stock == null ? '–' : fmtN(r.stock)}</td>
       <td style={{ ...S.td, ...coberturaColor(r.cobertura) }}>{r.cobertura == null ? '–' : r.cobertura >= 365 ? '+1 año' : `${fmtN(r.cobertura)} d`}
         {r.corregido && <div style={{ ...S.codigo, fontFamily: 'Barlow, sans-serif', fontWeight: 400, color: 'var(--muted)' }} title={`Estuvo con stock ${r.diasCon30} de los últimos 30 días y ${r.diasCon90} de los últimos 90: el ritmo se mide sobre esos días`}>ritmo {fmt1(r.ritmoSemana)}/sem · con stock {r.diasCon30}/30 d</div>}
       </td>
@@ -683,15 +680,15 @@ function FilaRecupero({ r, abierto, modelo, compra, actual, expandible, onClick 
         {r.excedente > 0 && <div style={S.revisar} title="Las ventas de más vienen de stock anterior o de compras que no están cargadas en Pagos/Ingresos">⚠ {fmtN(r.unidades)} u. de una compra de {fmtN(r.compraCant)}</div>}
       </td>
       {r.sinCosto ? <td style={{ ...S.td, color: 'var(--muted)' }}>–</td> : <td style={S.td}>
-        <div style={S.recBarra}><div style={{ ...S.recBarraFill, width: `${Math.min(100, r.pct * 100)}%`, background: r.recuperado ? '#22c55e' : r.agotadaSinCubrir ? '#ef4444' : r.pct > 0 ? 'var(--accent)' : '#ef4444' }} /></div>
+        <div style={S.recBarra}><div style={{ ...S.recBarraFill, width: `${Math.min(100, r.pct * 100)}%`, background: r.recuperado ? 'var(--success)' : r.agotadaSinCubrir ? 'var(--mal)' : r.pct > 0 ? 'var(--accent)' : 'var(--mal)' }} /></div>
         <div style={S.codigo}>{Math.round(r.pct * 100)}%{r.veces >= 1.05 ? ` · vendido ${r.veces.toLocaleString('es-AR', { maximumFractionDigits: 1 })}× el costo` : ''}</div>
       </td>}
-      <td style={{ ...S.td, ...(r.recuperado ? { color: '#22c55e', fontWeight: 700 } : {}) }}>
+      <td style={{ ...S.td, ...(r.recuperado ? { color: 'var(--success)', fontWeight: 700 } : {}) }}>
         {r.recuperado ? (r.dias === 0 ? 'el mismo día' : `en ${fmtN(r.dias)} ${r.dias === 1 ? 'día' : 'días'}`)
           : r.sinCosto ? <span style={S.revisar}>sin costo</span>
-          : r.agotadaSinCubrir ? <span style={{ color: '#ef4444' }}>no cubrió el costo</span>
+          : r.agotadaSinCubrir ? <span style={{ color: 'var(--mal)' }}>no cubrió el costo</span>
           : r.enEspera ? <span style={{ color: 'var(--muted)' }}>en espera</span>
-          : r.faltan == null ? <span style={{ color: '#ef4444' }}>sin ventas</span>
+          : r.faltan == null ? <span style={{ color: 'var(--mal)' }}>sin ventas</span>
           : r.diasTotal > 365 ? 'más de 1 año' : `≈ ${fmtN(r.diasTotal)} días`}
         <div style={S.codigo}>{r.recuperado ? 'recuperado' : r.sinCosto ? 'cargá el costo en Ingresos o en Artículos' : r.mostrandoEspera ? `se empieza a vender cuando se terminen las ${fmtN(r.antQuedan)} u. de la compra del ${fechaDeDia(r.antDia)}` : r.agotadaSinCubrir ? `vendió las ${fmtN(r.compraCant)} u. y juntó $${fmtN(r.factCompra)} (¿descuentos, o costo o precio mal cargado?)` : `lleva ${fmtN(r.dias)} ${r.dias === 1 ? 'día' : 'días'}${r.faltan != null && r.diasTotal <= 365 ? ` · faltan ≈ ${fmtN(r.faltan)}` : ''}`}</div>
       </td>
@@ -724,7 +721,7 @@ function Tendencia({ r }) {
 
 function coberturaColor(dias) {
   if (dias == null) return {}
-  if (dias < DIAS_ROJO) return { color: '#ef4444', fontWeight: 700 }
+  if (dias < DIAS_ROJO) return { color: 'var(--mal)', fontWeight: 700 }
   if (dias < DIAS_COBERTURA) return { color:'var(--accent-text)', fontWeight: 700 }
   return {}
 }
@@ -734,26 +731,26 @@ const S = {
   center: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 12 },
   loadingText: { fontFamily: 'Barlow Condensed, sans-serif', fontSize: 22, color: 'var(--muted)' },
   loadingSub: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  errorText: { fontFamily: 'Barlow, sans-serif', fontSize: 16, color: '#ef4444', textAlign: 'center' },
-  retryBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 24px', cursor: 'pointer' },
-  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 12px', borderBottom: '2px solid var(--accent)', flexShrink: 0 },
-  headerTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 28, color:'var(--accent-text)', textTransform: 'uppercase', letterSpacing: 2 },
-  headerSub: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
-  refreshBtn: { background: 'var(--surface)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  errorText: { fontFamily: 'Barlow, sans-serif', fontSize: 16, color: 'var(--mal)', textAlign: 'center' },
+  retryBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 24px', cursor: 'pointer' },
+  header: { flexWrap:'wrap', rowGap:10, columnGap:10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px 12px', borderBottom: 'none', flexShrink: 0 },
+  headerTitle: { fontFamily:'Barlow, sans-serif', fontWeight:600, fontSize:20, color:'var(--accent-text)' },
+  headerSub: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
+  refreshBtn: { background: 'var(--surface)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontSize: 24, width: 44, height: 44, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   controls: { display: 'flex', flexWrap: 'wrap', gap: 10, padding: '14px 20px 0' },
-  seg: { display: 'inline-flex', border: '1.5px solid var(--border)', borderRadius: 10, overflow: 'hidden', background: 'var(--surface)' },
-  segBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, letterSpacing: 0.5, border: 'none', background: 'transparent', color: 'var(--muted)', padding: '8px 14px', cursor: 'pointer' },
-  segBtnSep: { borderLeft: '1.5px solid var(--border)' },
-  segBtnActivo: { background: 'var(--accent)', color: '#000' },
+  seg: { display: 'inline-flex', border:'1px solid transparent', borderRadius: 6, overflow: 'hidden', background: 'var(--surface)' },
+  segBtn: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 15, border: 'none', background: 'transparent', color: 'var(--muted)', padding: '8px 14px', cursor: 'pointer' },
+  segBtnSep: { borderLeft: '1px solid var(--border)' },
+  segBtnActivo: { background: 'var(--accent)', color:'var(--on-accent)' },
   statsRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, padding: '14px 20px 10px' },
-  statCard: { background: 'var(--surface)', borderRadius: 12, padding: '12px 14px', border: '1.5px solid var(--border)' },
-  statValue: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 24, color:'var(--accent-text)' },
-  statLabel: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', marginTop: 2 },
-  legend: { display: 'flex', flexWrap: 'wrap', gap: '6px 18px', padding: '0 20px 12px', fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)' },
+  statCard: { background: 'var(--surface)', borderRadius: 6, padding: '12px 14px', border:'1px solid transparent' },
+  statValue: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 24, color:'var(--accent-text)' },
+  statLabel: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', marginTop: 2 },
+  legend: { display: 'flex', flexWrap: 'wrap', gap: '6px 18px', padding: '0 20px 12px', fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)' },
   legendDot: { display: 'inline-block', width: 14, height: 8, borderRadius: '0 4px 4px 0', marginRight: 6, verticalAlign: 'middle' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, padding: '0 20px 16px' },
-  chartCard: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 14, border: '1.5px solid var(--border)', padding: 16, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
-  chartTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
+  chartCard: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border:'1px solid transparent', padding: 16, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
+  chartTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', marginBottom: 8 },
   vacio: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
   barRow: { display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr)', gap: 8, alignItems: 'center', padding: '3px 0' },
   rank: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', textAlign: 'right' },
@@ -761,30 +758,30 @@ const S = {
   barLine: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 },
   bar: { height: 8, borderRadius: '0 4px 4px 0', minWidth: 2 },
   barVal: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 14, color: 'var(--text)', whiteSpace: 'nowrap' },
-  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 20, color:'var(--accent-text)', letterSpacing: 1.5, padding: '8px 20px 6px' },
-  barExtra: { fontFamily: 'Barlow, sans-serif', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-  nota: { fontFamily: 'Barlow, sans-serif', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 8 },
-  search: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 14px', background: 'var(--bg)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', marginBottom: 8, width: '100%', maxWidth: 360 },
+  seccion: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 20, color:'var(--accent-text)', padding: '8px 20px 6px' },
+  barExtra: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+  nota: { fontFamily: 'Barlow, sans-serif', fontSize:13, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 8 },
+  search: { fontFamily: 'Barlow, sans-serif', fontSize: 15, padding: '10px 14px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', marginBottom: 8, width: '100%', maxWidth: 360 },
   tableWrap: { overflowX: 'auto', WebkitOverflowScrolling: 'touch' },
   table: { width: '100%', minWidth: 820, borderCollapse: 'collapse' },
-  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase', padding: '8px', borderBottom: '1.5px solid var(--border)', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none' },
+  th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '8px', borderBottom: '1px solid var(--border)', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   tdNombre: { textAlign: 'left', whiteSpace: 'normal', minWidth: 200, maxWidth: 300 },
-  tdReponer: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 800, fontSize: 17, color:'var(--accent-text)' },
-  codigo: { fontSize: 11, color: 'var(--muted)', marginTop: 2 },
-  chip: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 12, padding: '2px 8px', borderRadius: 999 },
-  chipSube: { background: 'rgba(34,197,94,0.15)', color: '#22c55e' },
+  tdReponer: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight:700, fontSize: 17, color:'var(--accent-text)' },
+  codigo: { fontSize:13, color: 'var(--muted)', marginTop: 2 },
+  chip: { display: 'inline-block', fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, padding: '2px 8px', borderRadius: 6 },
+  chipSube: { background: 'color-mix(in srgb, var(--success) 15%, transparent)', color: 'var(--success)' },
   chipBaja: { background: 'rgba(106,140,204,0.15)', color: 'var(--muted)' },
   chipEstable: { border: '1px solid var(--border)', color: 'var(--muted)' },
-  chipNuevo: { background: 'rgba(245,200,0,0.15)', color:'var(--accent-text)' },
-  revisar: { fontSize: 11, color: '#f59e0b', marginTop: 2, fontWeight: 600 },
-  espera: { fontSize: 11, color: 'var(--accent-text)', marginTop: 2, fontWeight: 600 },
-  recBarra: { width: 90, height: 8, background: 'var(--surface2)', borderRadius: 4, overflow: 'hidden', marginLeft: 'auto' },
-  recBarraFill: { height: '100%', borderRadius: 4 },
-  trGrupo: { background: 'rgba(96,165,250,0.06)' },
+  chipNuevo: { background: 'color-mix(in srgb, var(--accent) 9%, transparent)', color:'var(--accent-text)' },
+  revisar: { fontSize:13, color: 'var(--aviso)', marginTop: 2, fontWeight: 600 },
+  espera: { fontSize:13, color: 'var(--accent-text)', marginTop: 2, fontWeight: 600 },
+  recBarra: { width: 90, height: 8, background: 'var(--surface2)', borderRadius: 3, overflow: 'hidden', marginLeft: 'auto' },
+  recBarraFill: { height: '100%', borderRadius: 3 },
+  trGrupo: { background: 'color-mix(in srgb, var(--info) 6%, transparent)' },
   tdModelo: { paddingLeft: 26, fontSize: 13, color: 'var(--muted)' },
-  trCompra: { background: 'rgba(96,165,250,0.04)' },
-  flecha: { display: 'inline-block', width: 16, color: '#60a5fa' },
-  nMod: { color: 'var(--muted)', fontSize: 11 },
-  masBtn: { alignSelf: 'flex-start', marginTop: 10, background: 'var(--surface2)', border: '1.5px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 16px', cursor: 'pointer' },
+  trCompra: { background: 'color-mix(in srgb, var(--info) 4%, transparent)' },
+  flecha: { display: 'inline-block', width: 16, color: 'var(--info)' },
+  nMod: { color: 'var(--muted)', fontSize:13 },
+  masBtn: { alignSelf: 'flex-start', marginTop: 10, background: 'var(--surface2)', border:'1px solid transparent', borderRadius: 6, color: 'var(--text)', fontFamily: 'Barlow, sans-serif', fontSize: 14, padding: '8px 16px', cursor: 'pointer' },
 }

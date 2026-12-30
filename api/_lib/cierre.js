@@ -19,7 +19,7 @@
 //    ajusta todos los meses por IPC; se paga redondeado a `redondeo`.
 export const REGLA_REGALIAS = {
   desde: '2026-11', pct: 30, hermanos: 4,
-  fijoMitad: { desde: '2026-11', monto: 300000, hermanos: 2, redondeo: 1000 },
+  fijoMitad: { desde: '2026-11', monto: 250000, hermanos: 2, redondeo: 1000 },
 }
 
 export const TIPOS_HORA = { COMUN: 1, PARTIDO: 2, FERIADO: 2, 'HOME OFFICE': 1 }

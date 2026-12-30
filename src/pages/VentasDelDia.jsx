@@ -236,32 +236,34 @@ export default function VentasDelDia({ refreshKey, usuarios = [], perfilNombre =
       <div style={S.lista}>
         <h2 style={S.tituloLista}>Ventas</h2>
         {listaVentas.length === 0 ? <div style={S.emptyText}>Todavía no hay ventas hoy.</div> : (
-          <ul style={{ listStyle:'none' }} className="escalera">
+          <ul style={S.ventas} className="escalera">
             {listaVentas.map(v => {
               const activos = v.items.length
               const abrir = () => { setVentaSeleccionada(v); registrarLog({ accion: 'MODAL_VENTA_ABIERTO', detalle: `Venta ${v.idVenta}`, idReferencia: v.idVenta, resultado: 'OK' }) }
               const parcial = !v.anulado && v.items.some(i => i.anulado)
               const p = v.items[0] || {}
+              const estado = [v.anulado ? 'Venta anulada' : parcial ? 'Anulada en parte' : '', v.items.some(i => i.cantidad < 0) ? 'Cambio' : '', v.items.some(i => i.ediciones) ? 'Corregida' : ''].filter(Boolean).join(', ')
               return (
-                <li key={v.idVenta} style={{ borderTop:'1px solid var(--border)' }}>
-                  <button style={{ ...S.venta, ...(v.anulado ? { opacity:.55 } : {}) }} onClick={abrir}>
+                <li key={v.idVenta}>
+                  <button style={{ ...S.venta, ...(v.anulado ? { opacity:.6 } : {}) }} onClick={abrir}>
+                    <span style={S.ventaCab}>
+                      <span style={{ flex:1, minWidth:0 }}><b style={S.hora}>{String(v.hora || '').slice(0, 5)}</b> {String(p.metodoPago || '').toLowerCase().replace('mercado pago', 'Mercado Pago').replace('naranja x', 'Naranja X').replace('galicia', 'Galicia').replace('qr', 'QR').replace('pix', 'Pix')}, {p.empleado}{p.posnet ? `, posnet ${nombrePosnet(p.posnet).toLowerCase()}` : ''}{p.pagos ? ` (${textoPagos(p.pagos)})` : ''}{estado && <span style={S.estado}>{estado}</span>}</span>
+                      <span style={{ ...S.ventaTotal, ...(v.anulado ? { textDecoration:'line-through' } : {}) }}>{m$(Math.round(v.anulado ? v.totalOriginal : v.total))}</span>
+                    </span>
                     {v.items.map((item, i) => {
                       const ptf = Math.round(item.precioTotalFinal || 0), pt = Math.round(item.precioTotal || 0)
                       const tachado = v.anulado || item.anulado ? { textDecoration:'line-through' } : {}
+                      const rebaja = !esRegalo(item) && ptf > 0 && ptf < pt
                       return (
                         <span key={i} style={S.item}>
                           <span style={S.fotoBox}><span aria-hidden="true">🏷</span>{item.foto && <img src={urlLiviana(item.foto, 300)} alt="" loading="lazy" style={S.foto} onError={e => e.currentTarget.style.display='none'} />}</span>
-                          <span style={{ ...S.itemTxt, ...tachado }}>{Number(item.cantidad) !== 1 ? `${item.cantidad} × ` : ''}{item.nombre}
-                            {i === 0 && <span style={S.itemSub}>{String(v.hora || '').slice(0, 5)}, {String(p.metodoPago || '').toLowerCase().replace('mercado pago', 'Mercado Pago').replace('naranja x', 'Naranja X').replace('galicia', 'Galicia').replace('qr', 'QR').replace('pix', 'Pix')}, {p.empleado}{p.posnet ? `, posnet ${nombrePosnet(p.posnet).toLowerCase()}` : ''}{p.pagos ? ` (${textoPagos(p.pagos)})` : ''}</span>}
-                          </span>
-                          <span style={{ ...S.itemMonto, ...tachado }}>{esRegalo(item) ? 'Regalo' : m$(ptf !== 0 ? ptf : pt)}{!esRegalo(item) && ptf > 0 && ptf < pt && <s style={S.antes}>{m$(pt)}</s>}</span>
+                          <span style={{ ...S.itemTxt, ...tachado }}>{Number(item.cantidad) !== 1 ? `${item.cantidad} × ` : ''}{item.nombre}</span>
+                          {/* Con un solo producto el monto ya está arriba, como total de la venta */}
+                          {(activos > 1 || rebaja || esRegalo(item)) && <span style={{ ...S.itemMonto, ...tachado }}>{rebaja && <s style={S.antes}>{m$(pt)}</s>}{esRegalo(item) ? 'Regalo' : m$(ptf !== 0 ? ptf : pt)}</span>}
                         </span>
                       )
                     })}
-                    {(activos > 1 || parcial || v.anulado || v.items.some(i => i.ediciones || i.cantidad < 0)) && (
-                      <span style={S.pie}><span>{[v.anulado ? 'Venta anulada' : parcial ? 'Anulada en parte' : '', v.items.some(i => i.cantidad < 0) ? 'Cambio' : '', v.items.some(i => i.ediciones) ? 'Corregida' : ''].filter(Boolean).join(', ') || 'Total de la venta'}</span><b style={{ color:'var(--text)', fontWeight:600 }}>{m$(Math.round(v.anulado ? v.totalOriginal : v.total))}</b></span>
-                    )}
-                    {esAdmin && <MarcaDtoExcepcional items={v.items} />}
+                    {esAdmin && v.items.some(i => i.dtoExcepcional > 0) && <span style={{ padding:'0 14px' }}><MarcaDtoExcepcional items={v.items} /></span>}
                   </button>
                 </li>
               )
@@ -297,15 +299,19 @@ const S = {
   franjaTxt: { fontWeight:600, fontSize:18, lineHeight:1.25 },
   franjaSub: { display:'block', fontWeight:500, fontSize:14 },
   franjaNum: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:42, lineHeight:1 },
-  lista: { flex:'1 0 auto', background:'var(--surface)', padding:'16px 20px 24px' },
+  lista: { flex:'1 0 auto', padding:'16px 20px 24px' },
+  // Cada venta en su propia tarjeta: arriba hora, medio de pago y total; abajo lo que llevó
+  ventas: { listStyle:'none', display:'flex', flexDirection:'column', gap:12, maxWidth:960 },
   tituloLista: { fontWeight:600, fontSize:20, paddingBottom:10 },
-  venta: { width:'100%', display:'flex', flexDirection:'column', gap:10, padding:'12px 0', background:'none', border:'none', color:'var(--text)', textAlign:'left', cursor:'pointer', fontFamily:'Barlow, sans-serif', fontSize:16 },
-  item: { display:'flex', alignItems:'center', gap:14, width:'100%' },
-  itemTxt: { flex:1, minWidth:0, fontWeight:500, lineHeight:1.3 },
-  itemSub: { display:'block', fontSize:14, fontWeight:400, color:'var(--muted)' },
-  itemMonto: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:24, lineHeight:1.1, textAlign:'right', whiteSpace:'nowrap' },
-  antes: { display:'block', fontFamily:'Barlow, sans-serif', fontWeight:400, fontSize:14, color:'var(--muted)' },
-  pie: { display:'flex', justifyContent:'space-between', width:'100%', paddingLeft:70, fontSize:14, color:'var(--muted)' },
+  venta: { width:'100%', display:'flex', flexDirection:'column', gap:10, padding:'0 0 12px', background:'var(--surface)', border:'none', borderRadius:6, overflow:'hidden', color:'var(--text)', textAlign:'left', cursor:'pointer', fontFamily:'Barlow, sans-serif', fontSize:16 },
+  ventaCab: { display:'flex', alignItems:'center', gap:14, width:'100%', padding:'8px 14px', background:'var(--surface2)', fontSize:15, lineHeight:1.35 },
+  hora: { fontWeight:600, fontSize:18, marginRight:6, fontVariantNumeric:'tabular-nums' },
+  estado: { display:'block', color:'var(--aviso)', fontWeight:500 },
+  ventaTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:28, lineHeight:1.1, whiteSpace:'nowrap' },
+  item: { display:'flex', alignItems:'center', gap:14, width:'100%', padding:'0 14px' },
+  itemTxt: { flex:1, minWidth:0, overflowWrap:'anywhere', fontWeight:500, lineHeight:1.3 },
+  itemMonto: { fontWeight:500, fontSize:17, lineHeight:1.2, textAlign:'right', whiteSpace:'nowrap' },
+  antes: { display:'block', fontWeight:400, fontSize:14, color:'var(--muted)' },
   page: { display:'flex', flexDirection:'column', height:'100%', overflowY:'auto', position:'relative' },
   center: { display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', height:'100%', gap:16 },
   loadingText: { fontFamily:'Barlow Condensed, sans-serif', fontSize:22, color:'var(--muted)' },

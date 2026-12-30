@@ -301,8 +301,7 @@ const S = {
   franjaNum: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:42, lineHeight:1 },
   lista: { flex:'1 0 auto', padding:'16px 20px 24px' },
   // Cada venta en su propia tarjeta: arriba hora, medio de pago y total; abajo lo que llevó
-  ventas: { listStyle:'none', display:'flex', flexDirection:'column', gap:12, maxWidth:960 },
-  tituloLista: { fontWeight:600, fontSize:20, paddingBottom:10 },
+  ventas: { listStyle:'none', display:'flex', flexDirection:'column', gap:12 },
   venta: { width:'100%', display:'flex', flexDirection:'column', gap:10, padding:'0 0 12px', background:'var(--surface)', border:'none', borderRadius:6, overflow:'hidden', color:'var(--text)', textAlign:'left', cursor:'pointer', fontFamily:'Barlow, sans-serif', fontSize:16 },
   ventaCab: { display:'flex', alignItems:'center', gap:14, width:'100%', padding:'8px 14px', background:'var(--surface2)', fontSize:15, lineHeight:1.35 },
   hora: { fontWeight:600, fontSize:18, marginRight:6, fontVariantNumeric:'tabular-nums' },

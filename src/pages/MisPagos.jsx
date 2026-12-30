@@ -4,6 +4,7 @@
 // cuenta), pero todo va a hojas propias de la planilla (MIS PAGOS…, ver src/api/personal.js) y no toca nada del local.
 //   · "Me debe": productos 3D que le pasa (de ARTICULOS, a su costo, sin mover el stock del local) o gastos.
 //   · "Le debo": alquiler Martín García, prepaga Alemán u otros.
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { ListaHuesos, useActualizar, clasePagina } from '../tema/tema.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { getArticulosAdmin } from '../api/sheets.js'
@@ -143,8 +144,10 @@ export default function MisPagos({ usuario = 'Adrián' }) {
                 <td style={S.td}>{p.fechaIngreso}</td>
                 <td style={S.td}><span style={{ ...S.badge, color: md ? 'var(--info)' : 'var(--aviso)', borderColor: md ? 'var(--info)' : 'var(--aviso)' }}>{md ? 'Me debe' : p.tipo === TIPO_SALDO ? 'Saldo' : 'Le debo'}</span></td>
                 <td style={{ ...S.td, minWidth: 220 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{p.articuloId && <FotoArticulo id={p.articuloId} nombre={p.articuloNombre} tam={44} />}<div>
                   {p.articuloNombre ? `${p.articuloNombre}${p.cantidad > 1 ? ` × ${p.cantidad}` : ''}` : (p.etiqueta || 'Otros')}
                   <span style={S.sub}>{[p.articuloId, p.descripcion, p.correspondeA ? nombreMesGasto(p.correspondeA) : '', p.idPago].filter(Boolean).join(' · ')}</span>
+                  </div></div>
                 </td>
                 <td style={S.td}>{$(p.costoTotal)}</td>
                 <td style={S.td}>{p.montoPagado ? $(p.montoPagado) : '–'}{p.fechaPago && <span style={S.sub}>{p.fechaPago}</span>}</td>
@@ -181,7 +184,7 @@ export default function MisPagos({ usuario = 'Adrián' }) {
               <div style={S.listaArts}>
                 {art3d.map(a => (
                   <button key={a.id} style={{ ...S.art, ...(f.articulo?.id === a.id ? S.chipOn : {}) }} onClick={() => setForm({ ...f, articulo: a, costo: String(parseMonto(a.costoUnitario) || '') })}>
-                    <span style={{ flex: 1, textAlign: 'left' }}>{a.nombre}<span style={S.sub}>{a.id}</span></span><span>{$(parseMonto(a.costoUnitario))}</span>
+                    <FotoArticulo src={a.foto} id={a.id} tam={44} /><span style={{ flex: 1, textAlign: 'left' }}>{a.nombre}<span style={S.sub}>{a.id}</span></span><span>{$(parseMonto(a.costoUnitario))}</span>
                   </button>
                 ))}
                 {!art3d.length && <div style={S.sub}>Sin resultados.</div>}

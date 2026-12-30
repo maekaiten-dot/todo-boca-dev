@@ -5,10 +5,10 @@
 //  · Precios a revisar: artículos cuyo precio no acompaña el costo de la última compra (costo de
 //    reposición). Con inflación, vender al precio de hace meses puede ser vender casi sin margen.
 // Las cuentas están en src/lib/indicadores.js.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useMemo, useState } from 'react'
 import { LOCAL } from '../config/local.js'
 import { stockParado, preciosAReponer } from '../lib/indicadores.js'
-import { urlLiviana } from '../lib/comprimirImagen.js'
 
 const $ = n => `$${Math.round(n || 0).toLocaleString('es-AR')}`
 const pct = v => v == null ? '–' : `${(v * 100).toLocaleString('es-AR', { maximumFractionDigits: 0 })} %`
@@ -62,7 +62,7 @@ function Lista({ items, columnas }) {
             <tr key={x.id}>
               <td style={{ ...S.td, textAlign: 'left' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {x.foto ? <img src={urlLiviana(x.foto, 300)} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />}
+                  <FotoArticulo src={x.foto} id={x.id} tam={44} />
                   <div><div style={S.nombre}>{x.nombre}</div><div style={S.chico}>{x.id}</div></div>
                 </div>
               </td>
@@ -88,7 +88,7 @@ const S = {
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 640 },
   th: { fontFamily: BC, fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: 8, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', textAlign: 'right' },
   td: { fontFamily: B, fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top' },
-  foto: { width: 34, height: 34, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
+  foto: { width: 44, height: 44, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 170, fontWeight: 600 },
   chico: { fontSize:13, color: 'var(--muted)', fontWeight: 400 },
   btn: { marginTop: 8, fontFamily: BC, fontWeight: 700, fontSize: 15, background: 'none', color: 'var(--accent-text)', border: '1px solid var(--accent)', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', minHeight: 40 },

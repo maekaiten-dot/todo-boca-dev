@@ -1,6 +1,7 @@
 // src/components/CompraModal.jsx
 // Detalle de una compra a un proveedor (todos sus renglones) y pago de la compra entera o de una
 // parte: el monto se reparte entre los renglones según lo que le falta a cada uno.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useState } from 'react'
 import { parseMonto } from '../lib/montos.js'
 import { pagarCompra, repartirPagoCompra, actualizarComprobanteCompra } from '../api/sheets.js'
@@ -81,7 +82,7 @@ export default function CompraModal({ compra, empleado = '', onCerrar, onCambio,
             <tbody>
               {reparto.map(r => (
                 <tr key={r.rowNum} data-renglon-compra={r.idPago}>
-                  <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}>{r.tipo === 'GASTO' && <span style={S.gastoTag}>Gasto</span>}{r.articuloNombre || r.descripcion}<div style={S.chico}>{r.idPago}{r.tipo === 'GASTO' && r.proveedor ? ` · ${r.proveedor}` : ''}</div></td>
+                  <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal' }}><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{r.articuloId && <FotoArticulo id={r.articuloId} tam={44} />}<div>{r.tipo === 'GASTO' && <span style={S.gastoTag}>Gasto</span>}{r.articuloNombre || r.descripcion}<div style={S.chico}>{r.idPago}{r.tipo === 'GASTO' && r.proveedor ? ` · ${r.proveedor}` : ''}</div></div></div></td>
                   <td style={S.td}>{r.cantidad}</td>
                   <td style={S.td}>{fmt$(r.costoTotal)}</td>
                   <td style={{ ...S.td, color: compra.renglones.find(x => x.rowNum === r.rowNum)?.pagado ? 'var(--success)' : 'var(--text)' }}>{fmt$(compra.renglones.find(x => x.rowNum === r.rowNum)?.montoPagado)}</td>

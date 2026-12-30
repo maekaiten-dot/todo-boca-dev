@@ -1,6 +1,7 @@
 // src/components/HerramientasArticulo.jsx
 // Dentro de "Editar artículo" (solo Admin): unificar dos códigos que son el mismo producto, deshacer
 // una unificación, o separar un código en dos productos. Nada del historial se borra ni se reescribe.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useState } from 'react'
 import { unificarArticulo, deshacerUnificacion, idCanonico, coincideCodigoProv, generarIdArticulo, agregarArticulo, editarArticulo } from '../api/sheets.js'
 
@@ -101,7 +102,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
               <input style={S.input} autoFocus placeholder="Buscá el otro artículo (nombre o código)…" value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar el otro artículo" />
               {candidatos.map(a => (
                 <button key={a.id} style={S.opcion} onClick={() => elegirOtro(a)}>
-                  <b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}{a.disponibilidad?.toUpperCase() !== 'ACTIVO' ? ' · Inactivo' : ''}</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo id={a.id} tam={44} /><span><b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}{a.disponibilidad?.toUpperCase() !== 'ACTIVO' ? ' · Inactivo' : ''}</span></span></span>
                 </button>
               ))}
             </>
@@ -112,7 +113,7 @@ export default function HerramientasArticulo({ editando, form, articulos = [], s
               {[{ ...editando, nombre: form.nombre }, otro].map(a => (
                 <label key={a.id} style={{ ...S.opcion, ...(queda === a.id ? S.opcionActiva : {}) }}>
                   <input type="radio" name="queda" checked={queda === a.id} onChange={() => setQueda(a.id)} style={{ marginRight: 8 }} />
-                  <b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}</span>
+                  <span style={{ display: 'inline-flex', verticalAlign: 'middle', alignItems: 'center', gap: 10 }}><FotoArticulo id={a.id} tam={44} /><span><b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· stock {fmtStock(stockDe(a.id))}</span></span></span>
                 </label>
               ))}
               <div style={S.texto}>

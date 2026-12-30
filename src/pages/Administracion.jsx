@@ -1,6 +1,7 @@
 // src/pages/Administracion.jsx
 // Administración: cierre de mes (sueldos, alquiler con blue, regalías, servicios de Mamá),
 // horas y tarifas, y pagos pendientes. Entra con PIN propio; todo pasa por /api/admin.
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { useState, useEffect, useMemo } from 'react'
 import { getSesion, cerrarSesion, ingresar, pedirAdmin, ErrorSesion } from '../api/admin.js'
 import { calcularSueldo, parseFecha, ultimoDiaMes, nombreMes, REGLA_REGALIAS, calcularRegaliasResultado } from '../../api/_lib/cierre.js'
@@ -941,6 +942,7 @@ function MitadDeCuadra({ toast }) {
         {pend.length > 0 && <div style={S.fieldLabel}>Mercadería de pagos sin pagar</div>}
         {pend.map(p => (
           <div key={p.id} style={S.registro}>
+            <FotoArticulo nombre={p.articulo} tam={44} />
             <span style={{ flex: 1, minWidth: 0 }}>{p.cantidad} × {p.articulo}<br /><span style={S.sub}>{p.fecha} · a favor de Mitad de cuadra</span></span>
             <strong style={{ flexShrink: 0 }}>{fmt$(p.pendiente)}</strong>
           </div>

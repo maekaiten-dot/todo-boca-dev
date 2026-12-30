@@ -317,7 +317,7 @@ const S = {
   td: { fontFamily:'Barlow, sans-serif', fontSize:13, color:'var(--text)', padding:'7px 10px', borderBottom:'1px solid var(--border)', verticalAlign:'middle', whiteSpace:'nowrap' },
   tdArticulo: { maxWidth:200, whiteSpace:'normal' },
   articuloCell: { display:'flex', alignItems:'center', gap:8 },
-  fotoBox: { width:32, height:32, borderRadius:3, overflow:'hidden', flexShrink:0, background:'var(--surface2)', border:'1px solid transparent', position:'relative', display:'flex', alignItems:'center', justifyContent:'center' },
+  fotoBox: { width:44, height:44, borderRadius:6, overflow:'hidden', flexShrink:0, background:'var(--surface2)', border:'1px solid transparent', position:'relative', display:'flex', alignItems:'center', justifyContent:'center' },
   foto: { position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover' },
   fechaSep: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--muted)', padding:'14px 10px 6px', borderTop:'1px solid var(--border)', display:'flex', justifyContent:'space-between' },
   fechaSepTotal: { fontFamily:'Barlow Condensed, sans-serif', fontWeight:700, fontSize:13, color:'var(--accent-text)', float:'right' },

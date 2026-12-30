@@ -4,6 +4,7 @@
 // talle): las ventas de antes no tienen talle. Muestra lo vendido de cada talle, su parte del total
 // (la "curva" que conviene comprar), el ritmo por semana y para cuántos días alcanza el stock.
 // Con pocos días o pocas ventas el ritmo es poco firme: se avisa.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useMemo } from 'react'
 import { variantesPorPadre, talleDe } from '../lib/talles.js'
 
@@ -59,9 +60,10 @@ export default function RotacionTalles({ articulos, ventas, ingresos, stockMap, 
         return (
           <div key={m.padre} style={S.card}>
             <div style={S.cardHead}>
-              <div>
-                <div style={S.nombre}>{m.nombre}</div>
-                <div style={S.sub}>{m.padre} · {m.inicio != null ? `desde el ${fechaDe(m.inicio)} (${m.dias} días)` : 'sin ventas por talle todavía'} · {m.total} vendidas</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <FotoArticulo id={m.padre} />
+                <div><div style={S.nombre}>{m.nombre}</div>
+                <div style={S.sub}>{m.padre} · {m.inicio != null ? `desde el ${fechaDe(m.inicio)} (${m.dias} días)` : 'sin ventas por talle todavía'} · {m.total} vendidas</div></div>
               </div>
               {!m.firme && m.total > 0 && <span style={S.aviso}>Pocos datos todavía: el ritmo se vuelve firme con ~{DIAS_FIRME} días y ~{VENTAS_FIRME} ventas</span>}
             </div>

@@ -2,6 +2,7 @@
 // Solapa Promos (solo Admin): armar promos por cantidad, combinación o kit; pausarlas o terminarlas;
 // ver quién armó cada una y qué se cambió; y medir si funcionan (semanas con promo contra las
 // mismas semanas anteriores, comparado con cómo se movió el resto del local).
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { guardarPromo, cambiarEstadoPromo, getHistoricoVentas } from '../api/sheets.js'
 import { TIPOS_PROMO, PROMOS_FIJAS, promoVigente } from '../lib/promos.js'
@@ -81,7 +82,7 @@ function SelectorArticulos({ etiqueta, articulos, elegidos, onCambio }) {
           {nuevos.length > 1 && <button style={S.btnChico} onClick={() => agregar(nuevos.map(a => a.id))}>+ Agregar los {nuevos.length} que coinciden</button>}
           {coinciden.slice(0, 30).map(a => (
             <button key={a.id} style={{ ...S.resultado, ...(elegidos.includes(a.id) ? { opacity: 0.45 } : {}) }} onClick={() => agregar([a.id])} disabled={elegidos.includes(a.id)}>
-              <span>{a.nombre}</span><span style={S.mutedChico}>{a.id} · {$(parseMonto(a.precioUnitario))}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo src={a.foto} id={a.id} tam={44} />{a.nombre}</span><span style={{ ...S.mutedChico, alignSelf: 'center' }}>{a.id} · {$(parseMonto(a.precioUnitario))}</span>
             </button>
           ))}
           {coinciden.length > 30 && <div style={S.mutedChico}>…y {coinciden.length - 30} más: afiná la búsqueda o usá “Agregar los que coinciden”.</div>}
@@ -90,7 +91,7 @@ function SelectorArticulos({ etiqueta, articulos, elegidos, onCambio }) {
       {elegidos.length > 0 && (
         <div style={S.chips}>
           {elegidos.map(id => (
-            <span key={id} style={S.chip}>{porId[id]?.nombre || id} · {$(parseMonto(porId[id]?.precioUnitario))}
+            <span key={id} style={S.chip}><FotoArticulo src={porId[id]?.foto} id={id} tam={32} />{porId[id]?.nombre || id} · {$(parseMonto(porId[id]?.precioUnitario))}
               <button style={S.chipX} onClick={() => onCambio(elegidos.filter(x => x !== id))} aria-label={`Quitar ${porId[id]?.nombre || id}`}>✕</button></span>
           ))}
           <button style={S.btnLink} onClick={() => onCambio([])}>Quitar todos</button>

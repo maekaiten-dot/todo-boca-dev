@@ -136,6 +136,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
 
         {modo === 'cobro' ? (
           <>
+            {renglon.articuloId && <div style={{ marginBottom: 8 }}><FotoArticulo id={renglon.articuloId} /></div>}
             <div style={S.info}><b>{renglon.proveedor}</b> · {renglon.articuloNombre || renglon.descripcion} · total {fmt$(renglon.costoTotal)}{renglon.montoPagado > 0 ? ` · ya cobrado ${fmt$(renglon.montoPagado)}` : ''}</div>
             <div style={S.info}>Falta cobrar: <b style={{ color: 'var(--info)' }}>{fmt$(saldo)}</b></div>
             <label style={S.lbl}>Cuánto devolvió</label>
@@ -165,7 +166,7 @@ export default function CobrarModal({ modo = 'nuevo', renglon = null, articulos 
                     <div style={S.tandaTit}>Ya cargados{compra ? ` · ${compra}` : ''}</div>
                     {tanda.map(x => (
                       <div key={x.idPago} style={S.tandaFila}>
-                        <FotoArticulo src={x.art.foto} tam={36} />
+                        <FotoArticulo src={x.art.foto} tam={44} />
                         <span style={{ flex: 1, minWidth: 0 }}>{x.cant} × {x.art.nombre} <span style={{ color: 'var(--muted)' }}>· {x.art.id}</span></span>
                         <b>{fmt$(x.cant * x.precio)}</b>
                       </div>

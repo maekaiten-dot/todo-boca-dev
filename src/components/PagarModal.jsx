@@ -2,6 +2,7 @@
 // Registrar el pago (total o parcial) de un pago cargado sin pagar, sin tener que editarlo: suma lo pagado,
 // pone la fecha de pago y lo marca pagado si se completa. Queda en MODIFICADO POR y en el log.
 // (Las compras de mercadería se pagan desde CompraModal, que reparte el pago entre sus renglones.)
+import FotoArticulo from './FotoArticulo.jsx'
 import { useState } from 'react'
 import { parseMonto } from '../lib/montos.js'
 import { pagarCompra } from '../api/sheets.js'
@@ -36,7 +37,8 @@ export default function PagarModal({ pago, empleado = '', onCerrar, onCambio }) 
     <div style={S.overlay} onClick={() => !guardando && onCerrar()}>
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Registrar pago">
         <div style={S.header}>
-          <div>
+          {pago.articuloId && <FotoArticulo id={pago.articuloId} />}
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={S.titulo}>Registrar pago</div>
             <div style={S.sub}>{pago.articuloNombre || pago.descripcion}{pago.proveedor ? ` · ${pago.proveedor}` : ''} · {pago.idPago}</div>
           </div>

@@ -272,8 +272,22 @@ export async function registrarLog({ accion, detalle, idReferencia = '', emplead
 // como del que queda. No se reescribe nada del historial: deshacerlo es borrar M y N.
 let _alias = {}            // { idViejo: { a: idQueQueda, ms, stockInicial } }
 let _aliasPromesa = null
+// Fotos de los artículos ya leídos, por código y por nombre (para mostrarlas en cualquier lista)
+let _fotos = {}, _fotosPorNombre = {}
+const claveNombre = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ')
+function recordarFotos(rows, h) {
+  const i = h.findIndex(x => /FOTO|IMAGEN|IMAGE|IMG|URL/.test(x)), iFoto = i >= 0 ? i : 5
+  _fotos = {}; _fotosPorNombre = {}
+  for (const r of rows.slice(1)) if (r[0] && r[iFoto]) { _fotos[String(r[0]).trim()] = r[iFoto]; _fotosPorNombre[claveNombre(r[1])] ||= r[iFoto] }
+}
+// Un talle sin foto propia usa la del modelo; un código unificado, la del que quedó
+export const fotoDe = (id, nombre = '') => {
+  const c = String(id || '').trim(), can = c && idCanonico(c)
+  return (c && (_fotos[c] || _fotos[can] || _fotos[padreDe(can)])) || (nombre && _fotosPorNombre[claveNombre(nombre)]) || ''
+}
 function armarAlias(rows) {
   const h = (rows[0] || []).map(x => String(x || '').toUpperCase().trim())
+  recordarFotos(rows, h)
   const iEn = h.indexOf('UNIFICADO EN') >= 0 ? h.indexOf('UNIFICADO EN') : 12
   const iEl = h.indexOf('UNIFICADO EL') >= 0 ? h.indexOf('UNIFICADO EL') : 13
   const out = {}

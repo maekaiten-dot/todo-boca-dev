@@ -1,7 +1,7 @@
 // src/pages/Rentabilidad.jsx
 // Margen real y GMROI por artículo o por grupo (solo Admin).
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { Esqueleto, clasePagina } from '../tema/tema.jsx'
-import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, coincideCodigoProv, getPagos, getReportes } from '../api/sheets.js'
 import { LOCAL } from '../config/local.js'
@@ -136,7 +136,7 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
         {(conEstimado > 0 || sinCosto.length > 0) && (
           <div style={S.aviso}>
             {conEstimado > 0 && <div>⚠ {conEstimado === 1 ? '1 artículo tiene' : `${conEstimado} artículos tienen`} ventas sin costo guardado: se usó su costo actual.</div>}
-            {sinCosto.length > 0 && <div>⚠ {sinCosto.length === 1 ? '1 artículo no tiene' : `${sinCosto.length} artículos no tienen`} costo cargado y sus ventas no entran en el margen: {sinCosto.slice(0, 8).map(x => x.nombre).join(' · ')}{sinCosto.length > 8 ? ` y ${sinCosto.length - 8} más` : ''}.</div>}
+            {sinCosto.length > 0 && <div>⚠ {sinCosto.length === 1 ? '1 artículo no tiene' : `${sinCosto.length} artículos no tienen`} costo cargado y sus ventas no entran en el margen:<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', marginTop: 8 }}>{sinCosto.slice(0, 8).map(x => <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><FotoArticulo src={x.foto} id={x.id} tam={40} />{x.nombre}</span>)}{sinCosto.length > 8 ? `y ${sinCosto.length - 8} más` : ''}</div></div>}
           </div>
         )}
 
@@ -147,7 +147,8 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
 
         {revisar.length > 0 && (
           <div style={S.revisar}>
-            <b>Stock que rinde poco (GMROI menor a 1):</b> {$(revisar.reduce((s, x) => s + x.invActual, 0))} a costo en {revisar.length} artículos. Los de más plata parada: {revisar.slice(0, 5).map(x => `${x.nombre} (${$(x.invActual)})`).join(' · ')}.
+            <b>Stock que rinde poco (GMROI menor a 1):</b> {$(revisar.reduce((s, x) => s + x.invActual, 0))} a costo en {revisar.length} artículos. Los de más plata parada:
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginTop: 8 }}>{revisar.slice(0, 5).map(x => <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><FotoArticulo src={x.foto} id={x.id} tam={40} />{x.nombre} ({$(x.invActual)})</span>)}</div>
           </div>
         )}
 
@@ -171,7 +172,7 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
                   <tr key={x.id} style={x.esGrupo ? { cursor: 'pointer' } : undefined} onClick={x.esGrupo ? () => setAbierto(a => a === x.id ? null : x.id) : undefined}>
                     <td style={{ ...S.td, textAlign: 'left' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {!x.esGrupo && (x.foto ? <img src={urlLiviana(x.foto, 300)} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />)}
+                        {!x.esGrupo && <FotoArticulo src={x.foto} id={x.id} tam={44} />}
                         <div>
                           <div style={S.nombre}>{x.esGrupo ? `${abierto === x.id ? '▾' : '▸'} ${x.nombre}` : x.nombre}</div>
                           <div style={S.codigo}>{x.esGrupo ? `${x.cantidad} artículos` : x.id}{x.costoEstimado > 0 ? ' · costo estimado' : ''}{x.vendidasSinCosto > 0 ? ' · sin costo ⚠' : ''}</div>
@@ -194,7 +195,7 @@ export default function Rentabilidad({ articulos = [], stockMap = {} }) {
                     const ch = clasificarGmroi(h.gmroi)
                     return (
                       <tr key={x.id + h.id} style={{ background: 'var(--surface2)' }}>
-                        <td style={{ ...S.td, textAlign: 'left', paddingLeft: 24 }}><div style={S.nombre}>{h.nombre}</div><div style={S.codigo}>{h.id}</div></td>
+                        <td style={{ ...S.td, textAlign: 'left', paddingLeft: 24 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><FotoArticulo src={h.foto} id={h.id} tam={44} /><div><div style={S.nombre}>{h.nombre}</div><div style={S.codigo}>{h.id}</div></div></div></td>
                         <td style={S.td}>{num(h.unidades, 0)}</td><td style={S.td}>{$(h.venta)}</td><td style={S.td}>{$(h.costo)}</td><td style={S.td}>{$(h.cobro)}</td>
                         <td style={S.td}>{$(h.margen)}</td><td style={{ ...S.td, color: colorPct(h.margenPct) }}>{pct(h.margenPct)}</td>
                         <td style={S.td}>{h.margenUnit != null ? $(h.margenUnit) : '–'}</td>{!delMes && <><td style={S.td}>{$(h.invActual)}</td><td style={S.td}>{num(h.diasInventario, 0)}</td>
@@ -246,7 +247,7 @@ const S = {
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 980 },
   th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
-  foto: { width: 34, height: 34, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
+  foto: { width: 44, height: 44, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 170, fontWeight: 600 },
   codigo: { fontSize:13, color: 'var(--muted)' },
 }

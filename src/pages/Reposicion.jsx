@@ -1,8 +1,8 @@
 // src/pages/Reposicion.jsx
 // Lista de reposición (solo Admin): qué pedir para que alcance hasta la próxima revisión más lo que
 // tarda en llegar el pedido. Cada X días (CONFIG) la app avisa a los admin que toca revisarla.
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { Esqueleto, clasePagina } from '../tema/tema.jsx'
-import { urlLiviana } from '../lib/comprimirImagen.js'
 import { aModelo } from '../lib/talles.js'
 import { useEffect, useMemo, useState } from 'react'
 import { getHistoricoVentas, getIngresos, getConfig, setConfig } from '../api/sheets.js'
@@ -113,7 +113,7 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
       {negativos.length > 0 && (
         <div style={S.aviso}>
           <b>⚠ Contar antes de pedir ({negativos.length}):</b> figuran con stock negativo, o sea que se vendió más de lo contado e ingresado. Seguro falta cargar un ingreso o hay un error de conteo: la cantidad a pedir puede ser menor.
-          <div style={{ marginTop: 6 }}>{negativos.slice(0, 15).map(i => `${i.nombre} (${i.stock})`).join(' · ')}{negativos.length > 15 ? ` · y ${negativos.length - 15} más (marcados con ⚠ en la lista)` : ''}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginTop: 8 }}>{negativos.slice(0, 15).map(i => <span key={i.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><FotoArticulo src={i.foto} id={i.id} tam={40} />{i.nombre} ({i.stock})</span>)}{negativos.length > 15 ? ` · y ${negativos.length - 15} más (marcados con ⚠ en la lista)` : ''}</div>
         </div>
       )}
 
@@ -136,7 +136,7 @@ export default function Reposicion({ articulos = [], stockMap = {}, perfilNombre
                   <tr key={i.id}>
                     <td style={{ ...S.td, textAlign: 'left' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {i.foto ? <img src={urlLiviana(i.foto, 300)} alt="" style={S.foto} loading="lazy" /> : <div style={S.foto} />}
+                        <FotoArticulo src={i.foto} id={i.id} tam={44} />
                         <div><div style={S.nombre}>{i.nombre}</div><div style={S.codigo}>{i.id}{i.ultimoIngreso != null ? ` · último ingreso ${fechaDeDia(i.ultimoIngreso)}` : ''}</div></div>
                       </div>
                     </td>
@@ -186,7 +186,7 @@ const S = {
   tabla: { width: '100%', borderCollapse: 'collapse', minWidth: 640 },
   th: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize:13, color: 'var(--muted)', padding: '6px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' },
   td: { fontFamily: 'Barlow, sans-serif', fontSize: 14, color: 'var(--text)', padding: '6px 8px', borderBottom: '1px solid var(--border)', textAlign: 'right', whiteSpace: 'nowrap' },
-  foto: { width: 36, height: 36, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
+  foto: { width: 44, height: 44, objectFit: 'cover', borderRadius: 6, background: 'var(--surface2)', flexShrink: 0 },
   nombre: { whiteSpace: 'normal', minWidth: 160, fontWeight: 600 },
   codigo: { fontSize:13, color: 'var(--muted)' },
 }

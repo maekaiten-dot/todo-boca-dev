@@ -2,6 +2,7 @@
 // Editar una venta ya cerrada (solo Admin): artículos (agregar, quitar, cambiar), cantidades, precios,
 // totales, medio de pago (uno o dos), posnet, notas y vendedor, o anularla entera. Siempre con motivo:
 // queda constancia de quién, por qué y qué cambió. Es el único lugar para corregir una venta cerrada.
+import FotoArticulo from './FotoArticulo.jsx'
 import { LOCAL } from '../config/local.js'
 import { variantesPorPadre } from '../lib/talles.js'
 import { useState, useMemo, useEffect, useRef } from 'react'
@@ -41,7 +42,7 @@ function BuscarArticulo({ articulos, onElegir, placeholder, autoFocus }) {
         <div style={S.lista}>
           {res.map(a => (
             <button key={a.id} style={S.opcion} onClick={() => { onElegir(a); setQ('') }}>
-              <b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· {fmt$(num(a.precioUnitario))}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo src={a.foto} id={a.id} tam={44} /><span><b>{a.id}</b> · {a.nombre} <span style={{ color: 'var(--muted)' }}>· {fmt$(num(a.precioUnitario))}</span></span></span>
             </button>
           ))}
           {!res.length && <div style={S.masRes}>No hay artículos con "{q.trim()}".</div>}
@@ -160,7 +161,8 @@ export default function EditarVentaModal({ venta, articulos: articulosTodos = []
           {lineas.map((l, k) => (
             <div key={l.idDetalle || `n${k}`} style={{ ...S.linea, ...(l.quitar ? { opacity: 0.45 } : {}), ...(l.nueva ? { borderColor: 'var(--success)' } : {}) }} data-linea={l.articulo}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-                <div style={{ minWidth: 0 }}>
+                <FotoArticulo src={l.foto} id={l.articulo} tam={48} />
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ ...S.nombre, ...(l.quitar ? { textDecoration: 'line-through' } : {}) }}>{l.nombre}</div>
                   <div style={S.chico}>{l.articulo}{l.nueva ? ' · Nuevo' : ''}{l.quitar ? ' · Se quita' : ''}</div>
                 </div>

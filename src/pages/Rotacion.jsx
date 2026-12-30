@@ -1,6 +1,8 @@
 // src/pages/Rotacion.jsx
 // Rotación de artículos: más vendidos en 30/60/90/365 días, ritmo semanal y
 // reposición sugerida según el stock calculado. Solo para Admin (lo controla App.jsx).
+import FotoArticulo from '../components/FotoArticulo.jsx'
+import { fotoDe } from '../api/sheets.js'
 import { Esqueleto, usePrimeraCarga, clasePagina } from '../tema/tema.jsx'
 import { aModelo, textoStockTalles } from '../lib/talles.js'
 import RotacionTalles from '../components/RotacionTalles.jsx'
@@ -340,6 +342,8 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
   }, [lista, articulos, stockVista, metrica, top, llegadaNuevos, hoy, porGrupo, agr])
 
   // Días con stock de cada artículo (para el ritmo); por grupo, un día cuenta si algún modelo tenía
+  // Un grupo muestra la foto de su primer modelo que tenga
+  const fotoGrupo = a => { const ms = agr.grupos[a.id]?.modelos; return ms ? ms.find(id => fotoDe(id)) || ms[0] : a.id }
   const [dispRaw, setDisp] = useState({})
   useEffect(() => {
     if (!articulosTodos.length || !Object.keys(stockMapTodos).length) return
@@ -481,6 +485,7 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
                 return (
                   <div key={a.id} style={S.barRow}>
                     <span style={S.rank}>{i + 1}</span>
+                    <FotoArticulo id={fotoGrupo(a)} tam={40} />
                     <div style={{ minWidth: 0 }}>
                       <div style={S.barName} title={a.esGrupo ? `Grupo · ${a.nModelos} modelos` : `${a.id} · ${a.nombre}`}>{a.esGrupo && '🔗 '}{a.nombre}{a.esGrupo && <span style={S.nMod}> · {a.nModelos} mod.</span>}</div>
                       <div style={S.barLine}>
@@ -514,6 +519,7 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
               {ranking.map((a, i) => (
                 <div key={a.id} style={S.barRow}>
                   <span style={S.rank}>{i + 1}</span>
+                  <FotoArticulo id={fotoGrupo(a)} tam={40} />
                   <div style={{ minWidth: 0 }}>
                     <div style={S.barName} title={a.nModelos > 1 ? `Grupo · ${a.nModelos} modelos` : `${a.id} · ${a.nombre}`}>{a.nModelos > 1 && '🔗 '}{a.nombre}{a.nModelos > 1 && <span style={S.nMod}> · {a.nModelos} mod.</span>}</div>
                     <div style={S.barLine}>
@@ -629,11 +635,14 @@ export default function Rotacion({ articulos: articulosTodos = [], stockMap: sto
 function NombreFila({ r, abierto, modelo, extra, expandible }) {
   return (
     <td style={{ ...S.td, ...S.tdNombre, ...(modelo ? S.tdModelo : {}) }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       {(r.esGrupo || expandible) && <span style={S.flecha}>{abierto ? '▾' : '▸'}</span>}
-      {modelo && <span style={{ color: 'var(--muted)' }}>└ </span>}
+      <FotoArticulo id={r.esGrupo ? (r.modelos || []).map(m => m.id).find(id => fotoDe(id)) : r.id} tam={44} />
+      <div style={{ minWidth: 0 }}>
       {r.esGrupo && '🔗 '}{r.nombre}
       <div style={S.codigo}>{r.esGrupo ? `${r.nModelos} ${r.nModelos === 1 ? 'modelo' : 'modelos'}` : r.id}{extra}</div>
       {r.tallesTxt && <div style={{ ...S.codigo, color: 'var(--accent-text)' }}>👕 {r.tallesTxt}</div>}
+      </div></div>
     </td>
   )
 }
@@ -752,7 +761,7 @@ const S = {
   chartCard: { margin: '0 20px 16px', background: 'var(--surface)', borderRadius: 6, border:'1px solid transparent', padding: 16, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   chartTitle: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 16, color: 'var(--muted)', marginBottom: 8 },
   vacio: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--muted)' },
-  barRow: { display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr)', gap: 8, alignItems: 'center', padding: '3px 0' },
+  barRow: { display: 'grid', gridTemplateColumns: '22px 40px minmax(0, 1fr)', gap: 8, alignItems: 'center', padding: '3px 0' },
   rank: { fontFamily: 'Barlow Condensed, sans-serif', fontWeight: 700, fontSize: 13, color: 'var(--muted)', textAlign: 'right' },
   barName: { fontFamily: 'Barlow, sans-serif', fontSize: 13, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   barLine: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 },

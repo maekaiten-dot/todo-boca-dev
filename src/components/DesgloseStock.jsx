@@ -1,6 +1,7 @@
 // src/components/DesgloseStock.jsx
 // "¿De dónde sale este número?": el stock de un artículo paso a paso, desde el último conteo.
 // Las ventas se agrupan por día; ingresos, bajas y devoluciones van cada uno en su renglón.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useState, useEffect } from 'react'
 import { desgloseStock } from '../api/sheets.js'
 
@@ -31,7 +32,8 @@ export default function DesgloseStock({ art, onCerrar }) {
     <div style={S.overlay} onClick={onCerrar}>
       <div style={S.modal} onClick={e => e.stopPropagation()} role="dialog" aria-label="Desglose del stock">
         <div style={S.header}>
-          <div>
+          <FotoArticulo src={art.foto} id={art.id} />
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={S.titulo}>¿De dónde sale el stock?</div>
             <div style={S.sub}>{art.nombre} · {art.id}</div>
           </div>

@@ -3,6 +3,7 @@
 // 1) Foto o PDF → 2) la app lee el texto (sin IA) y arma los renglones → 3) se revisa: artículo de cada
 // renglón (con memoria por proveedor), cantidades, costos; los que no existen se crean con la ventana de
 // artículo nuevo → 4) se elige pagado / pendiente / pago parcial y se cargan todos los pagos juntos.
+import FotoArticulo from './FotoArticulo.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useRef, useMemo } from 'react'
 import { parseMonto as parseArs } from '../lib/montos.js'
@@ -295,7 +296,7 @@ export default function EscanearFactura({ articulos = [], proveedores = [], empl
                         <input style={S.input} autoFocus placeholder="Buscar artículo por nombre o código…" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
                         {opcionesBusqueda.map(({ art: a, score }) => (
                           <button key={a.id} style={S.opcion} onClick={() => elegirArticulo(i, a.id)}>
-                            <span><b>{a.nombre}</b> <span style={S.codigo}>{a.id}</span></span>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo src={a.foto} id={a.id} tam={44} /><span><b>{a.nombre}</b> <span style={S.codigo}>{a.id}</span></span></span>
                             <span style={S.codigo}>{score != null ? `${Math.round(score * 100)}% parecido · ` : ''}costo {fmt$(parseArs(a.costoUnitario))}</span>
                           </button>
                         ))}

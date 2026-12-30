@@ -720,7 +720,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     <td style={{...S.td, ...S.tdId}}>{c.compra || <span style={{color:'var(--muted)'}}>sin número</span>}{c.comprobante && <div style={{fontSize:13, color:'var(--muted)'}}>Nº {c.comprobante}</div>}</td>
                     <td style={S.td}>{c.proveedor || '—'}</td>
                     <td style={S.td}>{c.fechaIngreso || '—'}</td>
-                    <td style={{...S.td, ...S.tdNombre}}>{textoRenglones(c)} · <span style={{color:'var(--muted)'}}>{c.renglones.slice(0, 3).map(r => r.articuloNombre || r.descripcion).join(', ')}{c.renglones.length > 3 ? '…' : ''}</span></td>
+                    <td style={{...S.td, ...S.tdNombre}}><div style={{display:'flex', alignItems:'center', gap:6}}>{c.renglones.filter(r => r.articuloId).slice(0, 3).map((r, k) => <FotoArticulo key={k} id={r.articuloId} nombre={r.articuloNombre} tam={44} />)}<span style={{marginLeft:4}}>{textoRenglones(c)} · <span style={{color:'var(--muted)'}}>{c.renglones.slice(0, 3).map(r => r.articuloNombre || r.descripcion).join(', ')}{c.renglones.length > 3 ? '…' : ''}</span></span></div></td>
                     <td style={S.td}>${Math.round(c.total).toLocaleString('es-AR')}</td>
                     <td style={{...S.td, color:'var(--success)'}}>${Math.round(c.pagado).toLocaleString('es-AR')}</td>
                     <td style={{...S.td, fontWeight:700, color: c.saldo > 0 ? 'var(--aviso)' : 'var(--muted)'}}>{c.saldo > 0 ? `$${Math.round(c.saldo).toLocaleString('es-AR')}` : '✓'}</td>
@@ -783,7 +783,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
                     </td>
                     <td style={{...S.td, ...S.tdNombre}}>
                       <div style={{display:'flex', alignItems:'center', gap:8}}>
-                        {art?.foto && <img src={urlLiviana(art.foto, 300)} alt="" style={S.miniThumb} onError={e => e.currentTarget.style.display='none'} />}
+                        {p.articuloId && <FotoArticulo src={art?.foto} id={p.articuloId} nombre={p.articuloNombre} tam={44} />}
                         <span>{p.articuloNombre || p.descripcion}{p.ediciones && <span style={{ marginLeft: 6, fontSize:13, color: 'var(--accent-text)', cursor: 'help' }} title={p.ediciones.split(' | ').join('\n')} aria-label={`Corregido: ${p.ediciones}`}>✎{p.ediciones.split(' | ').length}</span>}{p.tipo === 'GASTO' && p.etiqueta && <span style={{ display: 'block', fontSize:13, color: 'var(--muted)' }}>{p.etiqueta}{p.correspondeA ? ` · ${nombreMesGasto(p.correspondeA)}` : ''}</span>}</span>
                       </div>
                     </td>
@@ -1243,6 +1243,7 @@ export default function Pagos({ empleado = '', empleadoFijo = null, usuarios = [
         <div style={S.overlay} onClick={() => !anulando && setConfirmAnular(null)}>
           <div style={S.confirmBox} onClick={e => e.stopPropagation()}>
             <div style={S.confirmTitle}>¿Anular pago?</div>
+            {confirmAnular.articuloId && <div style={{display:'flex', justifyContent:'center', margin:'8px 0'}}><FotoArticulo id={confirmAnular.articuloId} tam={72} /></div>}
             <div style={S.confirmSub}>
               <strong style={{color:'var(--accent-text)'}}>{confirmAnular.idPago}</strong><br/>
               {confirmAnular.articuloNombre || confirmAnular.descripcion}

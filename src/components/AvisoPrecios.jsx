@@ -7,6 +7,7 @@
 // A los Admin también les avisa los pagos que cargó el otro Admin (pagos).
 // Con "personas" (la tablet de la Esquina) hay un botón por empleada: cada una toca su nombre y el
 // aviso le sigue apareciendo a la que todavía no lo leyó.
+import FotoArticulo from './FotoArticulo.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 const fmt$ = n => '$' + Math.round(n).toLocaleString('es-AR')
 
@@ -97,7 +98,7 @@ export default function AvisoPrecios({ cambios, onEntendido, onVerTutoriales, pe
           )} />
           <Seccion titulo="💳 Pagos cargados por el otro admin" color="#a78bfa" items={cambios.pagos} render={p => (
             <div key={p.clave} style={{ ...S.fila, opacity: p.anulado ? 0.7 : 1 }}>
-              <div style={{ ...S.foto, fontSize: 26 }}>{p.tipo === 'GASTO' ? '🧾' : '📦'}</div>
+              {p.tipo === 'GASTO' ? <div style={{ ...S.foto, fontSize: 26 }}>🧾</div> : <FotoArticulo nombre={p.titulo} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={S.nombre}>{p.titulo}</div>
                 <div style={{ ...S.codigo, fontSize: 13, color: 'var(--text)' }}>{[p.tipo === 'GASTO' ? (p.etiqueta || 'Gasto') : p.tipo === 'A COBRAR' ? 'A cobrar (nos debe)' : 'Mercadería', p.detalle, p.correspondeA ? `corresponde a ${nombreMes(p.correspondeA)}` : ''].filter(Boolean).join(' · ')}</div>

@@ -2,6 +2,7 @@
 // Rotación → "Tipos y precios": cada artículo activo en Popular / Estándar / Premium (por precio) y
 // rotación alta / media / baja dentro de su tipo. Matriz 3×3 con la ganancia por semana de cada
 // casillero y la acción de precio sugerida; tocando un casillero se ven sus artículos.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { clasificarArticulos, TIPOS, NIVELES, NOMBRE_TIPO, NOMBRE_NIVEL, ACCION, SEMANAS_VENTANA } from '../lib/tiposProducto.js'
 import { metodosDe, getDiasConStock } from '../api/sheets.js'
@@ -187,7 +188,7 @@ export default function TiposPrecio({ articulos, ventas, ingresos, historico = [
   function filaArticulo(f, modelo) {
     return (
               <tr key={f.id} style={modelo ? { background: 'color-mix(in srgb, var(--info) 3%, transparent)' } : undefined}>
-                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 180, ...(modelo ? { paddingLeft: 26 } : {}) }}>{modelo && <span style={{ color: 'var(--muted)' }}>└ </span>}{f.nombre}<div style={S.cod}>{f.id}{f.grupo && !modelo ? ` · ${f.grupo}` : ''}</div></td>
+                <td style={{ ...S.td, textAlign: 'left', whiteSpace: 'normal', minWidth: 180, ...(modelo ? { paddingLeft: 26 } : {}) }}><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo id={f.id} tam={44} /><div>{f.nombre}<div style={S.cod}>{f.id}{f.grupo && !modelo ? ` · ${f.grupo}` : ''}</div></div></div></td>
                 <td style={{ ...S.td, color: COLOR[f.tipo] }}>{NOMBRE_TIPO[f.tipo]}{f.manual && <span title={`Forzado a mano (por precio sería ${NOMBRE_TIPO[f.tipoAuto] || '–'})`}> ✋</span>}<div style={S.cod}>{NOMBRE_NIVEL[f.nivel]}</div>
                   {f.cambioPrecio && <div style={{ ...S.cod, color: 'var(--info)', whiteSpace: 'normal', maxWidth: 190 }} title={`La rotación cuenta solo lo vendido al precio actual. "Antes" = hasta 8 semanas antes del cambio, sin las primeras 4 semanas del producto${f.cambioPrecio.sinStockAlgunosDias ? '; sin contar los días sin stock' : ''}.`}>
                     {$(f.cambioPrecio.precioAntes)} → {$(f.precio)} hace {f.cambioPrecio.dias} d · {f.cambioPrecio.comparable

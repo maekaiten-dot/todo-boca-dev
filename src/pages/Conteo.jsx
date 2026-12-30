@@ -2,6 +2,7 @@
 // Conteo de stock (todos los usuarios): lista del día, conteo completo de lo que nunca se contó,
 // contar cualquier artículo y registrar bajas. Los Admin además ven las diferencias.
 // El conteo es "a ciegas": la app no muestra cuánto espera. Si no coincide, pide contar de nuevo.
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { ListaHuesos, clasePagina } from '../tema/tema.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useState, useEffect, useMemo } from 'react'
@@ -468,6 +469,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                     <div style={S.lista}>
                       {lista.map(av => (
                         <div key={av.id} style={{ ...S.difRow, alignItems: 'flex-start', ...(av.estado === 'RESUELTO' ? { opacity: 0.55 } : {}) }}>
+                          <FotoArticulo id={av.articuloId} nombre={av.nombre} tam={72} />
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={S.itemNombre}>{av.estado === 'RESUELTO' && <span style={S.badgeResuelto}>Resuelto</span>}{av.nombre} <Precio valor={precioDe[av.articuloId]} /> <span style={{ ...S.itemMeta, display: 'inline' }}>· {av.articuloId}</span></div>
                             <div style={{ ...S.itemMeta, color:'var(--accent-text)', fontWeight: 600 }}>{av.tipo}</div>
@@ -538,6 +540,7 @@ export default function Conteo({ articulos: articulosTodos = [], usuarios = [], 
                   <div style={S.lista}>
                     {difs.map(m => (
                       <div key={m.id} style={{ ...S.difRow, ...(m.anulado ? { opacity: 0.45 } : {}) }}>
+                        <FotoArticulo id={m.articuloId} nombre={m.nombre} tam={56} />
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>Anulado</span>}{m.nombre} <Precio valor={precioDe[m.articuloId]} /></div>
                           <div style={S.itemMeta}>

@@ -2,6 +2,7 @@
 // Pagos resumidos por mes: cuánto se compró de mercadería para vender (por fecha de ingreso), cuánto
 // se les pagó a los proveedores (por fecha de pago), cuánto de lo comprado falta pagar, y los otros
 // gastos. Tocando un mes se ve el detalle por proveedor y los artículos más comprados.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useState, useMemo } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
@@ -100,7 +101,7 @@ export default function PagosPorMes({ pagos }) {
                       </div>
                       {arts.length > 0 && <div>
                         <div style={S.detTitulo}>Lo que más se compró</div>
-                        {arts.map(a => <div key={a.nombre} style={S.detFila}><span>{a.nombre}</span><span>{a.unidades.toLocaleString('es-AR')} u. · {fmt$(a.total)}</span></div>)}
+                        {arts.map(a => <div key={a.nombre} style={{ ...S.detFila, alignItems: 'center' }}><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><FotoArticulo nombre={a.nombre} tam={40} />{a.nombre}</span><span>{a.unidades.toLocaleString('es-AR')} u. · {fmt$(a.total)}</span></div>)}
                       </div>}
                     </div>
                   </td></tr>

@@ -2,6 +2,7 @@
 // Conteo y stock → "Historial de bajas" (SOLO Admin, no Supervisor): todas las bajas registradas en
 // MOVIMIENTOS STOCK, con filtros por período, motivo y artículo, y totales por motivo y por mes.
 // Los traspasos a Mitad de cuadra se muestran aparte: no son pérdida, se cobran en Pagos → A cobrar.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useMemo, useState } from 'react'
 
 const fmt$ = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('es-AR')
@@ -106,7 +107,7 @@ export default function HistorialBajas({ movimientos = [], precioDe = {}, costoD
 
       {porArticulo.length > 0 && (<>
         <div style={S.subt}>Artículos con más pérdidas</div>
-        <div style={S.lista}>{porArticulo.map(x => <div key={x.id} style={S.artRow}><div style={{ minWidth: 0, flex: 1 }}><div style={S.itemNombre}>{x.nombre}</div><div style={S.chico}>{x.id}</div></div><div style={{ textAlign: 'right' }}><b style={{ color: 'var(--mal)' }}>{fmt$(x.v)}</b><div style={S.chico}>{x.u} u.</div></div></div>)}</div>
+        <div style={S.lista}>{porArticulo.map(x => <div key={x.id} style={S.artRow}><FotoArticulo id={x.id} nombre={x.nombre} /><div style={{ minWidth: 0, flex: 1 }}><div style={S.itemNombre}>{x.nombre}</div><div style={S.chico}>{x.id}</div></div><div style={{ textAlign: 'right' }}><b style={{ color: 'var(--mal)' }}>{fmt$(x.v)}</b><div style={S.chico}>{x.u} u.</div></div></div>)}</div>
       </>)}
 
       <div style={S.subt}>Detalle ({filtradas.length})</div>
@@ -114,6 +115,7 @@ export default function HistorialBajas({ movimientos = [], precioDe = {}, costoD
         <div style={S.lista}>
           {vis.map(m => (
             <div key={m.id} style={{ ...S.difRow, ...(m.anulado ? { opacity: 0.45 } : {}) }}>
+              <FotoArticulo id={m.articuloId} nombre={m.nombre} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={S.itemNombre}>{m.anulado && <span style={S.badgeAnulado}>Anulado</span>}{m.nombre}{precioDe[m.articuloId] > 0 && <span style={S.precio}>{fmt$(precioDe[m.articuloId])}</span>}</div>
                 <div style={S.chico}>{m.fecha} {String(m.hora || '').slice(0, 5)} · {m.empleado || '—'} · {m.motivo || 'Sin motivo'}{m.notas && !esTraspaso(m) ? ` (${m.notas})` : ''} · {m.articuloId}</div>

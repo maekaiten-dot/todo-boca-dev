@@ -2,6 +2,7 @@
 // Al tocar un artículo en Arts.: todo lo que se ve en "Editar artículo", pero solo para mirar.
 // Las empleadas ven foto, precio, stock, tipo, grupo e info; costo, margen, códigos de proveedor y el
 // desglose del stock son solo para Admin. Desde acá un Admin puede pasar a Editar.
+import FotoArticulo from './FotoArticulo.jsx'
 import { urlLiviana } from '../lib/comprimirImagen.js'
 import { useEffect, useMemo, useState } from 'react'
 import { parseMonto as numArs } from '../lib/montos.js'
@@ -105,6 +106,7 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
                     <div style={S.ayuda}>Se suma en Rotación con {otrosDelGrupo.length} {otrosDelGrupo.length === 1 ? 'modelo más' : 'modelos más'}:</div>
                     {(verTodoGrupo ? otrosDelGrupo : otrosDelGrupo.slice(0, MAX_GRUPO)).map(a => (
                       <div key={a.id} style={S.fila}>
+                        <FotoArticulo src={a.foto} id={a.id} tam={44} />
                         <span style={S.filaId}>{a.id}</span>
                         <span style={{ flex: 1, minWidth: 0 }}>{a.nombre}</span>
                         <span style={{ ...S.filaStock, color: colorStock(stockMap[a.id]) }}>{stockMap[a.id] ?? '—'}</span>
@@ -120,7 +122,7 @@ export default function DetalleArticulo({ art, articulos = [], stockMap = {}, st
 
           {unificados.length > 0 && (
             <Seccion titulo="Códigos viejos unificados en este">
-              {unificados.map(a => <div key={a.id} style={S.fila}><span style={S.filaId}>{a.id}</span><span style={{ flex: 1 }}>{a.nombre}</span></div>)}
+              {unificados.map(a => <div key={a.id} style={S.fila}><FotoArticulo src={a.foto} id={a.id} tam={44} /><span style={S.filaId}>{a.id}</span><span style={{ flex: 1 }}>{a.nombre}</span></div>)}
               <div style={S.ayuda}>Escanear o escribir cualquiera de estos códigos encuentra este artículo.</div>
             </Seccion>
           )}

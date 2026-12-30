@@ -1,4 +1,5 @@
 // src/pages/Estadisticas.jsx
+import FotoArticulo from '../components/FotoArticulo.jsx'
 import { Esqueleto, usePrimeraCarga, clasePagina } from '../tema/tema.jsx'
 import { useState, useEffect, useMemo, Fragment } from 'react'
 import { parseMonto as parseMontoAR } from '../lib/montos.js'
@@ -476,7 +477,7 @@ function armarTicketsDelDia(ventas, fechaKey) {
     if (!map[id]) map[id] = { id, hora: v.hora || '', empleado: v.empleado || '', metodoPago: v.metodoPago || '', posnet: v.posnet || '', correccionPosnet: v.correccionPosnet || '', notas: v.notas || '', pagos: v.pagos || null, anulado: v.anulado, items: [], total: 0 }
     const t = map[id]
     const precio = parsePrecio(v.precioTotalFinal) || parsePrecio(v.precioTotal)
-    t.items.push({ nombre: v.nombre || v.articulo || '', cantidad: v.cantidad || 0, precio, reparto: repartoPago(v) })
+    t.items.push({ articulo: v.articulo, nombre: v.nombre || v.articulo || '', cantidad: v.cantidad || 0, precio, reparto: repartoPago(v) })
     t.total += precio
     if (!v.anulado) t.anulado = false
   })
@@ -546,8 +547,9 @@ function DetalleDia({ dia, ventas, onCerrar, esAdmin = false, usuarios = [], per
                 <div style={{ ...D.ticketTotal, ...(t.anulado ? { textDecoration: 'line-through' } : {}) }}>{fmt$(t.total)}</div>
               </div>
               {t.items.map((it, i) => (
-                <div key={i} style={D.item}>
-                  <span style={D.itemNombre}>{it.cantidad} × {it.nombre}</span>
+                <div key={i} style={{ ...D.item, alignItems:'center' }}>
+                  <FotoArticulo id={it.articulo} nombre={it.nombre} tam={40} />
+                  <span style={{ ...D.itemNombre, flex:1 }}>{it.cantidad} × {it.nombre}</span>
                   <span style={D.itemPrecio}>{fmt$(it.precio)}</span>
                 </div>
               ))}

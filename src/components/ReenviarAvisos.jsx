@@ -1,6 +1,7 @@
 // src/components/ReenviarAvisos.jsx
 // Admin: vuelve a mandar a la tablet el aviso de los artículos nuevos y los cambios de precio de las
 // últimas 24 o 48 h. A cada empleada le aparece de nuevo hasta que toca su nombre.
+import FotoArticulo from './FotoArticulo.jsx'
 import { useEffect, useState } from 'react'
 import { armarReenvioAvisos, reenviarAvisos } from '../api/sheets.js'
 
@@ -38,8 +39,8 @@ export default function ReenviarAvisos({ articulos, empleado = '', onCerrar, onL
         <div style={S.lista} aria-label="Lo que se reenvía">
           {!cambios && !error && <div style={S.ayuda}>Buscando…</div>}
           {cambios && total === 0 && <div style={S.ayuda}>No hubo artículos nuevos ni cambios de precio en las últimas {horas} h.</div>}
-          {cambios?.nuevos.map(x => <div key={'n' + x.id} style={S.item}><span style={S.tag}>Nuevo</span><span style={{ flex: 1 }}>{x.nombre} <span style={S.id}>{x.id}</span></span><b>{fmt$(x.precio)}</b></div>)}
-          {cambios?.precios.map(x => <div key={'p' + x.id} style={S.item}><span style={{ ...S.tag, color: 'var(--aviso)', borderColor: 'var(--aviso)' }}>Precio</span><span style={{ flex: 1 }}>{x.nombre} <span style={S.id}>{x.id}</span></span><span>{fmt$(x.antes)} → <b>{fmt$(x.ahora)}</b></span></div>)}
+          {cambios?.nuevos.map(x => <div key={'n' + x.id} style={S.item}><FotoArticulo id={x.id} tam={44} /><span style={S.tag}>Nuevo</span><span style={{ flex: 1 }}>{x.nombre} <span style={S.id}>{x.id}</span></span><b>{fmt$(x.precio)}</b></div>)}
+          {cambios?.precios.map(x => <div key={'p' + x.id} style={S.item}><FotoArticulo id={x.id} tam={44} /><span style={{ ...S.tag, color: 'var(--aviso)', borderColor: 'var(--aviso)' }}>Precio</span><span style={{ flex: 1 }}>{x.nombre} <span style={S.id}>{x.id}</span></span><span>{fmt$(x.antes)} → <b>{fmt$(x.ahora)}</b></span></div>)}
         </div>
         <div style={S.ayuda}>Salen del histórico de precios: los cambios hechos a mano en la planilla, y las altas o bajas de "activo", no se incluyen.</div>
         {error && <div style={S.error}>{error}</div>}
